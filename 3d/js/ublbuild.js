@@ -9,12 +9,14 @@
 // Heights in metres above the converted building's lower ground floor (+52.00 m AOD).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { UBL_SITE, UBL_UNITS, UBL_LEVELS, UBL_EXT_LEVELS } from './ubl_data.js?v=1796050322';
-import { roomBox } from './building.js?v=1796050322';
-import { roomMaterial } from './materials.js?v=1796050322';
-import { insetPoly } from './world.js?v=1796050322';
+import { UBL_SITE, UBL_UNITS, UBL_LEVELS, UBL_EXT_LEVELS } from './ubl_data.js?v=1796058000';
+import { roomBox } from './building.js?v=1796058000';
+import { roomMaterial } from './materials.js?v=1796058000';
+import { insetPoly } from './world.js?v=1796058000';
 
 const NF = 5;
+// the main roof's Velux rooflights as built: [u, v, downhill u, downhill v] in the plan frame (ublfit.js opens the ceilings under them)
+export const UBL_VELUX = [];
 const EAVES = 15.4, RIDGE = 18.4;                     // +67.40 / +70.40
 const EXT_EAVES = 15.48, EXT_RIDGE = 18.16;
 const WELL = 0.735;                                   // light well paving +52.735
@@ -259,19 +261,36 @@ export function buildUBL(M, opts = {}) {
     const shp = new THREE.Shape(crown.map(([u, v]) => new THREE.Vector2(u, -v))); const cg = new THREE.ShapeGeometry(shp); cg.rotateX(-Math.PI / 2); cg.translate(0, ridge, 0);
     return { slopes: g, crown: cg, crownPoly: crown };
   };
+  // big Velux rooflights (1140 x 1400) set low on every slope over the top-floor homes, both sides of the roof and the ends
+  // (Charlie, 30 Nov: "all the top floor units have these big Velux windows all throughout on both sides... none of these are
+  // present"; inside, "make the Veluxes lower down and bigger"). Each sits in its slope a quarter of the way up from the eaves,
+  // spaced along the eaves line clear of the hips and the chimney stacks.
+  const veluxes = (poly, eaves, ridge, inset, { skip = () => false, up = 0.27, gap = 2.5, minL = 3.0, record = false } = {}) => {
+    const grow = insetPoly(poly, -0.32) || poly, crown = insetPoly(poly, inset) || insetPoly(poly, inset * 0.6); if (!crown || crown.length !== grow.length) return;
+    const V3 = (q, y) => new THREE.Vector3(q[0], y, q[1]), W = 1.14, L = 1.4;
+    for (let i = 0; i < grow.length; i++) {
+      const a = V3(grow[i], eaves - 0.12), b = V3(grow[(i + 1) % grow.length], eaves - 0.12), c = V3(crown[(i + 1) % crown.length], ridge), d = V3(crown[i], ridge);
+      const lo0 = a.clone().lerp(d, up), lo1 = b.clone().lerp(c, up), span = lo0.distanceTo(lo1); if (span < minL) continue;
+      const n = Math.max(1, Math.floor((span - 1.2) / gap)), X = lo1.clone().sub(lo0).normalize();
+      for (let k = 0; k < n; k++) {
+        const s = (k + 0.5) / n, P = lo0.clone().lerp(lo1, s); if (skip(P.x, P.z)) continue;
+        const Up = d.clone().lerp(c, s).sub(a.clone().lerp(b, s)).normalize();   // up the slope
+        let N = new THREE.Vector3().crossVectors(X, Up).normalize(); if (N.y < 0) N.negate();
+        const Uq = new THREE.Vector3().crossVectors(N, X).normalize(), Xq = new THREE.Vector3().crossVectors(Uq, N).normalize();
+        const put = (key, w, h, l, off) => { const g = new THREE.BoxGeometry(w, h, l); g.applyMatrix4(new THREE.Matrix4().makeBasis(Xq, N, Uq).setPosition(P.clone().addScaledVector(N, off))); add(key, g); };
+        put('veluxFrame', W + 0.14, 0.1, L + 0.14, 0.04);    // the grey aluminium frame and flashing
+        put('rooflight', W - 0.06, 0.04, L - 0.06, 0.1);     // the pane
+        if (record) { const dn = new THREE.Vector3(-Uq.x, 0, -Uq.z).normalize(); UBL_VELUX.push([P.x, P.z, dn.x, dn.z]); }   // centre (u, v) and the downhill way in plan, for the rooms under them
+      }
+    }
+  };
   const mainPoly = [[0, 0], ...FRONT.slice(0, 4), [-8.25, 9.66], [0, 9.66]].reverse();   // main block under the hipped roof (rear wing has its own)
   {
     const R = roofGeo(mainPoly, EAVES, RIDGE, 4.0); R.slopes.forEach(g => add('slate', g)); add('roofLead', R.crown);
     const R2 = roofGeo([[-8.25, 9.66], [-8.25, 10.82], [-12.68, 10.82], [-12.68, 12.62], [CC[0], CC[1]], [FRONT[3][0], FRONT[3][1]]], EAVES, EAVES + 1.6, 1.4);
     R2.slopes.forEach(g => add('slate', g)); add('roofLead', R2.crown);
-    // Velux conservation rooflights (780 x 1180) on the slopes: four over Plot 13 at the corner, two over each other flat
-    const pitch = Math.atan2(RIDGE - EAVES, 4.0);
-    const rl = (u, v, ang) => {   // ang: the slope's downhill direction in plan
-      const g = new THREE.BoxGeometry(0.78, 0.07, 1.18); g.rotateX(pitch); g.rotateY(-ang + Math.PI / 2); g.translate(u, EAVES + 1.25, v); add('rooflight', g);
-      const f = new THREE.BoxGeometry(0.88, 0.06, 1.28); f.rotateX(pitch); f.rotateY(-ang + Math.PI / 2); f.translate(u, EAVES + 1.21, v); add('roofLead', f);
-    };
-    for (const u of [-15.0, -12.0, -8.2, -6.5, -4.4, -2.3]) rl(u, 1.55, -Math.PI / 2);   // NE slope (downhill = -v): Plot 13 has the first two
-    for (const k of [0, 1]) { const p = FRONT[k], q = FRONT[k + 1]; const nn = outN(p, q); rl((p[0] + q[0]) / 2 - nn[0] * 1.55, (p[1] + q[1]) / 2 - nn[1] * 1.55, Math.atan2(nn[1], nn[0])); }
+    UBL_VELUX.length = 0;
+    veluxes(mainPoly, EAVES, RIDGE, 4.0, { record: true, skip: (u, v) => [[-3.2, 9.0], [-8.6, 9.2]].some(([cu, cv]) => Math.hypot(u - cu, v - cv) < 1.5) });
     // chimney stacks on the party wall and the rear
     for (const [u, v] of [[-3.2, 9.0], [-8.6, 9.2]]) { add('band', box(u - 0.45, v - 0.35, u + 0.45, v + 0.35, RIDGE - 1.6, RIDGE + 1.0)); add('stone', box(u - 0.52, v - 0.42, u + 0.52, v + 0.42, RIDGE + 1.0, RIDGE + 1.12)); }
   }
@@ -313,11 +332,15 @@ export function buildUBL(M, opts = {}) {
     FS.piece(-0.05, 4.91, EXT_EAVES - 0.3, EXT_EAVES, -0.04, 0.2, 'stone');
     facade([0, 3.85], [0, -0.06], [-1, 0], [], EXT_EAVES, 'brick2', EAVES - 0.3);   // above the old building's eaves only
     // hipped slate roofs: the main body, and the lower arm over the garden side
-    const Rm = roofGeo([[0, -10.27], [4.86, -11.8], [4.86, 3.85], [0, 3.85]], EXT_EAVES, EXT_RIDGE, 2.3); Rm.slopes.forEach(g => add('slate', g)); add('roofLead', Rm.crown);
-    const Ra = roofGeo([[-2.54, -9.47], [0, -10.27], [0, -0.06], [-2.54, -0.06]], EXT_EAVES, EXT_EAVES + 1.3, 1.1); Ra.slopes.forEach(g => add('slate', g)); add('roofLead', Ra.crown);
-    { const pitch = Math.atan2(EXT_RIDGE - EXT_EAVES, 2.62);
-      for (const [u, v, ang] of [[3.95, -8.6, 0], [3.95, -4.6, 0], [3.95, 0.4, 0]]) {   // on the slope over the side passage (ang: downhill direction, 0 = +u)
-        const g = new THREE.BoxGeometry(0.78, 0.07, 1.18); g.rotateX(-pitch); g.rotateY(-ang + Math.PI / 2); g.translate(u, EXT_EAVES + 1.2, v); add("rooflight", g); } }   // tilted down the slope (it was tilted against it, so the panes stood up like fins)
+    // one hipped roof over the whole L of the extension, not a low roof over the garden arm butting a taller one over the main
+    // body (Charlie, 30 Nov: "this roof here should just be one slope up... it's just one sloped roof"), with Veluxes round it
+    const EXT_L = [[-2.54, -9.47], [4.86, -11.8], [4.86, 3.85], [0, 3.85], [0, -0.06], [-2.54, -0.06]];
+    const Rx = roofGeo(EXT_L, EXT_EAVES, EXT_EAVES + 1.85, 2.0);
+    if (Rx.slopes.length) { Rx.slopes.forEach(g => add('slate', g)); add('roofLead', Rx.crown); veluxes(EXT_L, EXT_EAVES, EXT_EAVES + 1.85, 2.0, { gap: 2.4, minL: 2.6 }); }
+    else {   // (fallback if the L will not hip)
+      const Rm = roofGeo([[0, -10.27], [4.86, -11.8], [4.86, 3.85], [0, 3.85]], EXT_EAVES, EXT_RIDGE, 2.3); Rm.slopes.forEach(g => add('slate', g)); add('roofLead', Rm.crown);
+      const Ra = roofGeo([[-2.54, -9.47], [0, -10.27], [0, -0.06], [-2.54, -0.06]], EXT_EAVES, EXT_EAVES + 1.3, 1.1); Ra.slopes.forEach(g => add('slate', g)); add('roofLead', Ra.crown);
+    }
   }
 
   // ======================================================== the garden, the light wells, walls and railings
@@ -341,6 +364,8 @@ export function buildUBL(M, opts = {}) {
     // drainage grate along the foot of the wall, and planters with lavender and grasses on the well floor
     add('steel', box(U0, -0.32, U1, -0.12, WELL, WELL + 0.015));
     for (const u of [-15.2, -10.4, -5.7]) { add('planterDark', box(u - 0.5, -wellIn(u) + 0.05, u + 0.5, -wellIn(u) + 0.55, WELL, WELL + 0.55)); (G._shrubs ||= []).push([u, -wellIn(u) + 0.3, WELL + 0.55, 0.42]); }
+    // and more in front of Plot 1's living room and bedroom windows, so the view out is planted, not a brick wall (Charlie, 30 Nov)
+    for (const u of [-14.27, -13.0, -12.0, -11.1]) { const d = -wellIn(u); add('planterDark', box(u - 0.38, d + 0.05, u + 0.38, d + 0.5, WELL, WELL + 0.42)); (G._shrubs ||= []).push([u, d + 0.28, WELL + 0.42, 0.36]); }
     // steps down into the well from the garden by the extension
     for (let k = 0; k < 4; k++) add('stone', box(-3.9, -2.6 - k * 0.3, -2.6, -2.3 - k * 0.3, WELL, WELL + 0.17 * (4 - k)));
     // the garden: lawn, hedges, a new tree, gravel path to the extension door, a bench
@@ -420,7 +445,8 @@ export function buildUBL(M, opts = {}) {
     frame: std({ color: '#ede9e1', roughness: 0.5 }), door: std({ color: '#1f2224', roughness: 0.4 }),
     glass: new THREE.MeshPhysicalMaterial({ color: '#242c33', roughness: 0.05, metalness: 0.1, envMapIntensity: 1.3, transparent: true, opacity: 0.5, clearcoat: 1, clippingPlanes: clip }),
     slate: M.slate || M.cSlate, roofLead: std({ color: '#4a4e51', roughness: 0.8 }),
-    rooflight: new THREE.MeshPhysicalMaterial({ color: '#1d2329', roughness: 0.05, metalness: 0.3, clearcoat: 1, clippingPlanes: clip }),
+    rooflight: new THREE.MeshPhysicalMaterial({ color: '#262c32', roughness: 0.32, metalness: 0.05, clearcoat: 0, envMapIntensity: 0.28, clippingPlanes: clip }),   // dark grey glass: the clear-coated pane mirrored the sky as bright blue squares
+    veluxFrame: std({ color: '#4b4f53', roughness: 0.45, metalness: 0.5 }),
     steel: std({ color: '#1d1f21', roughness: 0.45, metalness: 0.55 }), pavers: M.paving || M.pavers, lawn: M.grass,
     planterDark: std({ color: '#2a2c2e', roughness: 0.6, metalness: 0.4 }), soil: std({ color: '#3b2f26', roughness: 1 }), hedgeCore: std({ color: '#33502a', roughness: 1 }), earth: std({ color: '#4a3a2c', roughness: 1, side: THREE.DoubleSide }), gravel: std({ color: '#9c9285', roughness: 1 }),
   };

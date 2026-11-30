@@ -1,9 +1,9 @@
 // Charter House: procedural model built from the Ollier Smurthwaite plans and elevations.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { UNITS, FLOOR_H, CG_PAVE } from './data.js?v=1796050322';
-import { roomMaterial, CUT_PLANES } from './materials.js?v=1796050322';
-import { makeFlora } from './flora.js?v=1796050322';
+import { UNITS, FLOOR_H, CG_PAVE } from './data.js?v=1796058000';
+import { roomMaterial, CUT_PLANES } from './materials.js?v=1796058000';
+import { makeFlora } from './flora.js?v=1796058000';
 
 const FH = FLOOR_H;
 const T = 0.4;              // external wall thickness
@@ -270,18 +270,18 @@ export function buildCharterHouse(M, base) {
   };
   const frameSet = (fa, o, cols, rowsSplit) => {
     const x0 = o.c - o.w / 2, x1 = o.c + o.w / 2, d0 = 0.1, d1 = 0.2;
-    const fw = 0.075;
+    const fw = 0.06;   // slimmer frames and bars (Charlie, 26 Nov round 8, on the walkway: "make these iron grids look less")
     const add = (a, b, c, d) => { const g = boxGeom(a, b, d0, c, d, d1); fa.place(g); B.add('frame', g); };
     add(x0, o.v0, x1, o.v0 + fw); add(x0, o.v1 - fw, x1, o.v1);
     add(x0, o.v0, x0 + fw, o.v1); add(x1 - fw, o.v0, x1, o.v1);
-    if (cols === 2) add(o.c - 0.035, o.v0, o.c + 0.035, o.v1);
+    if (cols === 2) add(o.c - 0.025, o.v0, o.c + 0.025, o.v1);
     // the tall Churchgate wing first-floor windows are six panes: two columns, three equal rows, no extra glazing bars
     // (as the developer's Churchgate CGI; Charlie, 12 Nov)
     if (o.rows === 3) {
-      for (const t of [1 / 3, 2 / 3]) { const tv3 = o.v0 + (o.v1 - o.v0) * t; add(x0, tv3 - 0.035, x1, tv3 + 0.035); }
+      for (const t of [1 / 3, 2 / 3]) { const tv3 = o.v0 + (o.v1 - o.v0) * t; add(x0, tv3 - 0.025, x1, tv3 + 0.025); }
     } else {
     const tv = o.v0 + (o.v1 - o.v0) * rowsSplit;
-    add(x0, tv - 0.035, x1, tv + 0.035);
+    add(x0, tv - 0.025, x1, tv + 0.025);
     // slim glazing bars in the upper lights
     const gb = (a, b, c, d) => { const g = boxGeom(a, b, d0 + 0.03, c, d, d0 + 0.07); fa.place(g); B.add('frame', g); };
     if (cols === 2) {
@@ -438,8 +438,10 @@ export function buildCharterHouse(M, base) {
     const h = boxGeom(x - 0.13, top - 0.28, z - 0.11, x + 0.13, top, z + 0.11); B.add('metal', h);
     for (let y = bottom + 1.2; y < top - 0.5; y += 1.8) { const c = boxGeom(x - 0.075, y, z - 0.075, x + 0.075, y + 0.05, z + 0.075); B.add('metal', c); }
   };
-  [3.63, 7.27].forEach(x => pipe(x, -0.1, 12.0));
-  [3.07, 6.13].forEach(z => pipe(-0.1, z, 12.0));
+  // none in the first bay either side of the street corner: from up Churchgate they read as a black line down the corner
+  // (Charlie, 26 Nov round 9: "the black line on the corner of the building and up there as well")
+  [7.27].forEach(x => pipe(x, -0.1, 12.0));
+  [6.13].forEach(z => pipe(-0.1, z, 12.0));
   [14.72, 18.55].forEach(x => pipe(x, -0.42, EAVES - 0.05));
   [13.4, 17.2].forEach(z => pipe(0.26, z, EAVES - 0.05));
   pipe(22.5, -0.42, EAVES - 0.05); pipe(0.26, 21.15, EAVES - 0.05);
@@ -633,13 +635,17 @@ function galleries(B) {
     B.add('steel', boxGeom(dx1 - 0.05, y - 0.42, dz1, dx1 + 0.05, y - 0.2, 18.4));
     // balustrade: red steel posts and handrail with clear glass infill panels (metal-and-glass access decks)
     const H = 1.1;
+    // round steel tube, not square bar: a 48 mm handrail, 32 mm bottom rail and 40 mm posts (Charlie, 26 Nov: "the railings can be
+    // a bit thinner and look a bit higher quality")
+    const tube = (ax, ay, az, bx, by, bz, r) => { const d = new THREE.Vector3(bx - ax, by - ay, bz - az), L = d.length(); const g = new THREE.CylinderGeometry(r, r, L, 14, 1); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); g.translate((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2); B.add('red', g); };
     const rail = (x0, z0, x1, z1) => {
-      B.add('red', boxGeom(Math.min(x0, x1) - 0.035, y + H - 0.06, Math.min(z0, z1) - 0.035, Math.max(x0, x1) + 0.035, y + H + 0.01, Math.max(z0, z1) + 0.035));
-      B.add('red', boxGeom(Math.min(x0, x1) - 0.02, y + 0.06, Math.min(z0, z1) - 0.02, Math.max(x0, x1) + 0.02, y + 0.11, Math.max(z0, z1) + 0.02));
+      const ex = (x1 - x0) / (Math.hypot(x1 - x0, z1 - z0) || 1) * 0.024, ez = (z1 - z0) / (Math.hypot(x1 - x0, z1 - z0) || 1) * 0.024;
+      tube(x0 - ex, y + H - 0.024, z0 - ez, x1 + ex, y + H - 0.024, z1 + ez, 0.024);
+      tube(x0, y + 0.09, z0, x1, y + 0.09, z1, 0.016);
       const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / 1.45));
       for (let i = 0; i <= n; i++) {
         const t = i / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
-        B.add('red', boxGeom(x - 0.03, y + 0.06, z - 0.03, x + 0.03, y + H - 0.05, z + 0.03));
+        tube(x, y + 0.02, z, x, y + H - 0.03, z, 0.02);
       }
       // glass: one sheet per bay, set just inside the posts
       for (let i = 0; i < n; i++) {

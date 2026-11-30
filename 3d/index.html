@@ -160,6 +160,11 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 2px solid
 #navpad button:active { background: rgba(216,180,118,.25); }
 #navpad svg { width: 21px; height: 21px; }
 #navpad .nsep { width: 22px; height: 1px; background: var(--line-hi); }
+/* the switch to the 8K 360 tour beside the home button (Charlie, 30 Nov: "a button on the left next to home button so can toggle between the two set ups") */
+#navpad .nav360 { width: 44px; height: 50px; border-radius: 22px; display: grid; justify-items: center; align-content: center; gap: 1px; color: var(--ink); text-decoration: none; font-size: 10.5px; font-weight: 600; letter-spacing: .02em; transition: background .15s; }
+#navpad .nav360 svg { width: 20px; height: 20px; }
+#navpad .nav360:hover { background: rgba(255,255,255,.1); }
+#navpad .nav360:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
 .vturn { display: flex; gap: 8px; } .vturn .chip { height: 44px; padding: 0 16px; font-size: 14px; } .vturn svg { width: 18px; height: 18px; }
 
 
@@ -674,6 +679,8 @@ input, textarea, #udet .kv, #udet .contact { -webkit-user-select: text; user-sel
     <button data-nav="unext" class="nun" title="Next apartment" aria-label="Next apartment"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 6 6 6-6 6"/></svg></button>
     <span class="nsep nun" aria-hidden="true"></span>
     <button data-nav="home" title="Back to the whole building" aria-label="Back to the whole building"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 10v9h11v-9"/></svg></button>
+    <span class="nsep" aria-hidden="true"></span>
+    <a class="nav360" href="tour/" title="Switch to the 8K 360 tour" aria-label="Switch to the 8K 360 tour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 2.6 2.5 13.4 0 16M12 4c-2.5 2.6-2.5 13.4 0 16"/></svg><span>360</span></a>
   </div>
   <section id="area" hidden aria-label="The area and its regeneration"></section>
   <div id="hint"><span><b>Drag</b> to turn</span><span><b>Right-drag</b> or <b>W A S D</b> to move</span><span><b>Scroll</b> to zoom</span><span><b>Click</b> a floor to open it</span></div>
@@ -751,6 +758,6 @@ input, textarea, #udet .kv, #udet .contact { -webkit-user-select: text; user-sel
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
 } }
 </script>
-<script type="module" src="js/main.js?v=1796050322"></script>
+<script type="module" src="js/main.js?v=1796058000"></script>
 
 </body></html>

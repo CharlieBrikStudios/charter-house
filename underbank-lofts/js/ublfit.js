@@ -7,11 +7,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { CUT } from './materials.js?v=1796052000';
-import { Kit, bed, bedside, chair, rug, coffeeTable } from './furniture.js?v=1796052000';
-import { UBL_LEVELS } from './ubl_data.js?v=1796052000';
-import { UBL_VELUX } from './ublbuild.js?v=1796052000';
-import { plankTexture, weaveTexture, tileTexture, stoneTexture, rugTexture, finishUV } from './finishes.js?v=1796052000';
+import { CUT } from './materials.js?v=1796058000';
+import { Kit, bed, bedside, chair, rug, coffeeTable } from './furniture.js?v=1796058000';
+import { UBL_LEVELS } from './ubl_data.js?v=1796058000';
+import { UBL_VELUX } from './ublbuild.js?v=1796058000';
+import { plankTexture, weaveTexture, tileTexture, stoneTexture, rugTexture, finishUV } from './finishes.js?v=1796058000';
 
 let MATS = null;
 function mats() {
@@ -152,7 +152,7 @@ export function buildUBLFitout(units, F, FH, FM) {
   // a softer, fuller bed (Charlie, 30 Nov: "improve the quality of the bed... that looks like a completely fake bed", "fix the
   // pillows"): an upholstered headboard in oatmeal linen on a slim black frame, a deep mattress, a duvet that falls over the
   // sides, four plump pillows and two cushions, a throw across the foot; oak bedsides with lamps
-  const softBed = (u, y, v, fx, fz, w = 1.5, sides = [-1, 1], halfW = null) => {
+  const softBed = (u, y, v, fx, fz, w = 1.5, sides = [-1, 1], halfW = null, hb = 1.12) => {
     const ang = Math.atan2(fx, fz), L = 2.05, P = (k, g, x, yy, z, rx = 0, rz = 0) => { if (rx) g.rotateX(rx); if (rz) g.rotateZ(rz); g.translate(x, yy, z); g.rotateY(ang); g.translate(u, y, v); add(k, g); };
     const pil = (pw, ph, pd) => { const g = new THREE.SphereGeometry(0.5, 24, 14); g.scale(pw, ph, pd); return g; };
     P('black', rb(w + 0.08, 0.2, L + 0.04, 0.02), 0, 0.18, 0);                                  // base frame
@@ -166,8 +166,8 @@ export function buildUBLFitout(units, F, FH, FM) {
     const pw = w / 2 - 0.06;
     for (const sx of [-1, 1]) { P('linen', pil(pw, 0.2, 0.42), sx * (pw / 2 + 0.03), 0.7, -L / 2 + 0.28, -0.55); P('linen', pil(pw - 0.04, 0.18, 0.38), sx * (pw / 2 + 0.03), 0.72, -L / 2 + 0.42, -0.4); }
     P('oakW', pil(0.42, 0.16, 0.36), -0.2, 0.74, -L / 2 + 0.6, -0.3, 0.1); P('grey', pil(0.36, 0.15, 0.3), 0.22, 0.73, -L / 2 + 0.64, -0.3, -0.12);
-    P('black', rb(w + 0.24, 1.12, 0.06, 0.02), 0, 0.6, -L / 2 - 0.09);                         // headboard frame
-    P('linen', rb(w + 0.14, 1.0, 0.07, 0.04), 0, 0.62, -L / 2 - 0.05);                         // upholstered panel
+    P('black', rb(w + 0.24, hb, 0.06, 0.02), 0, 0.04 + hb / 2, -L / 2 - 0.09);                  // headboard frame (hb: its height)
+    P('linen', rb(w + 0.14, hb - 0.12, 0.07, 0.04), 0, 0.06 + hb / 2, -L / 2 - 0.05);           // upholstered panel
     const half = halfW || (w / 2 + 0.36), back = 0.78, px = -fz, pz = fx;
     for (const s2 of sides) { K.at(u + px * s2 * half - fx * back, y, v + pz * s2 * half - fz * back, [fx, fz]); bedside(K); }
   };
@@ -236,11 +236,12 @@ export function buildUBLFitout(units, F, FH, FM) {
         piece('dining', -16.05, y0, 1.3, 1, 0);
         // (no curtains: the two linen panels read as white posts either side of the window; Charlie, 30 Nov)
       }
-      // bedroom (Charlie, 2 Nov: no room to get past the end of the bed): the bed now runs along the room with its head on the south wall,
-      // the foot two metres short of the window, a bedside on the party-wall side, the door side kept clear
-      softBed(-11.8, y0, 3.45, 0, -1, 1.35, [1], 0.9);    // one bedside, on the party-wall side (u = -10.9)
-      printOn(-11.8, y0 + 1.6, 4.47, 0, -1, 0.7, 0.5, 1);
-      piece('plant', -12.65, y0, 0.85, 0, 1, { big: false });
+      // bedroom (Charlie, 30 Nov: "door in front of bed what": the door opened right beside the head of the bed): the bed's head is
+      // now under the window with a low headboard, so the door opens onto clear floor past the foot; a bedside on the party-wall side,
+      // a print on the end wall facing the bed, a plant in the far corner
+      softBed(-11.8, y0, 1.6, 0, 1, 1.35, [-1], 0.9, 0.82);    // one bedside, on the party-wall side (u = -10.9)
+      printOn(-11.8, y0 + 1.5, 4.47, 0, -1, 0.7, 0.5, 1);
+      piece('plant', -11.0, y0, 4.12, 0, 1, { big: false });
       // shower room and utility
       shower(-13.15, 6.15, -10.72, 7.81, y0, [-11.62, 6.15, -10.72, 7.81]);
       box(-15.2, 6.65, -14.6, 7.3, y0, y0 + 0.9, 'charcoal'); box(-15.2, 6.65, -14.6, 7.3, y0 + 0.9, y0 + 0.93, 'quartz');

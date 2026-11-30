@@ -15,7 +15,7 @@ export const UBL_SITE = {
   address: '3–5 St Petersgate · Stockport · SK1 1EB',
   developer: '21 Living',
   architect: 'Ollier Smurthwaite Architects',
-  completion: 'Q4 2026',
+  completion: 'Q1 2027',   // always Q1 2027 (Charlie, 13 Nov)
   lease: '999 years',
   groundRent: 'Nil',
   serviceCharge: 1.99, // £ per sq ft per year (unit decks)
@@ -69,19 +69,19 @@ const units = SCHED.map(([plot, floor, slot, beds, sqft, price, status]) => {
   u.apt = `${ext ? EXT_NAMES[floor] : UBL_FLOORS[floor].short}.${String(plot).padStart(2, '0')}`;
   u.level = ext ? UBL_EXT_LEVELS[floor] : UBL_LEVELS[floor];
   u.note = plot === 1 ? 'The largest one bedroom in the building: two big original sash windows onto the bright garden courtyard'
-    : plot === 13 ? 'Top-floor corner in the roof: vaulted ceilings, four conservation rooflights, 660 sq ft including the eaves'
+    : plot === 13 ? 'Top-floor corner in the roof: a one-bedroom home with vaulted ceilings and big Velux rooflights'
     : ext ? (slot === 'n' ? 'New-build extension, on High Street' : 'New-build extension, over the courtyard') : slot === 'w' ? 'Corner of St Petersgate and High Street' : 'Converted 1872 building';
   u.view = plot === 1 ? 'Looks north-east into the planted garden courtyard, below the residents’ garden'
     : plot === 13 ? 'Dual aspect: rooflights over St Petersgate and over the garden towards High Street'
     : ext ? 'High Street and the residents’ garden' : 'St Petersgate and the garden';
   if (plot === 1) u.poly = PLOT1_POLY;
-  if (plot === 13) { u.sqftTotal = 660; u.bedsNote = '1 bed + eaves room (drawn as two bedrooms, two bathrooms)'; }
+  // (Plot 13 is a one-bedroom home now, with no eaves room; Charlie, 30 Nov: "it's a one bed... get rid of that")
   return u;
 });
 export const UBL_UNITS = units;
 export const UBL_PITCH = {
   LG1: 'The largest one bedroom at Underbank Lofts, 484 sq ft: open-plan kitchen and living behind a tall original sash onto the bright planted garden courtyard, a double bedroom with its own big sash, a shower room, utility and store. 2.5 m ceilings in the converted 1872 building.',
-  R1: 'Under the roof of the 1872 building on the corner of St Petersgate: vaulted ceilings, four Velux conservation rooflights, an open-plan kitchen and living room in the corner, a double bedroom and an eaves room, two shower rooms. 398 sq ft at full height, 660 sq ft in all.',
+  R1: 'Under the roof of the 1872 building on the corner of St Petersgate: a one-bedroom home with vaulted ceilings, big Velux rooflights, an open-plan kitchen and living room in the corner, a double bedroom and a shower room. 398 sq ft.',
   C1: 'A one-bedroom apartment in the converted Institute building: tall sash windows, panelled doors, open-plan living.',
   C2: 'A two-bedroom apartment on the St Petersgate corner of the converted building.',
   E1: 'A one-bedroom apartment in the new-build extension on High Street.',

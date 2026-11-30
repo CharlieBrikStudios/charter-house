@@ -3,15 +3,58 @@
 // Terrain heights are estimates relative to Charter House's ground floor (61.77 m AOD).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CG_PAVE, HV_PAVE } from './data.js?v=1796050322';
-import { buildShopfronts } from './shopfronts.js?v=1796050322';
+import { CG_PAVE, HV_PAVE } from './data.js?v=1796058000';
+import { buildShopfronts } from './shopfronts.js?v=1796058000';
 
 // ------------------------------------------------------------------ terrain
 let TER = null, TH = null, TH_RAW = null;
-export function setTerrain(t, raw = false) {
+// Wellington Street through its junction with Fletcher Street (OpenStreetMap, roads.json), and the side of it away from the Print
+// House (the grass bank): the new pavement there, the level ground under it and the trees kept off it (360 drafts, round 1)
+export const WELL_FAR = { line: [[-47.4, 299.7], [-39.6, 274.8], [-35.0, 259.8], [-25.7, 229.4], [-20.4, 212.6], [-18.4, 207.4], [-16.4, 203.6], [-14.8, 201.1], [-11.6, 196.9], [-8.2, 192.5], [-1.0, 184.4], [16.1, 170.6], [18.8, 168.5], [23.2, 164.4], [29.0, 158.9]], node: [-14.8, 201.1], reach: 30 };
+export function wellingtonFar(x, z) {   // d: distance from the centre line; bank: on the far side; reachD: distance from the junction
+  const L = WELL_FAR.line; let bd = 1e9, cr = 0;
+  for (let i = 0; i < L.length - 1; i++) {
+    const a = L[i], b = L[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz;
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2)), qx = a[0] + dx * t, qz = a[1] + dz * t, d = Math.hypot(x - qx, z - qz);
+    if (d < bd) { bd = d; cr = dx * (z - qz) - dz * (x - qx); }
+  }
+  return { d: bd, bank: cr > 0, reachD: Math.hypot(x - WELL_FAR.node[0], z - WELL_FAR.node[1]) };
+}
+// Every street round the two sites runs smooth: the 4 m LiDAR grid left little hills and dips in the roads (Charlie, 26 Nov
+// round 8: "what's this little hill in the road here? Make it just smooth and flat", at St Mary's Gate, St Mary's church and
+// St Joseph's). Each road's centre line is sampled every 2 m, its heights smoothed with a running mean (about 14 m wide, three
+// passes), and the ground over the road and 2 m either side is set level across to that profile, easing back over 3 m. The
+// street-by-street levels further down (Churchgate, Harvey Street, the lanes, the Print House plot) still apply over this.
+const ROAD_KINDS = new Set(['residential', 'service', 'unclassified', 'tertiary', 'secondary', 'trunk', 'primary', 'primary_link', 'living_street']);
+function smoothRoads(t, roads) {
+  const sm = (v) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+  const n = t.nx * t.nz, SW = new Float32Array(n), SH = new Float32Array(n), DM = new Float32Array(n).fill(1e9);
+  for (const r of roads) {
+    if (!ROAD_KINDS.has(r.k) || r.b || !r.c || r.c.length < 2) continue;
+    const c = r.c; if (c.every(([x, z]) => x < -320 || x > 140 || z < -140 || z > 340)) continue;
+    const pts = []; for (let k = 0; k < c.length - 1; k++) {
+      const [x0, z0] = c[k], [x1, z1] = c[k + 1], m = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 2));
+      for (let q = (k ? 1 : 0); q <= m; q++) pts.push([x0 + (x1 - x0) * q / m, z0 + (z1 - z0) * q / m]);
+    }
+    let h = pts.map(([x, z]) => terrainH(x, z));
+    for (let pass = 0; pass < 3; pass++) h = h.map((_, i) => { let s = 0, m = 0; for (let k = Math.max(0, i - 3); k <= Math.min(h.length - 1, i + 3); k++) { s += h[k]; m++; } return s / m; });
+    const hw = (r.w || 6) / 2, R = hw + 5;
+    for (let k = 0; k < pts.length; k++) {
+      const [px, pz] = pts[k], i0 = Math.max(0, Math.floor((px - R - t.x0) / t.cell)), i1 = Math.min(t.nx - 1, Math.ceil((px + R - t.x0) / t.cell));
+      const j0 = Math.max(0, Math.floor((pz - R - t.z0) / t.cell)), j1 = Math.min(t.nz - 1, Math.ceil((pz + R - t.z0) / t.cell));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const x = t.x0 + i * t.cell, z = t.z0 + j * t.cell, d = Math.hypot(x - px, z - pz); if (d > R) continue;
+        const q = j * t.nx + i, w = 1 / (d * d + 1); SW[q] += w; SH[q] += w * h[k]; if (d - hw < DM[q]) DM[q] = d - hw;
+      }
+    }
+  }
+  for (let q = 0; q < n; q++) { if (!SW[q]) continue; const w = 1 - sm((DM[q] - 2) / 3); if (w > 0) TH[q] = TH[q] * (1 - w) + (SH[q] / SW[q]) * w; }
+}
+export function setTerrain(t, raw = false, roads = null) {
   TER = t; TH = new Float32Array(t.h.length); for (let i = 0; i < t.h.length; i++) TH[i] = t.h[i] / 10;
   TH_RAW = TH;
   if (raw) return;   // another town (Hyde): no Stockport street corrections
+  if (roads && t.src === 'lidar') smoothRoads(t, roads);
   // the ground is now the Environment Agency's 1 m LiDAR (Charlie, 18 Nov: true levels for the Underbanks, Market Place, Hillgate
   // and the Print House streets), so the two guessed Churchgate slopes below are not needed; the architect's levels round
   // Charter House itself (Churchgate and Harvey Street pavements, the play park) still apply
@@ -57,8 +100,12 @@ export function setTerrain(t, raw = false) {
       const [x0, z0] = c[k], [x1, z1] = c[k + 1], L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L));
       for (let q = (k ? 1 : 0); q <= n; q++) pts.push([x0 + (x1 - x0) * q / n, z0 + (z1 - z0) * q / n]);
     }
-    let h = pts.map(([x, z]) => terrainH(x, z));
+    const h0 = pts.map(([x, z]) => terrainH(x, z)); let h = h0.slice();
     for (let pass = 0; pass < 2; pass++) h = h.map((_, i) => { let s = 0, m = 0; for (let k = Math.max(0, i - 6); k <= Math.min(h.length - 1, i + 6); k++) { s += h[k]; m++; } return s / m; });
+    // the lane behind Charter House stays at Harvey Street's level past the building's end, and only then climbs: the running mean
+    // pulled the climb back to the corner, where the yard paving rose in a wedge against the wall (Charlie, 26 Nov round 8: "what's
+    // this little lump of floor... this weird little lip... the pavement just needs to always be flush flat")
+    if (c[0][0] === -6.0 && c[0][1] === 24.0) h = h.map((v, i) => { const x = pts[i][0], w = Math.max(0, Math.min(1, (x - 9) / 4)); return h0[i] * (1 - w) + v * w; });
     return { pts, h };
   });
   const laneH = [];
@@ -75,6 +122,38 @@ export function setTerrain(t, raw = false) {
     if (wm > 0) laneH.push([j * t.nx + i, wm, sh / sw]);
   }
   for (const [k, w, h] of laneH) TH[k] = TH[k] * (1 - w) + h * w;
+  // the head of Harvey Street, round its bend by the brewery and west towards Wellington Road, and the start of Apsley Street
+  // (360 drafts, round 1: "the little hills in the ground... pavements like a normal street"): the street and 7 m either side
+  // follow the street's own smoothed centre line, level across, so the road and its new pavements run smooth
+  if (lidar) {
+    const ST2 = [[[-6.0, 24.0], [-6.3, 31.5], [-9.6, 36.1], [-20, 36.4], [-50, 35], [-62, 34.4]], [[-7.6, 35.0], [-1, 41], [14.8, 47.8], [29.4, 55.5]]];
+    const pr2 = ST2.map((c) => {
+      const pts = []; for (let k = 0; k < c.length - 1; k++) {
+        const [x0, z0] = c[k], [x1, z1] = c[k + 1], L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L));
+        for (let q = (k ? 1 : 0); q <= n; q++) pts.push([x0 + (x1 - x0) * q / n, z0 + (z1 - z0) * q / n]);
+      }
+      let h = pts.map(([x, z]) => terrainH(x, z));
+      for (let pass = 0; pass < 3; pass++) h = h.map((_, i) => { let s = 0, m = 0; for (let k = Math.max(0, i - 7); k <= Math.min(h.length - 1, i + 7); k++) { s += h[k]; m++; } return s / m; });
+      return { pts, h };
+    });
+    // where the two meet, Apsley Street starts at Harvey Street's level
+    { const a = pr2[1], hh = pr2[0]; let bd = 1e9, bh = 0; for (let k = 0; k < hh.pts.length; k++) { const d = Math.hypot(hh.pts[k][0] - a.pts[0][0], hh.pts[k][1] - a.pts[0][1]); if (d < bd) { bd = d; bh = hh.h[k]; } }
+      const dd = bh - a.h[0]; a.h = a.h.map((v, i) => v + dd * Math.max(0, 1 - i / 14)); }
+    const set2 = [];
+    for (let j = 0; j < t.nz; j++) for (let i = 0; i < t.nx; i++) {
+      const x = t.x0 + i * t.cell, z = t.z0 + j * t.cell;
+      if (x < -72 || x > 40 || z < 16 || z > 66) continue;
+      let sw = 0, sh = 0, wm = 0;
+      for (const P of pr2) {
+        let best = 1e9, bh = 0;
+        for (let k = 0; k < P.pts.length; k++) { const d = Math.hypot(P.pts[k][0] - x, P.pts[k][1] - z); if (d < best) { best = d; bh = P.h[k]; } }
+        const w = 1 - sm((best - 7) / 3);
+        if (w > 0) { sw += w; sh += w * bh; wm = Math.max(wm, w); }
+      }
+      if (wm > 0) set2.push([j * t.nx + i, wm, sh / sw]);
+    }
+    for (const [k, w, h] of set2) TH[k] = TH[k] * (1 - w) + h * w;
+  }
   // under Charter House itself the ground stays just below its ground floor: on the LiDAR the ground rises with Churchgate past
   // the building and came up through the ground-floor flats as a grey slope in the cut-away (Charlie, 19 Nov). Both wings.
   for (let j = 0; j < t.nz; j++) for (let i = 0; i < t.nx; i++) {
@@ -92,15 +171,53 @@ export function setTerrain(t, raw = false) {
     const w2 = sm((x + 8) / 8) * sm((48 - x) / 8) * sm((z + 60) / 8) * sm((-8 - z) / 3);
     if (w2 > 0) TH[j * t.nx + i] = TH[j * t.nx + i] * (1 - w2) + TH[jr * t.nx + i] * w2;
   }
+  // Market Place: the Market Hall stands level on the square. The LiDAR falls 2 m across its footprint towards the Underbanks,
+  // so the hall stood on a stone plinth that showed (Charlie, 23 Nov: "it's still on a slight plinth, get rid of it"). The
+  // ground under it and round it is made level with its Churchgate end, easing back to the real levels over 8 m.
+  if (lidar) {
+    const ci = (x, z) => { const i = Math.round((x - t.x0) / t.cell), j = Math.round((z - t.z0) / t.cell); return j * t.nx + i; };
+    let lv = 0, nl = 0; for (let z = -6; z <= 6; z += 4) { lv += TH[ci(-148, z)]; nl++; } lv /= nl;
+    const bx0 = -220, bx1 = -148, bz0 = -19, bz1 = 15;
+    for (let j = 0; j < t.nz; j++) for (let i = 0; i < t.nx; i++) {
+      const x = t.x0 + i * t.cell, z = t.z0 + j * t.cell;
+      const dx = Math.max(bx0 - x, 0, x - bx1), dz = Math.max(bz0 - z, 0, z - bz1), d = Math.hypot(dx, dz);
+      if (d >= 8) continue; const w = 1 - sm(d / 8);
+      TH[j * t.nx + i] = TH[j * t.nx + i] * (1 - w) + lv * w;
+    }
+  }
   // The Print House plot (both blocks, the walkways and the residents' garden): the LiDAR rises towards Seaton House and the
   // ground came up through the ground-floor flats by as much as 1.3 m (a pale floor in the Apt 1 360, 21 Nov) and through the
   // garden paving. Kept 0.1 m under the plot's level here; the buildings still take their heights from the ground as it was
   // (groundAtRaw), so nothing moves.
+  // Wellington Street, the side across from the Print House (360 drafts, round 1: "no pavement on the other side of Wellington
+  // Street"): the grass bank came right down to the kerb. Out to 11.5 m from the street's centre line the ground is made level
+  // across with the street, so the new pavement lies flat and the bank rises behind it, within 30 m of the Fletcher Street end
+  if (lidar) {
+    const pts = []; for (let k = 0; k < WELL_FAR.line.length - 1; k++) {
+      const [x0, z0] = WELL_FAR.line[k], [x1, z1] = WELL_FAR.line[k + 1], n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0)));
+      for (let q = (k ? 1 : 0); q <= n; q++) pts.push([x0 + (x1 - x0) * q / n, z0 + (z1 - z0) * q / n]);
+    }
+    let h = pts.map(([x, z]) => terrainH(x, z));
+    for (let pass = 0; pass < 2; pass++) h = h.map((_, i) => { let s = 0, m = 0; for (let k = Math.max(0, i - 6); k <= Math.min(h.length - 1, i + 6); k++) { s += h[k]; m++; } return s / m; });
+    const set = [];
+    for (let j = 0; j < t.nz; j++) for (let i = 0; i < t.nx; i++) {
+      const x = t.x0 + i * t.cell, z = t.z0 + j * t.cell; if (x < -50 || x > 30 || z < 160 || z > 250) continue;
+      const f = wellingtonFar(x, z); if (!f.bank || f.reachD > WELL_FAR.reach + 6 || f.d > 15.5) continue;
+      let bk = 0, bd = 1e9; for (let k = 0; k < pts.length; k++) { const d = Math.hypot(pts[k][0] - x, pts[k][1] - z); if (d < bd) { bd = d; bk = k; } }
+      const w = (1 - sm((f.d - 11.5) / 4)) * (1 - sm((f.reachD - WELL_FAR.reach) / 6));
+      if (w > 0) set.push([j * t.nx + i, w, h[bk]]);
+    }
+    for (const [k, w, hh] of set) TH[k] = TH[k] * (1 - w) + hh * w;
+  }
   TH_RAW = TH.slice();
   const PO = [-61.99, 195.59], PU = [-0.0993, 0.9951], PV = [0.9951, 0.0993], sa = -11.7 * Math.PI / 180;
   const SX = [Math.cos(sa), Math.sin(sa)], SY = [-Math.sin(sa), Math.cos(sa)], SO = [-3.57, 16.71];
   const COURT = [[6.1, 11.57], [31.12, 11.57], [31.12, 16.17], [17.38, 23.1], [12.0, 34.52], [9.86, 24.23], [7.82, 14.35]];
   const SEATON = [[21.75, 14.82], [15.99, 16.16], [17.1, 21.09], [17.58, 23.35], [-1.03, 27.53], [1.78, 39.66], [26.0, 34.64]];   // under Seaton House too (hidden, and it keeps its own heights)
+  // the path from Seaton House's gate down to the garden, from the top of its steps, a metre wider each side than its walls: the
+  // natural ground stood up through its level part as a grey mound (Charlie, 27 Nov round 12: "this should just be a straight
+  // staircase... what is this grey lump in the floor?")
+  const SPATH = [[21.65, 18.62], [27.73, 17.37], [30.89, 32.57], [24.81, 33.81]];
   const inPoly = (P, u, v) => { let c = false; for (let a = 0, b = P.length - 1; a < P.length; b = a++) { const [ua, va] = P[a], [ub, vb] = P[b]; if ((va > v) !== (vb > v) && u < (ub - ua) * (v - va) / (vb - va) + ua) c = !c; } return c; };
   const phLevel = -1.8 - G0;
   for (let j = 0; j < t.nz; j++) for (let i = 0; i < t.nx; i++) {
@@ -109,7 +226,11 @@ export function setTerrain(t, raw = false) {
     const u = dx * PU[0] + dz * PU[1], v = dx * PV[0] + dz * PV[1];
     const s = (u - SO[0]) * SX[0] + (v - SO[1]) * SX[1], tt = (u - SO[0]) * SY[0] + (v - SO[1]) * SY[1];
     const inMain = u > -1 && u < 32 && v > 0.3 && v < 15.5, inSide = s > 0.3 && s < 12.5 && tt > -2 && tt < 12.5;
-    if (inMain || inSide || inPoly(COURT, u, v) || inPoly(SEATON, u, v)) TH[j * t.nx + i] = Math.min(TH[j * t.nx + i], phLevel);
+    // and the garden's south end, flat to the school's wall and the courtyard path's railing (Charlie, 26 Nov round 9: "this should
+    // be flat here... not this big lump of mound"); printhouse.js walls it off from the higher ground by the street, and the
+    // school next door (moved up flush with the courtyard entrance, main.js) has its walls run down to the new level
+    const inSouth = (u > 27.6 && u < 34 && v > 11 && v < 31) || (u > 22.5 && u <= 27.6 && v > 15 && v < 21);   // (on to v 31: the strip beside the courtyard path is at the garden's level now, 27 Nov round 11)
+    if (inMain || inSide || inSouth || inPoly(COURT, u, v) || inPoly(SEATON, u, v) || inPoly(SPATH, u, v)) TH[j * t.nx + i] = Math.min(TH[j * t.nx + i], phLevel);
   }
 }
 // the ground before the Print House plot was cut down to its level: the Print House and Seaton House set their heights from it
@@ -369,6 +490,17 @@ class Wall {
   }
 }
 
+// the roofs' eaves: a fascia board and a gutter along every eave, bargeboards up the gable verges (Charlie, 26 Nov: the town
+// buildings "just look like brick coloured squares with a triangle roof on top... the roof coming over, the lip on it, and a
+// gutter coming over")
+let ROOF_TRIM = [], ROOF_GUT = [], ROOF_COPE = [], ROOF_ROLL = [];
+function trimAlong(a, b, down, th, out = null, gut = false) {   // a board from a to b ([x, y, z]), 'down' deep below the line, 'th' thick, pushed out along 'out'
+  const X = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = X.length(); if (L < 0.05) return; X.normalize();
+  let Z = out ? new THREE.Vector3(out[0], 0, out[1]).normalize() : new THREE.Vector3(-X.z, 0, X.x).normalize();
+  const Y = new THREE.Vector3().crossVectors(Z, X).normalize(); Z = new THREE.Vector3().crossVectors(X, Y).normalize();
+  const g = new THREE.BoxGeometry(L, down, th); g.translate(0, -down / 2, 0);
+  g.applyMatrix4(new THREE.Matrix4().makeBasis(X, Y, Z).setPosition((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2)); (gut === 'cope' ? ROOF_COPE : gut === 'roll' ? ROOF_ROLL : gut ? ROOF_GUT : ROOF_TRIM).push(g);
+}
 function addBuilding(Wl, roofsFlat, roofsSlate, chim, b, i, roofsLead = roofsFlat) {
   let hip = null;
   // walls face out: a positive-area plan (x, z) winds the wall quads inwards, so the walls run round the plan the other way;
@@ -377,7 +509,7 @@ function addBuilding(Wl, roofsFlat, roofsSlate, chim, b, i, roofsLead = roofsFla
   let p = pos.slice().reverse();
   // our winding: model (x, z) with z pointing "down" on the plan; outward normal of edge a->b = (dz, -dx) for CCW in (x, -z)
   const c = centroidOf(p);
-  const gC = groundAt(c[0], c[1]);
+  let gC = groundAt(c[0], c[1]);
   let gMin = Infinity; for (const q of p) gMin = Math.min(gMin, groundAt(q[0], q[1]));
   const st = STYLE[b.s] ?? 3;
   const sd = hash(b.id + 0.37);
@@ -385,15 +517,24 @@ function addBuilding(Wl, roofsFlat, roofsSlate, chim, b, i, roofsLead = roofsFla
   const tint = b.white || (!oldTown && (st === 2 || st === 3) && hash(b.id * 3.3) < 0.18) ? [2, 2, 2] : st === 5 ? [0.55, 0.6, 0.6] : BRICKS[Math.floor(hash(b.id * 1.7) * BRICKS.length)];
   // per-building corrections from Charlie and the drone footage (OSM heights are rough)
   //  12: the building between St Mary's Gate and the brewery is one storey with its roof as the second (Charlie, 18 Nov)
-  const FIX = { 12: { h: 3.5 } };
+  //      its windows are set from the highest ground round it, so the yard by its gable end no longer runs over their bottoms
+  //      (360 drafts, round 1: "the floor's glitching through the building")
+  //  832821: the office block east of Underbank Lofts on High Street is a storey lower than OSM has it, with a low hipped roof
+  //      (Charlie, 30 Nov: "this building here is actually one storey lower... put a low rise roof on it")
+  const FIX = { 12: { h: 3.5, high: true }, 832821: { h: 6.3, r: 'gable' } };
+  if (FIX[b.id]?.r) b.r = FIX[b.id].r;
+  // round the Underbanks the flat roofs and the flat tops of the hipped roofs get a darker felt and a coping round their edge
+  // (Charlie, 30 Nov: "they are flat top buildings, but make the roof look better quality")
+  const inUB = c[0] > -260 && c[0] < -100 && c[1] > 40 && c[1] < 180;
   const H = Math.max(3, FIX[b.id]?.h ?? b.h);
+  if (FIX[b.id]?.high) { let gx = -Infinity; for (const q of p) gx = Math.max(gx, groundAt(q[0], q[1])); for (let k = 0; k < p.length; k++) { const a = p[k], q = p[(k + 1) % p.length]; for (let f = 0.25; f < 1; f += 0.25) gx = Math.max(gx, groundAt(a[0] + (q[0] - a[0]) * f, a[1] + (q[1] - a[1]) * f)); } gC = gx + 0.12; }
   const yTop = gC + H, y0 = gMin - 1.2;
   // perimeter walls
   let per = 0; for (let k = 0; k < p.length; k++) { const a = p[k], q = p[(k + 1) % p.length]; per += Math.hypot(q[0] - a[0], q[1] - a[1]); }
   for (let k = 0; k < p.length; k++) {
     const a = p[k], q = p[(k + 1) % p.length];
     const L = Math.hypot(q[0] - a[0], q[1] - a[1]); if (L < 0.05) continue;
-    Wl.quad(a[0], a[1], q[0], q[1], y0, yTop, gC, 0, L, H, hash(b.id + k * 0.13), st, tint);
+    Wl.quad(a[0], a[1], q[0], q[1], y0, yTop, gC, 0, L, H, hash(b.id + k * 0.13), b.blank && b.blank(a, q) ? 7 : st, tint);   // b.blank(a, q): a plain brick face, no windows
   }
   // roof
   const ob = obb(p);
@@ -414,7 +555,9 @@ function addBuilding(Wl, roofsFlat, roofsSlate, chim, b, i, roofsLead = roofsFla
       up(e1, r1, r2); up(e1, r2, e2); up(e3, r2, r1); up(e3, r1, e4);
       for (const s0 of [-oh0, oh0]) out(P(s0, tc - hw, yTop), P(s0, tc, yTop + rise), P(s0, tc + hw, yTop));   // the gable ends
     }
-  } else if (b.r === 'gable' && rect > 0.85 && ob.h1 < 9) {
+  } else if (b.r === 'gable' && rect > 0.85 && ob.h1 < 9 && !(p.length >= 6 && rect < 0.975 && c[0] > -260 && c[0] < -100 && c[1] > 40 && c[1] < 180)) {
+    // (round the Underbanks a footprint with a curved or angled side is hipped round its own outline below: the plain gable over
+    // its bounding box hung out over the street past the curve, e.g. Borough Chambers on the St Petersgate corner; Charlie, 30 Nov)
     const [ux, uz] = ob.u, vx = -uz, vz = ux, o = 0.28;
     // deep blocks (OSM often draws a back-to-back row as one footprint) kept to a normal roof height: at 0.78 of a 9 m half-depth
     // the roof rose 7 m and read as a huge slab with the walls missing (Charlie, 19 Nov, Oldham Street)
@@ -432,12 +575,13 @@ function addBuilding(Wl, roofsFlat, roofsSlate, chim, b, i, roofsLead = roofsFla
     const out = (t0, t1, t2) => { const ax = t1[0] - t0[0], ay = t1[1] - t0[1], az = t1[2] - t0[2], bx = t2[0] - t0[0], by = t2[1] - t0[1], bz = t2[2] - t0[2];
       const nx = ay * bz - az * by, nz = ax * by - ay * bx; if (nx * (t0[0] - ob.c[0]) + nz * (t0[2] - ob.c[1]) < 0) Wl.tri(t0, t2, t1, gC, H, sd, tint); else Wl.tri(t0, t1, t2, gC, H, sd, tint); };
     out(g1, g3, g2); out(g4, g6, g5);
+    { const ey = yTop - o * 0.78;   // fascia and gutter along both eaves, bargeboards up the four verges
+      for (const sg of [-1, 1]) { const t = sg * Bh, nrm = [vx * sg, vz * sg];
+        trimAlong(P(-A, t, ey + 0.02), P(A, t, ey + 0.02), 0.22, 0.04, nrm);
+        const gt = P(-A, t + sg * 0.07, ey - 0.1), gu = P(A, t + sg * 0.07, ey - 0.1); trimAlong(gt, gu, 0.11, 0.12, nrm, true); }
+      for (const sS of [-A, A]) for (const sg of [-1, 1]) trimAlong(P(sS, sg * Bh, ey + 0.03), P(sS, 0, yTop + rise + 0.03), 0.2, 0.04, [ux * Math.sign(sS), uz * Math.sign(sS)]); }
     // chimney stacks at the ridge ends
-    if (st <= 2) for (const s of [-ob.h0 + 0.5, ob.h0 - 0.5]) {
-      const cpos = P(s, 0, 0);
-      const g = new THREE.BoxGeometry(0.75, 1.6, 0.55); g.rotateY(Math.atan2(-uz, ux)); g.translate(cpos[0], yTop + rise + 0.3, cpos[2]); chim.push(g);
-      for (const d of [-0.18, 0.18]) { const pot = new THREE.CylinderGeometry(0.09, 0.11, 0.4, 8); pot.translate(cpos[0] + ux * d, yTop + rise + 1.3, cpos[2] + uz * d); chim.push(pot); }
-    }
+    // (no chimney stacks: from the street they read as random square blocks along the roofs; Charlie, 23 Nov: 'get rid of them')
   } else if (b.r === 'gable' && (hip = hipRoof(pos, Math.min(3.2, Math.max(1.2, ob.h1 * 0.45))))) {
     // irregular footprint with a pitched roof: hipped slopes up to an inset ridge platform (reads as slate roofs). The plan is
     // tidied first (doubled and in-line points out) and the slope narrowed if it has to be, so awkward footprints still get one
@@ -452,25 +596,29 @@ function addBuilding(Wl, roofsFlat, roofsSlate, chim, b, i, roofsLead = roofsFla
       }
     }
     const shape = new THREE.Shape(hip.map(q => new THREE.Vector2(q[0], -q[1])));
-    const g = new THREE.ShapeGeometry(shape); g.rotateX(-Math.PI / 2); g.translate(0, yTop + rise, 0); roofsLead.push(g);
-    if (st <= 3) for (let k = 0; k < hip.length; k += 2) {
-      const q = hip[k]; const cg = new THREE.BoxGeometry(0.8, 1.5, 0.6); cg.translate(q[0], yTop + rise + 0.4, q[1]); chim.push(cg);
-    }
+    const g = new THREE.ShapeGeometry(shape); g.rotateX(-Math.PI / 2); g.translate(0, yTop + rise, 0); if (inUB) g.userData.ub = true; roofsLead.push(g);
+    if (inUB) for (let k = 0; k < hip.length; k++) { const a = hip[k], q = hip[(k + 1) % hip.length]; trimAlong([a[0], yTop + rise + 0.05, a[1]], [q[0], yTop + rise + 0.05, q[1]], 0.09, 0.12, null, 'roll'); }   // a lead roll round the flat top
+    { let cx2 = 0, cz2 = 0; for (const q of p) { cx2 += q[0]; cz2 += q[1]; } cx2 /= p.length; cz2 /= p.length;   // fascia and gutter round the eaves
+      for (let k = 0; k < p.length; k++) { const a = p[k], c = p[(k + 1) % p.length], dx = c[0] - a[0], dz = c[1] - a[1], L = Math.hypot(dx, dz) || 1; let nx = dz / L, nz = -dx / L;
+        if ((a[0] + c[0]) / 2 * nx + (a[1] + c[1]) / 2 * nz - (cx2 * nx + cz2 * nz) < 0) { nx = -nx; nz = -nz; }
+        trimAlong([a[0] + nx * 0.06, yTop + 0.05, a[1] + nz * 0.06], [c[0] + nx * 0.06, yTop + 0.05, c[1] + nz * 0.06], 0.24, 0.04, [nx, nz]);
+        trimAlong([a[0] + nx * 0.14, yTop - 0.08, a[1] + nz * 0.14], [c[0] + nx * 0.14, yTop - 0.08, c[1] + nz * 0.14], 0.11, 0.12, [nx, nz], true); } }
+    // (no stacks on these hipped roofs: they stood at random corners of the ridge platform and read as stray square blocks; Charlie, 23 Nov)
   } else {
     // flat roof slightly below the parapet line
     const shape = new THREE.Shape(p.map(q => new THREE.Vector2(q[0], -q[1])));
     const g = new THREE.ShapeGeometry(shape); g.rotateX(-Math.PI / 2); g.translate(0, yTop - 0.4, 0);
     { // each roof its own covering: weathered black felt, mid-grey felt, pale single-ply membrane, or gravel ballast
-      const tn = FLAT_TONES[Math.floor(hash(b.id * 3.7 + 1) * FLAT_TONES.length)], jit = 0.92 + 0.16 * hash(b.id * 9.1);
+      const TN = inUB ? [[0.4, 0.41, 0.42], [0.46, 0.46, 0.47], [0.52, 0.51, 0.49]] : FLAT_TONES;
+      const tn = TN[Math.floor(hash(b.id * 3.7 + 1) * TN.length)], jit = 0.92 + 0.16 * hash(b.id * 9.1);
       const n = g.attributes.position.count, col = new Float32Array(n * 3);
       for (let k = 0; k < n; k++) { col[k * 3] = tn[0] * jit; col[k * 3 + 1] = tn[1] * jit; col[k * 3 + 2] = tn[2] * jit; }
       g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     }
     roofsFlat.push(g);
+    if (inUB) for (let k = 0; k < p.length; k++) { const a = p[k], q = p[(k + 1) % p.length]; trimAlong([a[0], yTop + 0.07, a[1]], [q[0], yTop + 0.07, q[1]], 0.12, 0.38, null, 'cope'); }   // stone coping on the parapet
     // a little rooftop plant on bigger flat roofs
-    if (Math.abs(polyArea(p)) > 400 && hash(b.id * 5.1) < 0.6) {
-      const bx = new THREE.BoxGeometry(2.4 + hash(b.id) * 3, 1.4, 1.8 + hash(b.id * 2) * 2); bx.rotateY(Math.atan2(-ob.u[1], ob.u[0])); bx.translate(ob.c[0], yTop + 0.3, ob.c[1]); chim.push(bx);
-    }
+    // (no rooftop plant boxes either: more stray blocks on the skyline)
   }
 }
 
@@ -543,7 +691,7 @@ export function buildWorld(W, M, base, forest, opts = {}) {
     const span = (nx - 1) * T.cell;
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, groundAt(x, z) - 0.035); uv.setXY(i, (x - T.x0) / span, (z - T.z0) / span); }
     g.computeVertexNormals();
-    const splat = tex(base + (opts.splat || 'world_splat.png?v=1796050322'), { srgb: false, wrap: false });
+    const splat = tex(base + (opts.splat || 'world_splat.png?v=1796058000'), { srgb: false, wrap: false });
     splat.flipY = true;
     const mat = new THREE.MeshStandardMaterial({ map: M.paving.map, normalMap: M.paving.normalMap, roughness: 0.92, color: '#e6e0d8' });
     mat.onBeforeCompile = (sh) => {
@@ -574,7 +722,7 @@ gWet = S.b;`)
     const mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = true; mesh.name = 'terrain'; group.add(mesh);
   }
   // ---- buildings
-  const Wl = new Wall(), roofsFlat = [], roofsSlate = [], roofsLead = [], chim = [];
+  const Wl = new Wall(), roofsFlat = [], roofsSlate = [], roofsLead = [], chim = []; ROOF_TRIM = []; ROOF_GUT = []; ROOF_COPE = []; ROOF_ROLL = [];
   for (const id of (opts.white || [])) { const b = W.bld.find(q => q.id === id); if (b) b.white = true; }
   // round the Print House the grey flat roofs become slate (Charlie, 18 Nov: "nothing's built like that with a really grey flat
   // roof"); sheds, canopies and the big works roofs stay flat
@@ -590,31 +738,55 @@ gWet = S.b;`)
     const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: feltTexture(), vertexColors: true, roughness: 0.93 })); m.receiveShadow = true; m.castShadow = true; m.name = 'town_roofs'; group.add(m);
   }
   if (roofsLead.length) {
-    const g = worldUV(mergeGeometries(roofsLead.map(x => x.index ? x.toNonIndexed() : x), false), 3);
-    const m = new THREE.Mesh(g, M.cSlate); m.receiveShadow = true; group.add(m);
+    // the flat tops of the hipped roofs in a grey roofing felt with its grain, not plain slate-grey (Charlie, 27 Nov round 10: "add a
+    // bit more texture to the roof of the building next to it"); round the Underbanks a darker, newer felt (30 Nov)
+    for (const [list, col, nm] of [[roofsLead.filter(x => !x.userData.ub), '#8a8c8f', 'town_roofLead'], [roofsLead.filter(x => x.userData.ub), '#5f6266', 'town_roofLeadUB']]) {
+      if (!list.length) continue;
+      const g = worldUV(mergeGeometries(list.map(x => x.index ? x.toNonIndexed() : x), false), 8);
+      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: feltTexture(), color: col, roughness: 0.93 })); m.receiveShadow = true; m.name = nm; group.add(m);
+    }
   }
   if (roofsSlate.length) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(roofsSlate.flat(), 3)); g.computeVertexNormals();
     const p = g.attributes.position; const uvs = new Float32Array(p.count * 2);
     for (let i = 0; i < p.count; i++) { uvs[i * 2] = (p.getX(i) + p.getZ(i)) / 2.6; uvs[i * 2 + 1] = p.getY(i) / 1.6; }
     g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-    const m = new THREE.Mesh(g, M.cSlate); m.castShadow = true; m.receiveShadow = true; group.add(m);
+    const m = new THREE.Mesh(g, M.cSlate); m.castShadow = true; m.receiveShadow = true; m.name = 'town_roofSlate'; group.add(m);
   }
+  // white painted fascias and bargeboards, black gutters (a thick black edge read as a cartoon outline: "a Roblox house")
+  for (const [L, col, nm] of [[ROOF_TRIM, '#e9e6df', 'town_fascia'], [ROOF_GUT, '#26282a', 'town_gutter'], [ROOF_COPE, '#a9a397', 'town_coping'], [ROOF_ROLL, '#55595d', 'town_leadroll']]) if (L.length) { const g = mergeGeometries(L.map(x => x.index ? x.toNonIndexed() : x), false); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: col, roughness: 0.5 })); m.castShadow = true; m.receiveShadow = true; m.name = nm; group.add(m); }
+  ROOF_TRIM = []; ROOF_GUT = []; ROOF_COPE = []; ROOF_ROLL = [];
   if (chim.length) {
     const g = mergeGeometries(chim.map(x => x.index ? x.toNonIndexed() : x), false);
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: M.cBrickOld.map, color: '#c9b3aa', roughness: 0.9 })); m.castShadow = true; group.add(m);
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: M.cBrickOld.map, color: '#a8857a', roughness: 0.9 })); m.castShadow = true; group.add(m);   // same brick as the walls, not a pale pink
   }
   // ---- St Petersgate Bridge (1868, cast iron, over Little Underbank) and the other OSM bridges
   const ironMat = new THREE.MeshStandardMaterial({ color: '#2f4a52', roughness: 0.42, metalness: 0.55 });
   const goldMat = new THREE.MeshStandardMaterial({ color: '#c9a24f', roughness: 0.3, metalness: 1 });
   for (const r of W.roads) {
     if (!r.b || r.c.length < 2) continue;
-    const pts = r.c, A = pts[0], Bz = pts[pts.length - 1];
+    let pts = r.c, A = pts[0], Bz = pts[pts.length - 1];
     let total = 0; for (let k = 0; k < pts.length - 1; k++) total += Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]);
     if (total < 4) continue;
-    const yA = groundAt(A[0], A[1]), yB = groundAt(Bz[0], Bz[1]);
+    let yA = groundAt(A[0], A[1]), yB = groundAt(Bz[0], Bz[1]);
     const famous = /Petersgate/i.test(r.n || '');
-    const segs = [], iron = [], gold = [], stone = [];
+    // St Petersgate crosses the Underbank at street level: the deck runs level with the street at each end, out over the slopes
+    // of the 4 m ground grid, instead of starting part-way down them (Charlie, 30 Nov: "it drops down a hill to get onto the bridge
+    // ... this bridge is inside buildings... raise the height of the bridge significantly so it's in line with the floor")
+    let lowAt = null;
+    if (famous) {
+      const out = (P, Q) => { const L = Math.hypot(P[0] - Q[0], P[1] - Q[1]) || 1; return [(P[0] - Q[0]) / L, (P[1] - Q[1]) / L]; };
+      const dA = out(A, pts[1]), dB = out(Bz, pts[pts.length - 2]);
+      const plateau = (P, d) => { let y = -1e9; for (let t = 0; t <= 14; t += 0.5) y = Math.max(y, groundAt(P[0] + d[0] * t, P[1] + d[1] * t)); return y; };
+      yA = plateau(A, dA); yB = plateau(Bz, dB);
+      const edge = (P, d, y) => { for (let t = 0; t <= 14; t += 0.25) if (groundAt(P[0] + d[0] * t, P[1] + d[1] * t) >= y - 0.12) return t; return 14; };
+      const eA = edge(A, dA, yA), eB = edge(Bz, dB, yB);
+      pts = [[A[0] + dA[0] * eA, A[1] + dA[1] * eA], ...pts, [Bz[0] + dB[0] * eB, Bz[1] + dB[1] * eB]]; A = pts[0]; Bz = pts[pts.length - 1];
+      total = 0; for (let k = 0; k < pts.length - 1; k++) total += Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]);
+      // the street it spans (Little Underbank) runs through the lowest ground under the deck
+      let acc0 = 0, best = 1e9; for (let k = 0; k < pts.length - 1; k++) { const a = pts[k], b = pts[k + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let t = 0; t <= 1; t += 0.05) { const g = groundAt(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t); if (g < best) { best = g; lowAt = acc0 + L * t; } } acc0 += L; }
+    }
+    const segs = [], iron = [], gold = [], stone = [], foot = [];
     let acc = 0;
     for (let k = 0; k < pts.length - 1; k++) {
       const a = pts[k], b = pts[k + 1]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.2) { acc += L; continue; }
@@ -623,6 +795,20 @@ gWet = S.b;`)
       const W2 = r.w / 2 + (famous ? 1.9 : 0.7);
       const deck = new THREE.BoxGeometry(L + 0.05, famous ? 0.9 : 0.6, W2 * 2);
       deck.rotateZ(Math.atan2(yb - ya, L)); deck.rotateY(ang); deck.translate((a[0] + b[0]) / 2, (ya + yb) / 2 - 0.42, (a[1] + b[1]) / 2); segs.push(deck);
+      if (famous) for (const sd of [-1, 1]) {   // a flagged footway along each side, a kerb's height above the road
+        const fw = new THREE.BoxGeometry(L + 0.05, 0.14, 1.75); fw.rotateZ(Math.atan2(yb - ya, L)); fw.rotateY(ang);
+        fw.translate((a[0] + b[0]) / 2 + nx * sd * (W2 - 1.0), (ya + yb) / 2 + 0.1, (a[1] + b[1]) / 2 + nz * sd * (W2 - 1.0)); foot.push(fw);
+      }
+      if (famous && lowAt != null) {   // stone walls under the approaches down to the ground, the open span over the street itself
+        const n = Math.max(1, Math.ceil(L / 2));
+        for (let q = 0; q < n; q++) {
+          const s0 = acc - L + L * q / n, s1 = acc - L + L * (q + 1) / n; if (Math.min(Math.abs(s0 - lowAt), Math.abs(s1 - lowAt)) < 7.5 || (s0 < lowAt && s1 > lowAt)) continue;
+          const t0 = q / n, t1 = (q + 1) / n, xa = a[0] + (b[0] - a[0]) * t0, za = a[1] + (b[1] - a[1]) * t0, xb = a[0] + (b[0] - a[0]) * t1, zb = a[1] + (b[1] - a[1]) * t1;
+          const top = Math.min(ya + (yb - ya) * t0, ya + (yb - ya) * t1) - 0.85, bot = Math.min(groundAt(xa, za), groundAt(xb, zb), groundAt((xa + xb) / 2, (za + zb) / 2)) - 0.6;
+          if (top - bot < 0.3) continue;
+          const wb = new THREE.BoxGeometry(L / n + 0.04, top - bot, W2 * 2 - 0.4); wb.rotateY(ang); wb.translate((xa + xb) / 2, (top + bot) / 2, (za + zb) / 2); stone.push(wb);
+        }
+      }
       for (const sd of [-1, 1]) {
         const ox = nx * sd * (W2 - 0.12), oz = nz * sd * (W2 - 0.12);
         if (!famous) { const par = new THREE.BoxGeometry(L + 0.05, 1.05, 0.3); par.rotateY(ang); par.translate((a[0] + b[0]) / 2 + ox, (ya + yb) / 2 + 0.5, (a[1] + b[1]) / 2 + oz); stone.push(par); continue; }
@@ -639,14 +825,14 @@ gWet = S.b;`)
     if (famous) {
       // segmental arch fascias under the deck on both sides, springing from stone abutments
       const dx = (Bz[0] - A[0]) / total, dz = (Bz[1] - A[1]) / total, ang = Math.atan2(-dz, dx), nx = -dz, nz = dx;
-      const span = total * 0.62, rise = 2.6, R = (span * span / 4 + rise * rise) / (2 * rise);
+      const span = lowAt != null ? 15 : total * 0.62, rise = 2.6, R = (span * span / 4 + rise * rise) / (2 * rise);
       const sh = new THREE.Shape(); const N = 32, half = span / 2;
       const arcY = (u) => Math.sqrt(R * R - u * u) - (R - rise);
       sh.moveTo(-half - 1.2, -0.6); sh.lineTo(-half - 1.2, -rise - 3.2);
       sh.lineTo(-half, -rise - 3.2);
       for (let i = 0; i <= N; i++) { const u = -half + span * i / N; sh.lineTo(u, arcY(u) - rise - 0.9); }
       sh.lineTo(half + 1.2, -rise - 3.2); sh.lineTo(half + 1.2, -0.6); sh.lineTo(-half - 1.2, -0.6);
-      const mid = [(A[0] + Bz[0]) / 2, (A[1] + Bz[1]) / 2], ym = (yA + yB) / 2;
+      const fm = lowAt != null ? lowAt / total : 0.5, mid = [A[0] + (Bz[0] - A[0]) * fm, A[1] + (Bz[1] - A[1]) * fm], ym = yA + (yB - yA) * fm;
       for (const sd of [-1, 1]) {
         const g = new THREE.ExtrudeGeometry(sh, { depth: 0.35, bevelEnabled: false });
         g.translate(0, 0, -0.175); g.rotateY(ang); g.translate(mid[0] + nx * sd * (r.w / 2 + 1.7), ym, mid[1] + nz * sd * (r.w / 2 + 1.7)); iron.push(g);
@@ -660,8 +846,9 @@ gWet = S.b;`)
       // nameplate medallion at mid-span
       for (const sd of [-1, 1]) { const m = new THREE.CylinderGeometry(0.55, 0.55, 0.12, 24); m.rotateX(Math.PI / 2); m.rotateY(ang); m.translate(mid[0] + nx * sd * (r.w / 2 + 1.95), ym - 0.6, mid[1] + nz * sd * (r.w / 2 + 1.95)); gold.push(m); }
     }
-    const add = (list, mat) => { if (!list.length) return; const m = new THREE.Mesh(mergeGeometries(list.map(x => x.index ? x.toNonIndexed() : x), false), mat); m.castShadow = true; m.receiveShadow = true; group.add(m); };
-    add(segs, famous ? ironMat : M.kerb); add(iron, ironMat); add(gold, goldMat); add(stone, M.cBrickOld);
+    const add = (list, mat, uvs = 0) => { if (!list.length) return; let g = mergeGeometries(list.map(x => x.index ? x.toNonIndexed() : x), false); if (uvs > 0) g = worldUV(g, uvs); else if (uvs < 0) { g.computeVertexNormals(); const P = g.attributes.position, N = g.attributes.normal, uv = new Float32Array(P.count * 2), sc = -uvs;   // walls: along x+z, up y
+        for (let i = 0; i < P.count; i++) { const top = Math.abs(N.getY(i)) > 0.7; uv[2 * i] = (top ? P.getX(i) : P.getX(i) + P.getZ(i)) / sc; uv[2 * i + 1] = (top ? P.getZ(i) : P.getY(i)) / sc; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); } const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; group.add(m); };
+    add(segs, famous ? (M.asphalt || ironMat) : M.kerb, famous ? 6 : 0); add(iron, ironMat); add(gold, goldMat); add(stone, M.cBrickOld, -2.6); add(foot, M.paving || M.kerb, 2.4);
     if (famous) group.userData.bridge = [(A[0] + Bz[0]) / 2, (yA + yB) / 2, (A[1] + Bz[1]) / 2];
   }
   // ---- trees: OSM trees, woodland and back gardens, kept off buildings, roads and the open views from the site

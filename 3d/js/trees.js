@@ -16,11 +16,15 @@ export class Forest {
 
   // kind: 'oak' (big, rounded), 'sycamore', 'birch' (light, narrow), 'shrub', 'grass', 'hedge'
   add(x, z, { h = 18, r = 7, kind = 'oak', seed = 1, density = 1, y = null, tint = null } = {}) {
+    if (this.noGo && this.noGo(x, z, kind)) return;   // kept off new pavements (Wellington Street, 360 drafts round 1)
     const R = rng(seed * 9301 + 49297);
     const low = kind === 'shrub' || kind === 'grass' || kind === 'hedge' || kind === 'pot';
     const gy = y ?? this.groundY(x, z);
     const trunkH = low ? 0 : h * (kind === 'birch' ? 0.34 : 0.27);
     const crownC = new THREE.Vector3(x, gy + trunkH + (h - trunkH) * 0.5, z);
+    // every tree, shrub and hedge plant, for the Blender street 360s: they swap the leaf-card trees for grown trees and
+    // the hedge plants for a clipped hedge (Charlie, 25 Nov)
+    if (typeof window !== 'undefined') (window.__TREES ||= []).push([+x.toFixed(2), +gy.toFixed(3), +z.toFixed(2), h, r, kind, trunkH]);
     if (!low && Math.hypot(x - this.focus[0], z - this.focus[1]) > this.lodR) {
       // distant tree: a plain trunk and a lumpy solid crown (no leaf cards), a fraction of the cost to draw
       if (trunkH > 0) { const tr = (kind === 'birch' ? 0.012 : 0.022) * h; const g = new THREE.CylinderGeometry(tr * 0.6, tr, trunkH + (h - trunkH) * 0.3, 5, 1); g.translate(x, gy + (trunkH + (h - trunkH) * 0.3) / 2, z); this.trunks.push(g); }
@@ -84,7 +88,7 @@ export class Forest {
     const group = new THREE.Group(); group.name = 'trees';
     if (this.trunks.length) {
       const g = mergeGeometries(this.trunks.map(t => t.toNonIndexed()), false);
-      const m = new THREE.Mesh(g, this.barkMat); m.castShadow = castShadow; m.receiveShadow = true; group.add(m);
+      const m = new THREE.Mesh(g, this.barkMat); m.name = 'treeTrunks'; m.castShadow = castShadow; m.receiveShadow = true; group.add(m);
     }
     const n = this.cards.length;
     const quad = new THREE.PlaneGeometry(1, 1);

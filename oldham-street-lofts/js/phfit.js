@@ -4,10 +4,10 @@
 // Built in the Print House model's plan frame (x = u, z = -v), so the group sits inside the model's transform.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CUT } from './materials.js?v=1796050322';
-import { plankTexture, weaveTexture, tileTexture, finishUV } from './finishes.js?v=1796050322';
-import { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, rug, pot } from './furniture.js?v=1796050322';
-import { phTopY, phSide, PH_SIDE, PH_PLAN } from './ph_data.js?v=1796050322';
+import { CUT } from './materials.js?v=1796058000';
+import { plankTexture, weaveTexture, tileTexture, finishUV } from './finishes.js?v=1796058000';
+import { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, rug, pot } from './furniture.js?v=1796058000';
+import { phTopY, phSide, PH_SIDE, PH_PLAN } from './ph_data.js?v=1796058000';
 
 // which side of each main-block slot its kitchen runs along (kitchens pair back to back across the party walls)
 const KSIDE = { 2: 0, 3: 1, 4: 0, 5: 1, 6: 0, 7: 1 };
@@ -77,6 +77,7 @@ function mats() {
     bw0: bwMat(0), bw1: bwMat(1), bw2: bwMat(2),
     // the Specification & Finishes mood boards (A817): near-black painted wall below a black dado rail, white mounts in black frames,
     // a jute rug, black enamel pendants with filament bulbs
+    bedWall: m('#6f7d6a', 0.9),   // the deep sage above the bed panelling (Charlie, 19 Nov: the bedrooms want character, not white boxes)
     darkWall: m('#262b2f', 0.88), mount: m('#f2efe8', 0.85), jute: m('#ffffff', 1, 0, { map: weaveTexture({ base: '#b59c76', size: 0.05, carpet: true }) }), enamel: m('#1b1c1e', 0.32, 0.25),
     bulb: new THREE.MeshStandardMaterial({ color: '#fff4e0', emissive: new THREE.Color('#ffc978'), emissiveIntensity: 2.2, clippingPlanes: [CUT] }) };
   return MATS;
@@ -260,8 +261,27 @@ export function buildPHFitout(units, F, FH, FM) {
       { const hL = b.at[0] - b.face[0] * 1.07, hW = b.at[1] - b.face[1] * 1.07;
         if (b.face[1]) box(b.at[0] - 1.35, hW - (b.face[1] > 0 ? 0.035 : 0), b.at[0] + 1.35, hW + (b.face[1] > 0 ? 0 : 0.035), y0, y0 + 1.18, 'panel');
         else box(hL - (b.face[0] > 0 ? 0.035 : 0), b.at[1] - 1.35, hL + (b.face[0] > 0 ? 0 : 0.035), b.at[1] + 1.35, y0, y0 + 1.18, 'panel');
-        if (TOP && b.face[1]) { const f = b.face[1] > 0 ? 1 : -1; for (let x = -1.3; x <= 1.31; x += 0.1) box(b.at[0] + x - 0.006, hW + f * 0.0, b.at[0] + x + 0.006, hW + f * 0.004, y0 + 0.1, y0 + 1.12, 'shadow');
-          box(b.at[0] - 1.35, hW, b.at[0] + 1.35, hW + f * 0.045, y0 + 1.16, y0 + 1.2, 'panel'); } }
+        if (b.face[1]) { const f = b.face[1] > 0 ? 1 : -1; for (let x = -1.3; x <= 1.31; x += 0.1) box(b.at[0] + x - 0.006, hW + f * 0.0, b.at[0] + x + 0.006, hW + f * 0.004, y0 + 0.1, y0 + 1.12, 'shadow');
+          box(b.at[0] - 1.35, hW, b.at[0] + 1.35, hW + f * 0.045, y0 + 1.16, y0 + 1.2, 'panel'); }
+        // above the panelling: the wall behind the bed in deep sage to the ceiling, and a framed print centred over the headboard
+        // (all floors: the lower-floor bedrooms read as plain white boxes in the 21 Nov 360s)
+        if (b.face[1]) {
+          const f = b.face[1] > 0 ? 1 : -1, w0 = Math.min(hW, hW - f * 0.012), w1 = Math.max(hW, hW - f * 0.012), yc = ceilAt(b.at[0], hW);
+          box(b.at[0] - 1.35, w0, b.at[0] + 1.35, w1, y0 + 1.2, yc, 'bedWall');
+          const fw = (a, c) => [Math.min(hW + f * a, hW + f * c), Math.max(hW + f * a, hW + f * c)];
+          const yt = Math.min(y0 + 2.05, yc - 0.12), yb = yt - 0.62;
+          { const [a, c] = fw(0.0, 0.03); box(b.at[0] - 0.45, a, b.at[0] + 0.45, c, yb, yt, 'blackM'); }
+          { const [a, c] = fw(0.03, 0.033); box(b.at[0] - 0.42, a, b.at[0] + 0.42, c, yb + 0.03, yt - 0.03, 'mount'); }
+          { const [a, c] = fw(0.033, 0.036); box(b.at[0] - 0.3, a, b.at[0] + 0.3, c, yb + 0.12, yt - 0.12, 'bw' + (u.plot % 3)); }
+        } else {
+          const f = b.face[0] > 0 ? 1 : -1, l0 = Math.min(hL, hL - f * 0.012), l1 = Math.max(hL, hL - f * 0.012), yc = ceilAt(hL, b.at[1]);
+          box(l0, b.at[1] - 1.35, l1, b.at[1] + 1.35, y0 + 1.18, yc, 'bedWall');
+          const fl = (a, c) => [Math.min(hL + f * a, hL + f * c), Math.max(hL + f * a, hL + f * c)];
+          const yt = Math.min(y0 + 2.05, yc - 0.12), yb = yt - 0.62;
+          { const [a, c] = fl(0.0, 0.03); box(a, b.at[1] - 0.45, c, b.at[1] + 0.45, yb, yt, 'blackM'); }
+          { const [a, c] = fl(0.03, 0.033); box(a, b.at[1] - 0.42, c, b.at[1] + 0.42, yb + 0.03, yt - 0.03, 'mount'); }
+          { const [a, c] = fl(0.033, 0.036); box(a, b.at[1] - 0.3, c, b.at[1] + 0.3, yb + 0.12, yt - 0.12, 'bw' + (u.plot % 3)); }
+        } }
       const half = b.w / 2 + 0.33, back = 0.85;
       for (const s of [-1, 1]) { const L = b.at[0] + (b.face[1] ? s * half : -b.face[0] * back), W = b.at[1] + (b.face[1] ? -b.face[1] * back : s * half); at(L, W, b.face); bedside(K); }
     }

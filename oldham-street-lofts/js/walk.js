@@ -5,8 +5,8 @@
 // between rooms with the room chips.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FLOOR_H as FH } from './data.js?v=1796050322';
-import { plankTexture, boxUV } from './finishes.js?v=1796050322';
+import { FLOOR_H as FH } from './data.js?v=1796058000';
+import { plankTexture, boxUV } from './finishes.js?v=1796058000';
 
 const RES = 0.05;              // occupancy grid resolution (m)
 const EYE = 1.52;              // eye height (a touch low, as interior photographers shoot: rooms read taller)
@@ -451,7 +451,9 @@ export function buildApartment(u, ctx) {
         const c = run.p0.clone().addScaledVector(dirV, (a + b) / 2).addScaledVector(run.n, -depth / 2); g.translate(c.x, y0 + (h0 + h1) / 2, c.z); add('white', g);
       }
       if (w.sill > 0.15) { const g = new THREE.BoxGeometry(w.b - w.a + 0.12, 0.035, depth + 0.07); g.rotateY(Math.atan2(-run.n.x, -run.n.z) + Math.PI); const c = run.p0.clone().addScaledVector(dirV, (w.a + w.b) / 2).addScaledVector(run.n, -depth / 2 + 0.035); g.translate(c.x, y0 + w.sill, c.z); add('oak', g); }
-      if (R.type !== 'bath') {
+      // no drapes or pole (Charlie, 23 Nov: the gathered drapes read as a 'white pillar' blocking off the window and made it look
+      // much smaller): the windows show their full width, with the painted reveals only
+      if (false && R.type !== 'bath') {
         // drapes stack on the wall beside the window, clear of the glass, so the whole window shows (Charlie, 12 Nov:
         // the top-floor windows looked narrow). The pole stops short of a corner if the wall runs out.
         const runL = run.p1.distanceTo(run.p0);
