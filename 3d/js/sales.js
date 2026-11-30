@@ -230,7 +230,7 @@ export function rentFor(u, ph) {
     if (u.beds === 3) return { pcm: 1350, why: ['three-bed townhouse, Brik estimate'] };
     r = 875;
     if (u.type === '1B') { r += 25; why.push('corner, dual aspect'); }
-    if (u.type === '1C+') { r += 25; why.push('the largest one-bed'); }
+    if (u.type === '1D') { r += 25; why.push('the largest one-bed'); }
     if (u.plot === 19) { r -= 25; why.push('a little smaller'); }
     return { pcm: r, why };
   }
@@ -259,7 +259,7 @@ export const OSL_PICKS = { 17: 'Charlie’s pick · corner one-bed', 1: 'End tow
 export function oslPitch(u) {
   const p = { badge: OSL_PICKS[u.plot] || null, head: '', points: [], supply: null };
   if (u.house) {
-    p.head = u.plot === 1 ? 'The end townhouse on Henry Street: the biggest of the nine, on the splayed corner.' : 'A proper three-bed townhouse with its own front door on Syddall Street and a garden behind.';
+    p.head = u.plot === 1 ? 'The end townhouse on Henry Street, on the splayed corner.' : 'A proper three-bed townhouse with its own front door on Syddall Street and a garden behind.';
     p.points = ['Three bedrooms over three floors: kitchen and dining to the front, living room onto the garden, a top-floor bedroom under the rooflights.',
       'Freehold, with a private south-south-east facing garden and its own bin and bike store.',
       'Nine in the whole scheme, all on one terrace stepping up Syddall Street.'];
@@ -268,8 +268,8 @@ export function oslPitch(u) {
   if (u.type === '1B') {
     p.head = 'The corner apartment: light from Syddall Street and Oldham Street, right behind the painted name.';
     p.points = ['Dual-aspect living room on the chamfered corner, with the tall warehouse windows on two sides.', 'Off the stair core, so there is no walkway past your windows.', 'Only three corner apartments in the building, one per floor.'];
-  } else if (u.type.startsWith('1C')) {
-    p.head = u.type === '1C+' ? 'The largest one-bed in the building, on the quiet Oldham Street wing.' : 'Ground floor on the Oldham Street wing, over the residents’ garden.';
+  } else if (u.type.startsWith('1C') || u.type === '1D') {
+    p.head = u.type === '1D' ? 'The largest one-bed in the building, on the top floor of the quiet Oldham Street wing.' : u.floor === 0 ? 'Ground floor on the Oldham Street wing, over the residents’ garden.' : 'First floor on the Oldham Street wing, over the residents’ garden.';
     p.points = ['Living room windows look down onto the residents’ garden; the bedroom faces Oldham Street.', 'Front door straight off the stair landing.', 'A hall with storage and a separate double bedroom.'];
   } else {
     p.head = u.floor === 2 ? 'Top floor under the roof, with two tall windows onto Syddall Street.' : u.floor === 0 ? 'Ground floor beside the archway, with two tall windows onto Syddall Street.' : 'Classic Lofts layout: two tall warehouse windows in the living room, bedroom at the back.';
