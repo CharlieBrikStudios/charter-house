@@ -59,6 +59,9 @@ for (const u of units) {
   u.apt = u.house ? `House ${u.plot}` : `${OSL_FLOORS[u.floor].short}.${String(u.plot).padStart(2, '0')}`;
   u.note = note(u); u.view = view(u);
 }
+// Draft prices for review only: the draft-prices page sets window.__OSL_DRAFT_PRICES; the live model never does
+const OSL_DRAFT = typeof window !== 'undefined' && window.__OSL_DRAFT_PRICES;
+if (OSL_DRAFT) for (const u of units) if (OSL_DRAFT[u.plot] != null) { u.livePrice = u.price; u.price = OSL_DRAFT[u.plot]; }
 export const OSL_UNITS = units;
 export const OSL_PITCH = {
   '3A': 'A three-bedroom townhouse over three floors: kitchen and dining to the front, living room opening onto the garden, two bedrooms and the bathroom on the first floor and a top-floor bedroom under the rooflights.',
