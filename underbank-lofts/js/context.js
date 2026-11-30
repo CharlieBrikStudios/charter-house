@@ -4,9 +4,9 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { boxGeom, boxUV } from './building.js?v=1796041691';
-import { groundAt, letteringTexture } from './world.js?v=1796041691';
-import { makeFlora } from './flora.js?v=1796041691';
+import { boxGeom, boxUV } from './building.js?v=1796052000';
+import { groundAt, letteringTexture } from './world.js?v=1796052000';
+import { makeFlora } from './flora.js?v=1796052000';
 // split a flat shape into a fine even mesh (no edge longer than about L), so it can follow sloping ground: Churchgate climbs
 // past the play park, and a four-corner quad would cut through the slope and the grass under it would vanish into the
 // terrain. Every triangle is cut into the same n x n pattern, so shared edges split at the same points (no cracks).
@@ -50,9 +50,12 @@ class Buckets {
 
 // --------------------------------------------------------------------------------- ribbons (roads etc.)
 function curveOf(pts) { return new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal'); }
-function ribbon(curve, { off = 0, width = 6, y = 0.02, t0 = 0, t1 = 1, step = 1.0, uvScale = 4, dash = null } = {}) {
+// across: strips across the width, so a wide ribbon (the tarmac) follows the ground's shape from kerb to kerb. With 2 points
+// across, the tarmac was a flat plank between its edges and rose over the double yellows in places, which then showed gaps and
+// tapered ends (Charlie, 23 Nov: "double yellows with no gaps")
+function ribbon(curve, { off = 0, width = 6, y = 0.02, t0 = 0, t1 = 1, step = 1.0, uvScale = 4, dash = null, across = 1 } = {}) {
   const len = curve.getLength() * (t1 - t0);
-  const n = Math.max(2, Math.ceil(len / step));
+  const n = Math.max(2, Math.ceil(len / step)), k = Math.max(1, across | 0), w = k + 1;
   const pos = [], uv = [], idx = [];
   let acc = 0, prev = null;
   for (let i = 0; i <= n; i++) {
@@ -60,14 +63,15 @@ function ribbon(curve, { off = 0, width = 6, y = 0.02, t0 = 0, t1 = 1, step = 1.
     const p = curve.getPointAt(t), tg = curve.getTangentAt(t);
     const nx = -tg.z, nz = tg.x;
     if (prev) acc += p.distanceTo(prev); prev = p;
-    for (const s of [-1, 1]) {
+    for (let j = 0; j <= k; j++) {
+      const s = -1 + 2 * j / k;
       const x = p.x + nx * (off + s * width / 2), z = p.z + nz * (off + s * width / 2);
       pos.push(x, groundY(x, z) + y, z);
       uv.push((s * width / 2 + width / 2) / uvScale, acc / uvScale);
     }
-    if (i < n) {
-      const a = i * 2;
-      idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    if (i < n) for (let j = 0; j < k; j++) {
+      const a = i * w + j;
+      idx.push(a, a + 1, a + w, a + 1, a + w + 1, a + w);
     }
   }
   const g = new THREE.BufferGeometry();
@@ -84,17 +88,28 @@ function dashed(curve, o) {   // dash = [on, off]
   }
   return mergeGeometries(geos.map(g => g.index ? g.toNonIndexed() : g), false);
 }
-function kerb(curve, off, t0, t1) {   // vertical kerb face + top
-  const L = curve.getLength() * (t1 - t0), n = Math.max(2, Math.ceil(L / 1));
-  const pos = [], idx = [];
-  for (let i = 0; i <= n; i++) {
-    const t = t0 + (t1 - t0) * i / n, p = curve.getPointAt(t), tg = curve.getTangentAt(t);
-    const x = p.x - tg.z * off, z = p.z + tg.x * off, gy = groundY(x, z);
-    pos.push(x, gy + 0.0, z, x, gy + 0.14, z);
-    if (i < n) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
-  }
+// vertical kerb face + a 15 cm kerb-stone top, 5 mm proud of the paving, so no dark slit shows where the kerb and the
+// pavement's edge are sampled at different points along the ground (Charlie, 23 Nov: "corners of the pavement look weird").
+// kerbStrip takes the road-edge points and the matching points 15 cm into the pavement; each face is drawn once, wound so the
+// face looks at the road and the top looks up (drawing both sides as coincident copies made black and white blotches in the
+// Blender renders, 24 Nov).
+function kerbStrip(outer, inner) {
+  const [x0, z0] = outer[0], [x1, z1] = outer[1], [xi, zi] = inner[0];
+  const flip = (z1 - z0) * (xi - x0) - (x1 - x0) * (zi - z0) < 0;   // (along x inward).y < 0: wind the other way
+  const pos = [], idx = [], tri = (a, b, c) => flip ? idx.push(a, c, b) : idx.push(a, b, c);
+  outer.forEach(([x, z], i) => { const [xi, zi] = inner[i], gy = groundY(x, z), gi = groundY(xi, zi);
+    pos.push(x, gy, z, x, gy + 0.145, z, xi, gi + 0.145, zi);
+    if (i < outer.length - 1) { const a = i * 3; tri(a, a + 3, a + 1); tri(a + 1, a + 3, a + 4); tri(a + 1, a + 4, a + 2); tri(a + 2, a + 4, a + 5); } });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
   return g;
+}
+function kerb(curve, off, t0, t1) {
+  const L = curve.getLength() * (t1 - t0), n = Math.max(2, Math.ceil(L / 0.5)), sg = Math.sign(off) || 1, outer = [], inner = [];
+  for (let i = 0; i <= n; i++) {
+    const t = t0 + (t1 - t0) * i / n, p = curve.getPointAt(t), tg = curve.getTangentAt(t);
+    outer.push([p.x - tg.z * off, p.z + tg.x * off]); inner.push([p.x - tg.z * (off + sg * 0.15), p.z + tg.x * (off + sg * 0.15)]);
+  }
+  return kerbStrip(outer, inner);
 }
 
 // --------------------------------------------------------------------------------- facade texture for distant buildings
@@ -245,7 +260,7 @@ function block(B, M, o) {
 // --------------------------------------------------------------------------------- lamp posts
 function lampPost(B, x, z, lampHeads) {
   const gy = groundY(x, z);
-  const prof = [[0.16, 0], [0.16, 0.25], [0.11, 0.4], [0.07, 0.6], [0.06, 3.3], [0.08, 3.45], [0.05, 3.6], [0.045, 4.4], [0.07, 4.5], [0, 4.55]];
+  const prof = [[0.16, 0], [0.16, 0.25], [0.11, 0.4], [0.07, 0.6], [0.058, 3.3], [0.05, 3.6], [0.045, 4.4], [0.07, 4.5], [0, 4.55]];   // no collar ring part-way up (Charlie, 26 Nov: "what's this little lump about?")
   const g = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 12); g.translate(x, gy, z); B.add('timberBlack', g);
   // lantern
   const cage = boxGeom(x - 0.22, gy + 4.55, z - 0.22, x + 0.22, gy + 4.62, z + 0.22); B.add('timberBlack', cage);
@@ -289,6 +304,16 @@ export function carGeometry() {
 export function buildContext(M, forest, { lampHeads = [], festoon = [] } = {}) {
   const group = new THREE.Group(); group.name = 'context';
   const B = new Buckets();
+  // a rectangle draped on the ground every half metre (a four-corner shape bends only at its corners, so a long strip floats
+  // over or sinks into the ground between them)
+  const gridFlat = (xa, xb, za, zb, key, y, uv = 8, step = 0.5) => {
+    const nu = Math.max(1, Math.ceil(Math.abs(xb - xa) / step)), nv = Math.max(1, Math.ceil(Math.abs(zb - za) / step)), P = [], UV = [], ix = [];
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const x = xa + (xb - xa) * i / nu, z = za + (zb - za) * j / nv; P.push(x, groundY(x, z) + y, z); UV.push(x / uv, z / uv); }
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i; ix.push(a, a + nu + 1, a + 1, a + 1, a + nu + 1, a + nu + 2); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(ix); g.computeVertexNormals();
+    if (g.attributes.normal.getY(0) < 0) { g.setIndex(ix.map((v, k) => ix[k - (k % 3) + [0, 2, 1][k % 3]])); g.computeVertexNormals(); }
+    B.add(key, g);
+  };
   M.deckCtx = M.deckCtx || new THREE.MeshStandardMaterial({ color: '#59575a', roughness: 0.9 });
   if (!M.ctxLit) { const lt = litTexture(); M.ctxLit = new THREE.MeshStandardMaterial({ map: lt, emissiveMap: lt, color: '#6b5240', emissive: '#ffffff', emissiveIntensity: 0.6, roughness: 0.15, envMapIntensity: 1.2 }); }
   // the ground itself (terrain + OpenStreetMap surfaces) comes from world.js; this module adds the
@@ -300,12 +325,20 @@ export function buildContext(M, forest, { lampHeads = [], festoon = [] } = {}) {
   const A = curveOf([[-7.6, 35.0], [-1, 41], [14.8, 47.8], [29.4, 55.5], [57.1, 70.1], [85.2, 86.8]]);
   const at = (curve, s) => s / curve.getLength();
   const CW = 3.3;   // Churchgate half-width
-  B.add('asphalt', ribbon(C, { width: CW * 2, y: 0.03, uvScale: 8 }));
-  B.add('asphalt', ribbon(H, { width: 6.4, y: 0.04, t0: at(H, 3.0), uvScale: 8 }));
-  B.add('asphalt', ribbon(A, { width: 6.0, y: 0.035, t0: at(A, 1), uvScale: 8 }));
+  B.add('asphalt', ribbon(C, { width: CW * 2, y: 0.03, uvScale: 8, step: 0.6, across: 8 }));
+  B.add('asphalt', ribbon(H, { width: 6.4, y: 0.04, t0: at(H, 3.0), uvScale: 8, step: 0.6, across: 8 }));
+  B.add('asphalt', ribbon(A, { width: 6.0, y: 0.035, t0: at(A, 1), uvScale: 8, step: 0.6, across: 8 }));
+  // the mouth of Apsley Street: a disc of tarmac under the two strips, so no bare ground shows in the wedge between them by the
+  // brewery (Charlie, 26 Nov round 8: "what's this smudge in the road? Get rid of that")
+  { const c0 = A.getPointAt(0), g = new THREE.RingGeometry(0.01, 7.5, 48, 10); g.rotateX(-Math.PI / 2); g.translate(c0.x, 0, c0.z);
+    const q = g.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, groundY(q.getX(i), q.getZ(i)) + 0.022);
+    g.computeVertexNormals(); { const uv = new Float32Array(q.count * 2); for (let i = 0; i < q.count; i++) { uv[2 * i] = q.getX(i) / 8; uv[2 * i + 1] = q.getZ(i) / 8; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
+    B.add('asphalt', g); }
   // pavements (+0.14 kerb), clipped short of junctions
   const Cx = (x) => { // arc-length fraction on C nearest to x (C runs along x)
-    let best = 0, bd = 1e9; for (let i = 0; i <= 600; i++) { const t = i / 600, p = C.getPointAt(t); const d = Math.abs(p.x - x); if (d < bd) { bd = d; best = t; } } return best;
+    let best = 0, bd = 1e9; for (let i = 0; i <= 600; i++) { const t = i / 600, p = C.getPointAt(t); const d = Math.abs(p.x - x); if (d < bd) { bd = d; best = t; } }
+    for (let i = -50; i <= 50; i++) { const t = Math.min(1, Math.max(0, best + i / 30000)), p = C.getPointAt(t); const d = Math.abs(p.x - x); if (d < bd) { bd = d; best = t; } }   // to about 1 cm, so the kerbs meet the rounded corners exactly
+    return best;
   };
   const tHw = Cx(-9.4), tHe = Cx(-1.6), tEnd = Cx(108);   // pavements and kerbs now run right round the bend to the top of the road (Charlie, 19 Nov: "get rid of this gap in the pavement")
   for (const [t0, t1] of [[0.012, tHw], [tHe, tEnd]]) {
@@ -314,32 +347,151 @@ export function buildContext(M, forest, { lampHeads = [], festoon = [] } = {}) {
   }
   B.add('paving', ribbon(C, { off: -(CW + 1.3), width: 2.6, y: 0.14, t0: 0.012, t1: tEnd, uvScale: 2.4 }));
   B.add('kerb', kerb(C, -CW, 0.012, tEnd));
-  const hS = at(H, 3.6), hE = at(H, 33);
-  B.add('paving', ribbon(H, { off: -(3.2 + 1.25), width: 2.5, y: 0.14, t0: hS, t1: hE, uvScale: 2.4 }));
-  B.add('paving', ribbon(H, { off: (3.2 + 1.25), width: 2.5, y: 0.14, t0: hS, t1: at(H, 30), uvScale: 2.4 }));
-  B.add('kerb', kerb(H, -3.2, hS, hE)); B.add('kerb', kerb(H, 3.2, hS, at(H, 30)));
-  B.add('paving', ribbon(A, { off: 3.0 + 1.0, width: 2.0, y: 0.14, t0: at(A, 7), t1: 0.62, uvScale: 2.4 }));
-  B.add('paving', ribbon(A, { off: -(3.0 + 1.2), width: 2.4, y: 0.14, t0: at(A, 8), t1: 0.62, uvScale: 2.4 }));
-  B.add('kerb', kerb(A, 3.0, at(A, 7), 0.62)); B.add('kerb', kerb(A, -3.0, at(A, 8), 0.62));
-  // corner fill at Churchgate x Harvey and the site forecourt
-  {
-    const s = new THREE.Shape([[-2.4, -3.3], [0.3, -3.3], [0.3, 0.2], [-2.4, 0.2]].map(([x, z]) => new THREE.Vector2(x, -z)));
-    const g = new THREE.ShapeGeometry(s); g.rotateX(-Math.PI / 2);
+  const hE = at(H, 33), hSe = at(H, 4.1), hSw = at(H, 3.9);   // each side starts where its rounded corner ends (below)
+  B.add('paving', ribbon(H, { off: -(3.2 + 1.25), width: 2.5, y: 0.14, t0: hSe, t1: hE, uvScale: 2.4 }));
+  B.add('paving', ribbon(H, { off: (3.2 + 1.25), width: 2.5, y: 0.14, t0: hSw, t1: at(H, 5.9), uvScale: 2.4 }));   // to the back of the Churchgate pavement; the rest is one paved area (below)
+  B.add('kerb', kerb(H, -3.2, hSe, hE)); B.add('kerb', kerb(H, 3.2, hSw, at(H, 30)));
+  B.add('paving', ribbon(A, { off: 3.0 + 1.0, width: 2.0, y: 0.14, t0: at(A, 12), t1: 0.62, uvScale: 2.4 }));
+  B.add('paving', ribbon(A, { off: -(3.0 + 1.2), width: 2.4, y: 0.14, t0: at(A, 12), t1: 0.62, uvScale: 2.4 }));
+  B.add('kerb', kerb(A, 3.0, at(A, 12), 0.62)); B.add('kerb', kerb(A, -3.0, at(A, 12), 0.62));
+  // the head of Harvey Street, round its bend and west past the brewery, and the mouth of Apsley Street (Charlie, 26 Nov:
+  // "one smooth pavement, the same distance from the wall all the way down", "this corner looks like it's sticking out and
+  // rounded and weird... a fold over itself", "this grey mud area should all be paved right up to the buildings and in
+  // between", "the line stops here, the line should carry on"). The ribbons round the bend folded over themselves on the
+  // inside of it and left wedges and gaps against the walls; each side is now one paved area between its kerb and the
+  // buildings, laid level from the kerb with a 2% rise to the wall, and the corners at the mouth of Apsley Street are kerbed
+  // round an even 2 m curve.
+  const hL = H.getLength(), hW = (x) => { let bt = 0, bd = 1e9; for (let i = 0; i <= 400; i++) { const t = i / 400, p = H.getPointAt(t); if (p.z > 30 && Math.abs(p.x - x) < bd) { bd = Math.abs(p.x - x); bt = t; } } return bt; };
+  const tW = hW(-60);
+  const offPts = (curve, off, t0, t1, step = 0.35) => { const L = curve.getLength() * (t1 - t0), n = Math.max(2, Math.ceil(L / step)), out = []; for (let i = 0; i <= n; i++) { const t = t0 + (t1 - t0) * i / n, p = curve.getPointAt(t), tg = curve.getTangentAt(t); out.push([p.x - tg.z * off, p.z + tg.x * off]); } return out; };
+  const segX = (a, b, c, d) => { const r0 = b[0] - a[0], r1 = b[1] - a[1], s0 = d[0] - c[0], s1 = d[1] - c[1], den = r0 * s1 - r1 * s0; if (Math.abs(den) < 1e-9) return null;
+    const u = ((c[0] - a[0]) * s1 - (c[1] - a[1]) * s0) / den, v = ((c[0] - a[0]) * r1 - (c[1] - a[1]) * r0) / den; return u >= 0 && u <= 1 && v >= 0 && v <= 1 ? [a[0] + r0 * u, a[1] + r1 * u] : null; };
+  const plX = (P, Q) => { for (let i = 0; i < P.length - 1; i++) for (let j = 0; j < Q.length - 1; j++) { const h = segX(P[i], P[i + 1], Q[j], Q[j + 1]); if (h) return { i, j, X: h }; } return null; };
+  // two kerb lines that cross: each cut back r m from the crossing and joined by an even curve (a quadratic through the crossing)
+  const fillet = (P, Q, r) => {
+    const h = plX(P, Q); if (!h) return null;
+    let d = 0, prev = h.X, a = null; for (let k = h.i; k >= 0; k--) { const q = P[k], sL = Math.hypot(q[0] - prev[0], q[1] - prev[1]); if (d + sL >= r) { const f = (r - d) / sL; a = { k, p: [prev[0] + (q[0] - prev[0]) * f, prev[1] + (q[1] - prev[1]) * f] }; break; } d += sL; prev = q; }
+    d = 0; prev = h.X; let b = null; for (let k = h.j + 1; k < Q.length; k++) { const q = Q[k], sL = Math.hypot(q[0] - prev[0], q[1] - prev[1]); if (d + sL >= r) { const f = (r - d) / sL; b = { k, p: [prev[0] + (q[0] - prev[0]) * f, prev[1] + (q[1] - prev[1]) * f] }; break; } d += sL; prev = q; }
+    if (!a || !b) return null;
+    const arc = []; for (let i = 1; i < 14; i++) { const t = i / 14, u = 1 - t; arc.push([u * u * a.p[0] + 2 * u * t * h.X[0] + t * t * b.p[0], u * u * a.p[1] + 2 * u * t * h.X[1] + t * t * b.p[1]]); }
+    return [...P.slice(0, a.k + 1), a.p, ...arc, b.p, ...Q.slice(b.k)];
+  };
+  // a kerb along a polyline, the pavement on its left (side 1) or right (side -1)
+  const kerbPl = (pts, side) => B.add('kerb', kerbStrip(pts, pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1; return [p[0] - dz / L * 0.15 * side, p[1] + dx / L * 0.15 * side]; })));
+  // one paved area: the outline (kerb first, then round the back), filled and laid level from the nearest point of its kerb,
+  // 14 cm up, rising 2% towards the back (at most 8 cm), so it never dips into a hollow or rides over a hump in the ground
+  const paveArea = (outline, K, yFn = null) => {
+    const R = []; for (let i = 0; i < outline.length; i++) { const a = outline[i], b = outline[(i + 1) % outline.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 0.5)); for (let k = 0; k < n; k++) { const q = [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]; const l = R[R.length - 1]; if (!l || Math.hypot(q[0] - l[0], q[1] - l[1]) > 0.02) R.push(q); } }
+    // filled cell by cell on a 0.6 m grid (each cell clipped to the outline), so every point of the paving gets its own level: with
+    // only the outline's points, long thin triangles sagged under the ground in places and the ground showed through as a lip
+    // (Charlie, 26 Nov round 9, by St Mary's Gate: "this lip still here")
+    const clipC = (P, x0, z0, x1, z1) => { let out = P; for (const [ax, sg, c] of [[0, 1, x0], [0, -1, x1], [1, 1, z0], [1, -1, z1]]) { const inp = out; out = []; if (!inp.length) break;
+      for (let i = 0; i < inp.length; i++) { const A = inp[i], Bq = inp[(i + 1) % inp.length], da = sg * (A[ax] - c), db = sg * (Bq[ax] - c);
+        if (da >= 0) out.push(A); if ((da >= 0) !== (db >= 0)) { const t = da / (da - db); out.push([A[0] + (Bq[0] - A[0]) * t, A[1] + (Bq[1] - A[1]) * t]); } } } return out; };
+    const g = (() => { const xs = R.map(q => q[0]), zs = R.map(q => q[1]), G = 0.6, pos = [];
+      for (let x = Math.floor(Math.min(...xs) / G) * G; x < Math.max(...xs); x += G) for (let z = Math.floor(Math.min(...zs) / G) * G; z < Math.max(...zs); z += G) {
+        const Cc = clipC(R, x, z, x + G, z + G); if (Cc.length < 3) continue; let tris = []; try { tris = THREE.ShapeUtils.triangulateShape(Cc.map(([a, b]) => new THREE.Vector2(a, b)), []); } catch (e) { tris = []; }
+        if (!tris.length) for (let k = 1; k + 1 < Cc.length; k++) tris.push([0, k, k + 1]);   // a cell the triangulator gave up on is fanned, never left as a hole
+        for (const t of tris) for (const k of t) pos.push(Cc[k][0], 0, Cc[k][1]); }
+      const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); return gg; })();
+    // the kerb's levels smoothed along it (a 6 m running mean, twice), and the paving laid dead level back from the kerb: no 2% rise,
+    // no lumps (Charlie, 26 Nov round 8: "what's this little lump of floor... the pavement just needs to always be flush flat")
+    let KH = K.map(([x, z]) => groundY(x, z)); for (let pass = 0; pass < 2; pass++) KH = KH.map((_, i) => { let s = 0, m = 0; for (let k = Math.max(0, i - 8); k <= Math.min(KH.length - 1, i + 8); k++) { s += KH[k]; m++; } return s / m; });
+    const KY = K.map(([x, z], i) => [x, z, KH[i]]);
+    // each point takes a smooth weighted mean of the kerb's levels (inverse distance, 4th power), not the single nearest kerb point:
+    // on the inside of a bend the nearest point jumps from one run to the other, and that left ridges and a dip below the ground by
+    // the one-storey building on Harvey Street (Charlie, 27 Nov round 10: "this little hole in the floor... needs to be flush";
+    // "this pavement just needs to be smooth around the corner")
+    const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); let sw = 0, sy = 0, bd = 1e9, bn = 0;
+      for (const [kx, kz, ky] of KY) { const d = (kx - x) ** 2 + (kz - z) ** 2; if (d < bd) { bd = d; bn = ky; } const w = 1 / ((d + 0.25) * (d + 0.25)); sw += w; sy += w * ky; }
+      const by = sw > 0 ? sy / sw : bn; p.setY(i, yFn ? yFn(x, z, by + 0.14) : by + 0.14); }
+    g.computeVertexNormals(); { const pa = p.array, nn = g.attributes.normal; for (let k = 0; k < p.count; k += 3) if (nn.getY(k) < 0) for (let c = 0; c < 3; c++) { const t = pa[3 * (k + 1) + c]; pa[3 * (k + 1) + c] = pa[3 * (k + 2) + c]; pa[3 * (k + 2) + c] = t; } g.computeVertexNormals(); }   // every triangle faces up
+    { const uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[2 * i] = p.getX(i) / 2.4; uv[2 * i + 1] = p.getZ(i) / 2.4; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }   // flags square to the world, no stretching
+    B.add('paving', g);
+  };
+  const lineAlong = (pts, off) => B.add('lineYellow', ribbon(curveOf(pts), { off, width: 0.075, y: 0.058, step: 0.25, uvScale: 4 }));
+  // (a) the inner side: from the back of the Churchgate pavement up Harvey Street, round the bend and west to Wellington Road,
+  // paved right back to St Mary's Gate, the one-storey building and the terrace beyond, and into the gap between them (in under the
+  // one-storey building's slanting east wall, so no slot of ground shows at its foot; Charlie, 27 Nov round 11: "fix this tiny
+  // little bit here where there's a gap between the building")
+  const KA = offPts(H, 3.2, at(H, 5.9), tW);
+  const nW = (x) => 31.3 + 0.068 * (x + 16) - 0.3;   // the building line on the north side of Harvey Street west (measured on the page, 26 Nov)
+  // by Churchgate it meets the Churchgate pavement (laid on the ground, which falls steeply west there) at that pavement's own level,
+  // easing over 4 m into the level laid from the Harvey Street kerb, so there is no lip along the back of the Churchgate pavement
+  // at St Mary's Gate's corner (Charlie, 26 Nov round 9: "this lip still here... this lip just needs to be flush and flat")
+  const smA = (v) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+  paveArea([...KA, [KA[KA.length - 1][0], nW(KA[KA.length - 1][0])], [-16, nW(-16)], [-14.95, 31.0], [-14.35, 22.1], [-20, 22.1], [-20, 18.5], [-14.2, 18.5], [-14.2, -0.7]], KA,
+    (x, z, y) => { const w = smA((z - 1.0) / 4.0); return (groundY(x, -0.7) + 0.14) * (1 - w) + y * w; });
+  B.add('kerb', kerb(H, 3.2, at(H, 30), tW));
+  // (S) the brewery side: a straight kerb 2.6 m out from the brewery's street front (so the pavement is the same width all the
+  // way along), round a 2 m curve into Apsley Street's south-west kerb
+  const bA = [-41.73, 40.95], bE = [-1.42, 44.82], bL = Math.hypot(bE[0] - bA[0], bE[1] - bA[1]), bd = [(bE[0] - bA[0]) / bL, (bE[1] - bA[1]) / bL], bn = [-bd[1], bd[0]];
+  const bLine = (sA, o) => [bA[0] + bd[0] * sA + bn[0] * o, bA[1] + bd[1] * sA + bn[1] * o];
+  const KB = []; for (let sA = -19; sA <= 44; sA += 0.5) KB.push(bLine(sA, -2.6));
+  const KSW = offPts(A, 3.0, 0, at(A, 12));
+  const KS = fillet(KB, KSW, 2.0);
+  if (KS) {
+    const e = KSW[KSW.length - 1], pA = A.getPointAt(at(A, 12)), tA2 = A.getTangentAt(at(A, 12));
+    const smS = (v) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };   // eased to the Apsley Street flags' level at that end, as the other side
+    paveArea([...KS, [pA.x - tA2.z * 5.0, pA.z + tA2.x * 5.0], [-0.6, 45.6], bLine(bL, 0.3), bLine(0, 0.3), bLine(-1.5, 0.9), bLine(-19, 0.9)], KS,
+      (x, z, y) => { const w = smS(-((x - pA.x) * tA2.x + (z - pA.z) * tA2.z) / 3); return (groundY(x, z) + 0.14) * (1 - w) + y * w; });
+    kerbPl(KS, 1); for (const o of [-0.32, -0.47]) lineAlong(KS, o);
+  }
+  // (E) the Charter House side: Harvey Street's east kerb round a 2 m curve into Apsley Street's north-east kerb; the paving
+  // runs back to the yard's grass verge and its low wall, and down Apsley Street to the line of its pavement
+  // the east kerb carries straight on up past the yard (no bend out into the road with Harvey Street's own bend) and then turns
+  // round the 2 m curve into Apsley Street (Charlie, 26 Nov round 9: "this squiggly line here, make this straight... not sure why
+  // there's a curved bit here and there's no curved bit on the rest of it"); the tarmac disc at the mouth covers the road there
+  const KE1 = (() => { const p = H.getPointAt(hE), tg = H.getTangentAt(hE), s0 = [p.x - tg.z * -3.2, p.z + tg.x * -3.2], out = []; for (let d = 0; d <= 14.01; d += 0.35) out.push([s0[0] + tg.x * d, s0[1] + tg.z * d]); return out; })();
+  const KNE = offPts(A, -3.0, 0, at(A, 12)), KE = fillet(KE1, KNE, 2.0);
+  if (KE) {
+    const BNE = offPts(A, -5.4, 0, at(A, 12)); let jb = BNE.findIndex(q => q[1] > 33.85); if (jb < 1) jb = 1;
+    const q0 = BNE[jb - 1], q1 = BNE[jb], f = (33.85 - q0[1]) / (q1[1] - q0[1]), X = [q0[0] + (q1[0] - q0[0]) * f, 33.85];
+    // where it meets the strip of flags down Harvey Street (laid on the ground) it eases over 3 m from that level, so there is no
+    // step and dark slot across the pavement by the yard's corner (Charlie, 26 Nov round 9: "get rid of this hole in the pavement")
+    const z0E = KE[0][1], smE = (v) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+    // and the same at its Apsley Street end, where the flags down Apsley Street start (a step there left a dark slot across the
+    // pavement)
+    const pAe = A.getPointAt(at(A, 12)), tAe = A.getTangentAt(at(A, 12)), endW = (x, z) => smE(-((x - pAe.x) * tAe.x + (z - pAe.z) * tAe.z) / 3);
+    paveArea([...KE, ...BNE.slice(jb).reverse(), X, [-2.55, 33.85], [-2.55, KE[0][1]]], KE, (x, z, y) => { const w = Math.min(smE((z - z0E) / 3), endW(x, z)); return (groundY(x, z) + 0.14) * (1 - w) + y * w; });
+    kerbPl(KE, -1); for (const o of [0.32, 0.47]) lineAlong(KE, o);
+  }
+  // St Mary's Gate: the pavement runs on, at one level, right back to the building (Charlie, 26 Nov: "the pavement should just
+  // go straight to the wall in one fixed level... shouldn't have this drop down lower level"); before, Churchgate's 2.6 m
+  // pavement stopped 2 m short of the front and the ground between showed a step down
+  { const KC = []; for (let x = -63.4; x <= -14.2; x += 0.5) KC.push([x, -0.7]);
+    paveArea([[-14.2, -0.7], [-14.2, 1.42], [-63.4, 1.42], [-63.4, -0.7]], KC, (x) => groundY(x, -0.7) + 0.14); }   // level back to the wall at the Churchgate pavement's own level (no lip at its back edge)
+  // the two corners at Churchgate x Harvey Street: rounded kerbs, paving and double yellows that follow the kerb round, so
+  // the pavements meet with no square notch, gap or dark hole under the slab (Charlie, 23 Nov: "corners of the pavement look
+  // weird"). East corner (Charter House side, with the site forecourt): radius 0.8 about (-1.6, -2.5); west corner: radius 0.6
+  // about (-9.4, -2.7). The Churchgate and Harvey Street kerbs, paving and lines end exactly where the arcs start.
+  const arcPts = (cx, cz, r, a0, a1, n = 12) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [cx + r * Math.cos(a), cz + r * Math.sin(a)]; });
+  const slab = (pts) => {
+    const sh = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)));
+    const g = new THREE.ShapeGeometry(sh); g.rotateX(-Math.PI / 2);
     const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, groundY(p.getX(i), p.getZ(i)) + 0.14);
     g.computeVertexNormals(); boxUV(g, 2.4); B.add('paving', g);
-  }
+  };
+  const kerbArc = (pts, cx, cz) => B.add('kerb', kerbStrip(pts, pts.map(([x, z]) => { const d = Math.hypot(cx - x, cz - z) || 1; return [x + (cx - x) * 0.15 / d, z + (cz - z) * 0.15 / d]; })));
+  const D = Math.PI / 180;
+  { const e = arcPts(-1.6, -2.5, 0.8, -90 * D, -180 * D);
+    slab([[0.3, -3.3], ...e, [-2.4, 0.2], [0.3, 0.2]]); kerbArc(e, -1.6, -2.5); }
+  { const w = arcPts(-9.4, -2.7, 0.6, -90 * D, 0);
+    slab([[-9.4, -2.7], ...w]); kerbArc(w, -9.4, -2.7); }
   // markings: centre line near the site, double yellows the whole way up to Market Place (as the drone footage)
-  const line = (curve, o) => B.add(o.yellow ? 'lineYellow' : 'lineWhite', o.dash ? dashed(curve, { y: 0.045, ...o }) : ribbon(curve, { y: 0.045, step: 0.6, ...o }));
+  const line = (curve, o) => B.add(o.yellow ? 'lineYellow' : 'lineWhite', o.dash ? dashed(curve, { y: 0.058, ...o }) : ribbon(curve, { y: 0.058, step: 0.6, ...o }));   // 1.8 cm over the tarmac (Harvey Street's was 0.5 cm and dipped under it)
   line(C, { off: 0, width: 0.1, dash: [3, 6], t0: Cx(-40), t1: Cx(106) });
-  line(H, { off: 0, width: 0.1, dash: [3, 6], t0: at(H, 9), t1: 0.5 });
+  line(H, { off: 0, width: 0.1, dash: [3, 6], t0: at(H, 9), t1: tW });   // on round the bend and west (Charlie, 26 Nov: "the lines stop here again")
   // double yellows wrap the whole development again: along the Charter House side of Churchgate from the Harvey Street corner
   // past the end of the building, and down Harvey Street (Charlie, 12 Nov; this undoes the 11 Nov gap)
   for (const o of [CW - 0.3, CW - 0.45]) for (const [t0, t1] of [[0.015, tHw], [tHe, Cx(106)]]) line(C, { off: o, width: 0.075, yellow: true, t0, t1 });
   for (const o of [-(CW - 0.3), -(CW - 0.45)]) line(C, { off: o, width: 0.075, yellow: true, t0: 0.015, t1: Cx(106) });
-  for (const o of [3.2 - 0.32, 3.2 - 0.47, -(3.2 - 0.32), -(3.2 - 0.47)]) line(H, { off: o, width: 0.075, yellow: true, t0: at(H, 4), t1: at(H, 30) });
+  for (const o of [3.2 - 0.32, 3.2 - 0.47, -(3.2 - 0.32), -(3.2 - 0.47)]) line(H, { off: o, width: 0.075, yellow: true, t0: o > 0 ? hSw : hSe, t1: o > 0 ? tW : hE });
+  for (const r of [1.11, 1.26]) line(curveOf(arcPts(-1.6, -2.5, r, -90 * D, -180 * D, 16)), { off: 0, width: 0.075, yellow: true, step: 0.1 });   // round the corners
+  for (const r of [0.91, 1.06]) line(curveOf(arcPts(-9.4, -2.7, r, -90 * D, 0, 16)), { off: 0, width: 0.075, yellow: true, step: 0.1 });
   // give-way lines at the mouth of Harvey St
-  for (let i = 0; i < 6; i++) { const g = boxGeom(-8.6 + i * 1.05, 0, -3.05, -8.6 + i * 1.05 + 0.6, 0.012, -2.9); g.translate(0, groundY(-5.6, -3.0) + 0.045, 0); B.add('lineWhite', g); }
-  for (let i = 0; i < 6; i++) { const g = boxGeom(-8.6 + i * 1.05, 0, -3.35, -8.6 + i * 1.05 + 0.6, 0.012, -3.2); g.translate(0, groundY(-5.6, -3.3) + 0.045, 0); B.add('lineWhite', g); }
+  for (let i = 0; i < 5; i++) { const g = boxGeom(-8.0 + i * 1.05, 0, -3.05, -8.0 + i * 1.05 + 0.6, 0.012, -2.9); g.translate(0, groundY(-5.6, -3.0) + 0.058, 0); B.add('lineWhite', g); }   // clear of the yellow arcs
+  for (let i = 0; i < 5; i++) { const g = boxGeom(-8.0 + i * 1.05, 0, -3.35, -8.0 + i * 1.05 + 0.6, 0.012, -3.2); g.translate(0, groundY(-5.6, -3.3) + 0.058, 0); B.add('lineWhite', g); }
   // black cast bollards lining the pavements up Churchgate (a signature of the street in the drone footage)
   {
     const L = C.getLength();
@@ -350,11 +502,13 @@ export function buildContext(M, forest, { lampHeads = [], festoon = [] } = {}) {
       const c = new THREE.SphereGeometry(0.085, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2); c.translate(x, gy + 0.95, z); B.add('timberBlack', c);
       const r = new THREE.TorusGeometry(0.085, 0.012, 6, 14); r.rotateX(Math.PI / 2); r.translate(x, gy + 0.78, z); B.add('brassCtx', r);
     }
-    // a row of the same bollards right across the old cut-through to Asda, between St Mary's and the Market Hall: no through
-    // traffic (Charlie, 19 Nov: "put the bollards in on this street")
-    { const t = Cx(-136), p = C.getPointAt(t), tg = C.getTangentAt(t);
-      for (let off = -CW + 0.5; off <= CW - 0.49; off += 1.4) {
-        const x = p.x - tg.z * off, z = p.z + tg.x * off, gy = groundY(x, z);
+    // bollards where the pedestrianised Market Place begins: one row across each street that runs either side of the Market
+    // Hall, closer to the hall, not across Churchgate in front of St Mary's (Charlie, 23 Nov: "the bollards aren't here...
+    // this is pedestrianised, these two streets here")
+    for (const [cx, cz, dx, dz, hw] of [[-151.5, 0.7, -3, 1, 2.6], [-159, -18.4, 1, 0.03, 2.6]]) {
+      const L2 = Math.hypot(dx, dz), tx = dx / L2, tz = dz / L2;
+      for (let off = -hw + 0.4; off <= hw - 0.39; off += 1.4) {
+        const x = cx - tz * off, z = cz + tx * off, gy = groundY(x, z);
         const g = new THREE.CylinderGeometry(0.075, 0.09, 0.95, 10); g.translate(x, gy + 0.475, z); B.add('timberBlack', g);
         const c = new THREE.SphereGeometry(0.085, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2); c.translate(x, gy + 0.95, z); B.add('timberBlack', c);
         const r = new THREE.TorusGeometry(0.085, 0.012, 6, 14); r.rotateX(Math.PI / 2); r.translate(x, gy + 0.78, z); B.add('brassCtx', r);
@@ -363,7 +517,10 @@ export function buildContext(M, forest, { lampHeads = [], festoon = [] } = {}) {
 
   // ---------------- St Mary's Gate (completed, Hall & Co / Ollier Smurthwaite): L-shaped, 4 storeys, from the site plan
   // as built (and in the Charter House CGI): warm red brick, paired windows in cream frames, stone heads and a stone band at every floor
-  const smg = { floors: 4, fh: 3.05, mat: 'cBrickSmg', bay: 3.35, winW: 2.3, winH: 1.85, sill: 0.65, parapet: 1.0, frame: 'cFrame', pair: true, surround: true, litChance: 0.38 };
+  // windows as Charter House's own: white frames, a stone sill and head, no cream box round each pair and no dark discs at
+  // their corners (Charlie, 26 Nov: "these white box things... black corner pieces... not right... normal windows like
+  // Charter House")
+  const smg = { floors: 4, fh: 3.05, mat: 'cBrickSmg', bay: 3.35, winW: 2.3, winH: 1.85, sill: 0.65, parapet: 1.0, frame: 'cFrame', pair: true, surround: false, heads: 'stone', litChance: 0.38 };
   // on the 3% fall of Churchgate it steps down in three: each part's ground floor sits just above the pavement at its upper end
   // (Charlie, 6 Nov: the ground-floor windows were half underground), with a blue-brick plinth showing where the street falls away
   const SMGP = [[-29.7, -12.9], [-46.55, -29.7], [-63.4, -46.55]];
@@ -415,7 +572,7 @@ export function buildContext(M, forest, { lampHeads = [], festoon = [] } = {}) {
   }
   // an older three-storey brick terrace with slate roof fills the gap up to the Market Place shops
   block(B, M, { x0: -107.4, z0: -1.4, x1: -75.6, z1: 11.5, floors: 3, fh: 3.25, mat: 'cBrickOld', bay: 3.1, winW: 1.05, winH: 1.7, roof: 'pitched', frame: 'cFrame', heads: 'stone', seed: 21, litChance: 0.25, gf: 'shop' });
-  for (const x of [-104, -96, -88, -80]) { const gy = groundY(x, 5); const g = boxGeom(x, gy + 9.75 + 2.6, 4.2, x + 0.9, gy + 9.75 + 4.4, 5.6); boxUV(g); B.add('cBrickOld', g); }
+  // (no chimney stacks on its ridge: from Churchgate they read as plain boxes on the roof; Charlie, 26 Nov: "get rid of those boxes")
 
   // ---------------- 50–56 Churchgate (south-east neighbours): shopfronts with decorative gables
   const neighbours = [[22.61, 29.9, 'tudor'], [29.9, 36.4, 'tudor']];
@@ -484,10 +641,24 @@ export function buildContext(M, forest, { lampHeads = [], festoon = [] } = {}) {
       const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0, Math.ceil((x1 - x0) / 0.8), Math.ceil((z1 - z0) / 0.8)); g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
       const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, groundY(p.getX(i), p.getZ(i)) + y); g.computeVertexNormals(); boxUV(g, uv); B.add(key, g);
     };
-    grid(-2.6, 21.6, 31, 27.6, 'paving', 0.05, 2.4);
+    // grass from x 14 on, and over the bare ground behind the courtyard wall, with no planter out in it (Charlie, 26 Nov round 8,
+    // from the walkway: "this random pane of paving, just do this as all grass behind... get rid of that bench down there")
+    grid(-2.6, 21.2, 14, 27.6, 'paving', 0.05, 2.4);   // right up to the back wall of the building (it stopped 0.3 m short, bare ground in the slot) grid(14, 21.6, 31, 27.75, 'grassCtx', 0.07, 4); grid(22.95, 16.75, 31.3, 21.6, 'grassCtx', 0.07, 4);
     grid(-2.6, 27.75, 31, 33.6, 'grassCtx', 0.07, 4);
     // a stone kerb between the paving and the verge
-    for (let x = -2.6; x < 31; x += 1.4) { const x1 = Math.min(31, x + 1.4), gy = groundY((x + x1) / 2, 27.67); const k = boxGeom(x, gy - 0.15, 27.6, x1, gy + 0.17, 27.75); boxUV(k, 1.2); B.add('stone', k); }
+    // one piece that follows the slope of the ground, not 1.4 m blocks each at its own level (they read as a jagged, stepped line;
+    // Charlie, 27 Nov round 12: "this line here is all jiggy... make this like one smooth piece")
+    { const X = []; for (let x = -2.6; x < 14 - 1e-6; x += 0.4) X.push(x); X.push(14);
+      const yt = X.map(x => groundY(x, 27.67) + 0.17), yb = X.map(x => groundY(x, 27.67) - 0.15), pos = [];
+      const q = (a, b, c, d) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+      for (let i = 0; i + 1 < X.length; i++) { const x0 = X[i], x1 = X[i + 1];
+        q([x0, yt[i], 27.6], [x0, yt[i], 27.75], [x1, yt[i + 1], 27.75], [x1, yt[i + 1], 27.6]);           // top
+        q([x0, yb[i], 27.6], [x0, yt[i], 27.6], [x1, yt[i + 1], 27.6], [x1, yb[i + 1], 27.6]);             // paving side
+        q([x1, yb[i + 1], 27.75], [x1, yt[i + 1], 27.75], [x0, yt[i], 27.75], [x0, yb[i], 27.75]); }      // verge side
+      const n = X.length - 1;
+      q([X[0], yb[0], 27.75], [X[0], yt[0], 27.75], [X[0], yt[0], 27.6], [X[0], yb[0], 27.6]);
+      q([X[n], yb[n], 27.6], [X[n], yt[n], 27.6], [X[n], yt[n], 27.75], [X[n], yb[n], 27.75]);
+      const k = new THREE.BufferGeometry(); k.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); k.computeVertexNormals(); boxUV(k, 1.2); B.add('stone', k); }
     // the verge: a clipped hedge along the back wall, birches, and clumps of shrubs and grasses through the grass
     for (let x = -2.0; x < 30.6; x += 1.15) forest.add(x, 33.05 + Math.sin(x * 1.7) * 0.08, { kind: 'hedge', h: 1.25, r: 0.6, seed: 1700 + Math.round(x * 7) });
     for (const [x, z, h] of [[1.5, 30.6, 7.5], [9.5, 31.2, 8.5], [17.5, 30.4, 7], [25.5, 31.0, 8]]) forest.add(x, z, { kind: 'birch', h, r: 2.8, seed: 1800 + x });
@@ -496,19 +667,25 @@ export function buildContext(M, forest, { lampHeads = [], festoon = [] } = {}) {
       forest.add(x, z, { kind: i % 3 ? 'shrub' : 'grass', h: 0.7 + (i % 4) * 0.18, r: 0.7 + (i % 3) * 0.2, seed: 1900 + i });
     }
     // on the paved half, a few low brick planters (stone copings) full of shrubs and grasses
-    for (const x0 of [2.0, 10.0, 18.0, 26.0]) {
+    for (const x0 of [2.0, 10.0]) {
       const gy = groundY(x0 + 1.3, 24.6), x1 = x0 + 2.6, z0 = 23.9, z1 = 25.3;
       const w = boxGeom(x0, gy - 0.2, z0, x1, gy + 0.5, z1); boxUV(w); B.add('cBrickOld', w);
       const c = boxGeom(x0 - 0.05, gy + 0.5, z0 - 0.05, x1 + 0.05, gy + 0.56, z1 + 0.05); B.add('stone', c);
       for (let x = x0 + 0.35; x < x1 - 0.2; x += 0.62) forest.add(x, (z0 + z1) / 2 + Math.sin(x * 3) * 0.2, { kind: Math.sin(x * 5) > 0 ? 'shrub' : 'grass', h: 0.75, r: 0.55, y: gy + 0.5, seed: 2000 + Math.round(x * 10) });
     }
     // low brick boundary walls with stone copings
+    // stepped down the slope in 2.4 m lengths, each on the ground under it (Charlie, 26 Nov: "this wall is just floating": one
+    // level for the whole 34 m left its west end standing clear of the falling ground at the mouth of Apsley Street)
     for (const [x0, z0, x1, z1] of [[-2.6, 33.6, 31, 33.9], [31, 21.6, 31.3, 33.9]]) {
-      const gy = groundY((x0 + x1) / 2, (z0 + z1) / 2);
-      const w = boxGeom(x0, gy - 0.4, z0, x1, gy + 1.1, z1); boxUV(w); B.add('cBrickOld', w);
-      const c = boxGeom(x0 - 0.05, gy + 1.1, z0 - 0.05, x1 + 0.05, gy + 1.18, z1 + 0.05); B.add('stone', c);
+      const alongX = x1 - x0 > z1 - z0, L = alongX ? x1 - x0 : z1 - z0, n = Math.max(1, Math.round(L / 2.4));
+      for (let i = 0; i < n; i++) {
+        const a = i / n, b = (i + 1) / n, xa = alongX ? x0 + (x1 - x0) * a : x0, xb = alongX ? x0 + (x1 - x0) * b : x1, za = alongX ? z0 : z0 + (z1 - z0) * a, zb = alongX ? z1 : z0 + (z1 - z0) * b;
+        const gy = groundY((xa + xb) / 2, (za + zb) / 2), lo = Math.min(groundY(xa, za), groundY(xb, zb), groundY(alongX ? xa : x0, alongX ? z0 : za), groundY(alongX ? xb : x1, alongX ? z1 : zb)) - 0.3;
+        const w = boxGeom(xa, lo, za, xb, gy + 1.1, zb); boxUV(w); B.add('cBrickOld', w);
+        const c = boxGeom(xa - (alongX && i ? 0 : 0.05), gy + 1.1, za - 0.05, xb + 0.05, gy + 1.18, zb + 0.05); B.add('stone', c);
+      }
     }
-    flat([[31.3, 16.8], [44, 16.8], [44, 33.9], [31.3, 33.9]], 'grassCtx', 0.03, 4);
+    grid(31.3, 16.75, 44, 33.9, 'grassCtx', 0.07, 4);   // gridded, so the ground no longer shows through it in patches
     forest.add(39, 26, { h: 12, r: 5.5, kind: 'oak', seed: 81, density: 0.9 });
     for (const [x, z] of [[33, 19], [36, 31], [42.5, 21]]) forest.add(x, z, { kind: 'shrub', h: 1.6, r: 1.2, seed: 90 + x });
   }
@@ -524,8 +701,14 @@ export function buildContext(M, forest, { lampHeads = [], festoon = [] } = {}) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(idx); g.computeVertexNormals();
       if (g.attributes.normal.getY(NU + 3) < 0) { g.setIndex(idx.map((v, k) => idx[k - (k % 3) + [0, 2, 1][k % 3]])); g.computeVertexNormals(); }
       B.add('asphalt', g); }
-    for (const [za, zb] of [[-21.9, -26.7], [-26.9, -31.7], [-35.0, -39.8]]) {
-      for (let x = -43.5; x < -3; x += 2.5) for (let z = zb; z < za - 0.01; z += 0.8) { const z2 = Math.min(za, z + 0.8), lg = boxGeom(x, 0, z, x + 0.08, 0.012, z2); lg.translate(0, groundY(x + 0.04, (z + z2) / 2) + 0.062, 0); B.add('lineWhite', lg); }   // in short lengths that follow the ground
+    // bay lines: one continuous painted strip each, draped on the tarmac every 30 cm, flat (no box sides to cast a shadow).
+    // They used to be 0.8 m boxes each set at its own height, which read as jagged dots (Charlie, 25 Nov)
+    for (const [za, zb] of [[-21.9, -26.7], [-26.9, -31.7], [-35.0, -39.8]]) for (let x = -43.5; x < -3; x += 2.5) {
+      const n = Math.ceil((za - zb) / 0.3), pos = [], ix = [];
+      for (let i = 0; i <= n; i++) { const z = zb + (za - zb) * i / n; for (const xx of [x, x + 0.1]) pos.push(xx, groundY(xx, z) + 0.056, z); if (i < n) { const a = i * 2; ix.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
+      const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); lg.setIndex(ix); lg.computeVertexNormals();
+      if (lg.attributes.normal.getY(0) < 0) { lg.setIndex(ix.map((v, k) => ix[k - (k % 3) + [0, 2, 1][k % 3]])); lg.computeVertexNormals(); }
+      B.add('lineWhite', lg);
     }
     // parked cars, nose in or tail in, about two bays in five taken (Charlie, 15 Nov: fewer cars in the car parks)
     { const cars = [], R = rng(616);
@@ -536,28 +719,37 @@ export function buildContext(M, forest, { lampHeads = [], festoon = [] } = {}) {
       }
       group.userData.cars = cars;
     }
-    // the entrance off Churchgate: a yellow-and-black height barrier, the blue P sign and a pay & display machine
+    // the drive in: tarmac from the back of the pavement (z -12.5, pavement height) down to the car park (z -13.6), so the
+    // pavement's back edge is not an open slab edge over a gap at the entrance (Charlie, 23 Nov: "corners of the pavement")
+    { const NU = 14, NV = 5, P = [], UV = [], idx = [], xa = -7.2, xb = -1.6, za = -12.45, zb = -13.65;
+      for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) { const x = xa + (xb - xa) * i / NU, v = j / NV, z = za + (zb - za) * v; P.push(x, groundY(x, z) + 0.139 * (1 - v) + 0.05 * v, z); UV.push(x / 8, z / 8); }
+      for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const a = j * (NU + 1) + i, b2 = a + 1, c = a + NU + 1, d = c + 1; idx.push(a, c, b2, b2, c, d); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(idx); g.computeVertexNormals();
+      if (g.attributes.normal.getY(0) < 0) { g.setIndex(idx.map((v, k) => idx[k - (k % 3) + [0, 2, 1][k % 3]])); g.computeVertexNormals(); }
+      B.add('asphalt', g); }
+    // the entrance off Churchgate: a yellow-and-black height barrier
     { const x0 = -6.6, x1 = -2.2, z = -14.6, g0 = groundY(-4.4, z);
       const bars = document.createElement('canvas'); bars.width = 256; bars.height = 16; { const c = bars.getContext('2d'); for (let i = 0; i < 16; i++) { c.fillStyle = i % 2 ? '#141414' : '#e3b416'; c.beginPath(); c.moveTo(i * 16, 16); c.lineTo(i * 16 + 8, 0); c.lineTo(i * 16 + 24, 0); c.lineTo(i * 16 + 16, 16); c.fill(); } }
       const bt = new THREE.CanvasTexture(bars); bt.colorSpace = THREE.SRGBColorSpace; bt.wrapS = THREE.RepeatWrapping;
       const yel = new THREE.MeshStandardMaterial({ color: '#e3b416', roughness: 0.45, metalness: 0.2 });
-      for (const x of [x0, x1]) B.add(yel, boxGeom(x - 0.08, g0, z - 0.08, x + 0.08, g0 + 2.35, z + 0.08));
-      const beam = boxGeom(x0 - 0.1, g0 + 2.1, z - 0.07, x1 + 0.1, g0 + 2.35, z + 0.07); const uv = beam.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 4); B.add(new THREE.MeshStandardMaterial({ map: bt, roughness: 0.5 }), beam);
-      const sg = document.createElement('canvas'); sg.width = 256; sg.height = 320; { const c = sg.getContext('2d'); c.fillStyle = '#1d4f9c'; c.fillRect(0, 0, 256, 320); c.strokeStyle = '#fff'; c.lineWidth = 8; c.strokeRect(10, 10, 236, 300); c.fillStyle = '#fff'; c.font = '700 170px Arial, sans-serif'; c.textAlign = 'center'; c.fillText('P', 128, 175); c.font = '700 30px Arial, sans-serif'; c.fillText('PAY & DISPLAY', 128, 235); c.font = '24px Arial, sans-serif'; c.fillText('Churchgate', 128, 280); }
-      const st = new THREE.CanvasTexture(sg); st.colorSpace = THREE.SRGBColorSpace;
-      B.add('timberBlack', boxGeom(-7.55, groundY(-7.5, -14.9), -14.93, -7.45, groundY(-7.5, -14.9) + 2.9, -14.87));
-      const sp = new THREE.PlaneGeometry(0.64, 0.8); sp.rotateY(Math.PI); sp.translate(-7.5, groundY(-7.5, -14.9) + 2.4, -14.95); B.add(new THREE.MeshStandardMaterial({ map: st, roughness: 0.4 }), sp);
-      const mx = -8.6, mz = -16.2, mg = groundY(mx, mz);
-      B.add(new THREE.MeshStandardMaterial({ color: '#59606a', roughness: 0.4, metalness: 0.5 }), boxGeom(mx - 0.25, mg, mz - 0.18, mx + 0.25, mg + 1.55, mz + 0.18));
-      B.add(yel, boxGeom(mx - 0.26, mg + 1.55, mz - 0.19, mx + 0.26, mg + 1.75, mz + 0.19));
-      B.add('cGlass', boxGeom(mx - 0.14, mg + 1.15, mz + 0.18, mx + 0.14, mg + 1.38, mz + 0.19));
+      for (const x of [x0, x1]) { const pc = new THREE.CylinderGeometry(0.055, 0.06, 2.3, 14); pc.translate(x, g0 + 1.15, z); B.add(yel, pc); }   // slim round posts (Charlie, 25 Nov: "too thick")
+      const beam = boxGeom(x0 - 0.06, g0 + 2.18, z - 0.04, x1 + 0.06, g0 + 2.3, z + 0.04); const uv = beam.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 4); B.add(new THREE.MeshStandardMaterial({ map: bt, roughness: 0.5 }), beam);
+      // the blue P sign and the pay and display box are gone: they read as toy blocks up close (Charlie, 25 Nov)
     }
     // tall lighting columns down the middle aisle
     for (const [x, z] of [[-38, -33.3], [-24, -33.3], [-10, -33.3]]) { const g0 = groundY(x, z), col = new THREE.MeshStandardMaterial({ color: '#7d8287', roughness: 0.45, metalness: 0.6 });
       const pc = new THREE.CylinderGeometry(0.07, 0.11, 8, 10); pc.translate(x, g0 + 4, z); B.add(col, pc);
-      B.add(col, boxGeom(x - 0.05, g0 + 7.85, z - 0.05, x + 0.9, g0 + 7.95, z + 0.05)); B.add(col, boxGeom(x + 0.6, g0 + 7.78, z - 0.17, x + 1.25, g0 + 7.9, z + 0.17)); }
+      for (const sx of [1, -1]) { B.add(col, boxGeom(Math.min(x, x + sx * 0.9), g0 + 7.85, z - 0.04, Math.max(x, x + sx * 0.9), g0 + 7.93, z + 0.04)); B.add(col, boxGeom(Math.min(x + sx * 0.6, x + sx * 1.25), g0 + 7.78, z - 0.15, Math.max(x + sx * 0.6, x + sx * 1.25), g0 + 7.9, z + 0.15)); } }   // twin arms: every column reads the same way round (Charlie, 25 Nov: "facing random ways")
+    // the hedge stands in a soil verge level with the back of the pavement, edged by a kerb on the car park side, so there is
+    // no open slab edge, lip or shadow between the pavement and the hedge (Charlie, 25 Nov)
+    for (const [xa, xb] of [[-47, -7.2]]) {
+      gridFlat(xa, xb, -12.5, -13.62, M.soilVerge || (M.soilVerge = new THREE.MeshStandardMaterial({ color: '#3b3127', roughness: 0.95 })), 0.13);
+      const pos = [], ix = [], N = Math.ceil((xb - xa) / 0.5);
+      for (let i = 0; i <= N; i++) { const x = xa + (xb - xa) * i / N, gy = groundY(x, -13.62); pos.push(x, gy, -13.62, x, gy + 0.14, -13.62); if (i < N) { const a = i * 2; ix.push(a, a + 2, a + 1, a + 1, a + 2, a + 3, a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+      const kg = new THREE.BufferGeometry(); kg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); kg.setIndex(ix); kg.computeVertexNormals(); B.add('kerb', kg);
+    }
     // clipped hedge (open at the entrance) and a line of street trees between the pavement and the car park
-    for (let x = -46; x < -2; x += 1.2) { if (x > -7.2 && x < -1.8) continue; forest.add(x, -13.9 + Math.sin(x) * 0.1, { kind: 'hedge', h: 1.0, r: 0.6, seed: 900 + x * 7 }); }
+    for (let x = -46; x < -7.4; x += 1.2) forest.add(x, -13.06, { kind: 'hedge', h: 1.0, r: 0.5, seed: 900 + x * 7 });   // straight, centred on its verge (was a wavy line over the car park kerb)
     for (const [x, h] of [[-43, 11], [-34, 12.5], [-25, 10.5]]) forest.add(x, -15.4, { h, r: 3.8, kind: 'sycamore', seed: 3000 + x, density: 0.85 });
 
     // the new play park, in the manner of Mayfield Park (Charlie's references, 6 Nov): tall tapering octagonal towers of pale
@@ -566,7 +758,11 @@ export function buildContext(M, forest, { lampHeads = [], festoon = [] } = {}) {
     // sinuous concrete seat, flush trampolines, an inclusive roundabout and a red-arched basket swing, inside black railings
     const PX0 = 1, PX1 = 34, PZ0 = -14.6, PZ1 = -44;
     const flat = (pts, k, lift, tile = 3) => { const sh = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z))); const g0 = new THREE.ShapeGeometry(sh, 24); g0.rotateX(-Math.PI / 2); const g = fineFlat(g0); const q = g.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, groundY(q.getX(i), q.getZ(i)) + lift); g.computeVertexNormals(); boxUV(g, tile); B.add(k, g); };
-    flat([[-2, -12.4], [40, -12.4], [40, -14.5], [-2, -14.5]], 'paving', 0.152);   // the pavement widened right up to the railings (just above the street's own pavement, so the two never flicker)
+    gridFlat(-1.6, 40, -12.5, -14.5, 'paving', 0.14, 2.4);   // flush with the Churchgate pavement and butting it, not a second layer over it (Charlie, 25 Nov: "two layers on top of each other ... a lip")
+    { const pos = [], ix = [], N = 10;   // a kerb face down its west edge, beside the drive in and the car park
+      for (let i = 0; i <= N; i++) { const z = -12.45 + (-14.5 + 12.45) * i / N, gy = groundY(-1.6, z); pos.push(-1.6, gy, z, -1.6, gy + 0.14, z);
+        if (i < N) { const a = i * 2; ix.push(a, a + 2, a + 1, a + 1, a + 2, a + 3, a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals(); B.add('kerb', g); }   // the pavement widened right up to the railings (just above the street's own pavement, so the two never flicker)
     const disc = (cx, cz, r, k, lift = 0.06, seg = 48) => { const c = new THREE.CircleGeometry(r, seg); c.rotateX(-Math.PI / 2); c.translate(cx, groundY(cx, cz) + lift, cz); B.add(k, c); };
     const PR = rng(4242);
     const crumbTex = (() => {
@@ -743,7 +939,10 @@ export function buildContext(M, forest, { lampHeads = [], festoon = [] } = {}) {
       const FLC = ['#f2a7bd', '#ffffff', '#b9a3e3', '#f7d35c', '#e8606a'];
       const flm = FLC.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 }));
       let fsd = 4242; const fr = () => ((fsd = (fsd * 16807) % 2147483647) / 2147483647);
-      for (const [x0, z0, x1, z1] of [[-13.6, 29.2, -11.0, 30.2], [-12.4, 31.0, -10.4, 32.0]]) {
+      // one planter, not two (360 drafts, round 1: "two planters that are like in each other")
+      // (and now none: Charlie, 26 Nov round 8: "what's this hedge doing right on the corner? A square hedge on the corner of a
+      // bend doesn't make any sense"; the paving runs on round the corner instead)
+      for (const [x0, z0, x1, z1] of []) {
         const gy = groundY((x0 + x1) / 2, (z0 + z1) / 2), h = 0.48, t = 0.12;
         for (const [a1, b1, c1, d1] of [[x0, z0, x1, z0 + t], [x0, z1 - t, x1, z1], [x0, z0, x0 + t, z1], [x1 - t, z0, x1, z1]]) { const w = boxGeom(a1, gy - 0.1, b1, c1, gy + h, d1); boxUV(w, 1.2); B.add('timber', w); }
         for (let x = x0 + 0.3; x < x1 - 0.15; x += 0.5) forest.add(x, (z0 + z1) / 2 + Math.sin(x * 4) * 0.15, { kind: Math.sin(x * 7) > 0 ? 'shrub' : 'grass', h: 0.6, r: 0.42, y: gy + h - 0.05, seed: 7100 + Math.round(x * 10) });
@@ -754,8 +953,8 @@ export function buildContext(M, forest, { lampHeads = [], festoon = [] } = {}) {
   }
 
   // ---------------- lamp posts (Victorian, as the CGIs and up Churchgate)
-  for (const x of [-48, -24, -3.2, 15, 34]) lampPost(B, x, -2.4, lampHeads);
-  for (const x of [-34, -12, 8, 28]) lampPost(B, x, -10.9, lampHeads);
+  for (const x of [-48, -24, -0.8, 15, 34]) lampPost(B, x, -2.4, lampHeads);   // -0.8 (was -3.2, in the mouth of Harvey Street: Charlie, 25 Nov "street lamps in the street")
+  for (const x of [-34, -15.5, 8, 28]) lampPost(B, x, -10.9, lampHeads);   // -15.5 (was -12, a pace from the Churchgate corner 360's camera)
   for (const z of [10, 26]) lampPost(B, -1.5, z, lampHeads);
   for (const z of [16]) lampPost(B, -9.9, z, lampHeads);
   {
@@ -813,16 +1012,19 @@ export function buildCourtyard(M, forest, festoon) {
   // stone coping round the rim and dark soil inside (it read as a white bench in the 8K courtyard 360)
   for (const [a1, b1, c1, d1] of [[13.15, 12.55, 19.25, 12.75], [13.15, 14.05, 19.25, 14.25], [13.15, 12.75, 13.35, 14.05], [19.05, 12.75, 19.25, 14.05]]) { const b = boxGeom(a1, y0 + 0.5, b1, c1, y0 + 0.56, d1); boxUV(b, 1.2); B.add('stone', b); }
   B.add('flSoil', boxGeom(13.35, y0 + 0.49, 12.75, 19.05, y0 + 0.535, 14.05));
-  for (let x = 13.6; x < 19; x += 0.75) forest.add(x, 13.4 + Math.sin(x * 3) * 0.3, { kind: Math.sin(x * 7) > 0 ? 'shrub' : 'grass', h: 0.7, r: 0.5, y: y0 + 0.5, seed: Math.floor(x * 100) });
+  // planted solid, two rows to both ends, so the clipped hedge is even right to the corners (Charlie, 26 Nov round 8: "why is
+  // this corner of the hedge cut off? Make it go all the way so it's even on this corner")
+  for (let x = 13.55; x < 19.0; x += 0.45) for (const z of [13.05, 13.75]) forest.add(x, z, { kind: 'shrub', h: 0.7, r: 0.42, y: y0 + 0.5, seed: Math.floor(x * 100 + z * 7) });
   // garden bed with grasses and a multi-stem tree
-  const bed = new THREE.Shape([[11.9, 16.4], [16.3, 16.4], [16.3, 21.6], [11.9, 21.6]].map(([x, z]) => new THREE.Vector2(x, -z)));
+  // (kept clear of the door of the flat on the west side, and low: it read as a tall hedge right over that front door; Charlie,
+  // 26 Nov round 8: "there's also a hedge over the front door of this unit here, doesn't make any sense")
+  const bed = new THREE.Shape([[11.9, 17.5], [16.0, 17.5], [16.0, 21.6], [11.9, 21.6]].map(([x, z]) => new THREE.Vector2(x, -z)));
   const bg = new THREE.ShapeGeometry(bed); bg.rotateX(-Math.PI / 2); bg.translate(0, y0 + 0.02, 0); B.add('grass', bg);
-  for (let i = 0; i < 26; i++) { const x = 12.2 + (i * 0.618 % 1) * 3.8, z = 16.8 + ((i * 0.371) % 1) * 4.6; forest.add(x, z, { kind: i % 3 ? 'grass' : 'shrub', h: 0.6 + (i % 4) * 0.12, r: 0.5, y: y0, seed: 300 + i }); }
+  for (let i = 0; i < 9; i++) { const x = 12.9 + (i % 3) * 1.05, z = 18.2 + Math.floor(i / 3) * 1.2; forest.add(x, z, { kind: 'shrub', h: 0.55, r: 0.38, y: y0, seed: 300 + i }); }
   forest.add(13.8, 19.2, { kind: 'birch', h: 7.5, r: 3.2, y: y0, seed: 311 });
   forest.add(22.0, 14.6, { kind: 'birch', h: 4.6, r: 1.6, y: y0, seed: 312 });   // smaller, and off the corner window so its light gets in (Charlie, 19 Nov)
   // bench
-  B.add('timber', (() => { const b = boxGeom(15.0, y0 + 0.42, 16.9, 15.45, y0 + 0.48, 18.6); boxUV(b, 1); return b; })());
-  for (const z of [17.1, 18.4]) B.add('steel', boxGeom(15.1, y0, z - 0.04, 15.35, y0 + 0.42, z + 0.04));
+  // (no bench in the bed: the seating is all under the shelter)
   // garden corner (as the CGIs): raised timber planters full of flowers and a picnic table, no sheds or stores
   const planter = (x0, z0, x1, z1) => {
     const h = 0.55, t = 0.06;
@@ -841,16 +1043,35 @@ export function buildCourtyard(M, forest, festoon) {
   // covered seating where the bike store stood (Charlie, 6 Nov): an oak-framed shelter with a boarded timber roof, a built-in
   // L-shaped bench with cushions, two lounge chairs round a low table on an outdoor rug, lanterns, and flowers and planters round it
   const SOFT = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 });
-  const cushOat = SOFT('#d9cdb8'), cushSage = SOFT('#9aa98c'), cushMustard = SOFT('#c99a3b'), cushRust = SOFT('#b0573a'), cushCream = SOFT('#efe8da');
+  const cushOat = SOFT('#d9cdb8'), cushSage = SOFT('#9aa98c'), cushMustard = SOFT('#c7a052'), cushRust = SOFT('#b56a4c'), cushCream = SOFT('#efe8da');
   const rugM = SOFT('#cbbca2'), rugEdge = SOFT('#6f5c48');
   const potClay = new THREE.MeshStandardMaterial({ color: '#b46a45', roughness: 0.85 }), potStone = new THREE.MeshStandardMaterial({ color: '#cfc8bb', roughness: 0.9 });
   const glowM = new THREE.MeshStandardMaterial({ color: '#4a4237', emissive: '#ffcf86', emissiveIntensity: 0.9, roughness: 0.3 });
-  const rbox = (x0, y_0, z0, x1, y_1, z1, r = 0.03) => {   // a soft (bevelled) box for cushions
-    const w = x1 - x0, h = y_1 - y_0, d = z1 - z0, sh = new THREE.Shape(), rr = Math.min(r, w / 2, d / 2);
-    sh.moveTo(-w / 2 + rr, -d / 2); sh.lineTo(w / 2 - rr, -d / 2); sh.quadraticCurveTo(w / 2, -d / 2, w / 2, -d / 2 + rr); sh.lineTo(w / 2, d / 2 - rr); sh.quadraticCurveTo(w / 2, d / 2, w / 2 - rr, d / 2);
-    sh.lineTo(-w / 2 + rr, d / 2); sh.quadraticCurveTo(-w / 2, d / 2, -w / 2, d / 2 - rr); sh.lineTo(-w / 2, -d / 2 + rr); sh.quadraticCurveTo(-w / 2, -d / 2, -w / 2 + rr, -d / 2);
-    const g = new THREE.ExtrudeGeometry(sh, { depth: Math.max(0.01, h - 2 * Math.min(rr, h / 3)), bevelEnabled: true, bevelThickness: Math.min(rr, h / 3), bevelSize: Math.min(rr, h / 3) * 0.9, bevelSegments: 2, curveSegments: 3 });
-    g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, y_0 + Math.min(rr, h / 3), (z0 + z1) / 2); return g;
+  // soft cushions: a rounded, plumped pillow shape (a squared-off ellipsoid, fuller in the middle, thinner at the edges), and long
+  // seat or back runs split into separate cushions (Charlie, 27 Nov round 10: "these pillows and cushions just don't look like real
+  // pillows and cushions... make them look more softer and gentle, like actual cushions instead of just like squares")
+  const pillow = (cx, cy, cz, w, h, d, soft = false) => {
+    const g = new THREE.SphereGeometry(1, soft ? 40 : 28, soft ? 28 : 18), half = [w / 2, h / 2, d / 2];
+    const thin = h <= w && h <= d ? 1 : (w <= d ? 0 : 2), oth = [0, 1, 2].filter(a => a !== thin);
+    const sq = soft ? 0.42 : thin === 1 ? 0.22 : 0.3, pos = g.attributes.position;   // seat cushions squarer, scatter and back cushions plumper
+    for (let i = 0; i < pos.count; i++) {
+      const n = [pos.getX(i), pos.getY(i), pos.getZ(i)], q = n.map(v => Math.sign(v) * Math.pow(Math.abs(v), sq));
+      // a soft scatter cushion: full in the middle, tapering to a thin seam all round, with its corners pulled in a little (Charlie,
+      // 27 Nov round 11: "just improve these cushions, these orange and yellow cushions")
+      const u = q[oth[0]], v = q[oth[1]], plump = soft ? 0.18 + 0.82 * Math.pow(Math.max(0, (1 - u * u) * (1 - v * v)), 0.55) : (1 - 0.42 * u ** 4) * (1 - 0.42 * v ** 4);
+      if (soft) { const pin = 1 - 0.1 * (u * u) * (v * v); q[oth[0]] *= pin; q[oth[1]] *= pin; }
+      const t = thin === 1 && q[1] < 0 ? 0.92 + 0.08 * plump : plump;   // a seat cushion sits flat on its bench
+      const o = q.map((c, a) => c * half[a] * (a === thin ? t : 1)); pos.setXYZ(i, o[0] + cx, o[1] + cy, o[2] + cz);
+    }
+    g.computeVertexNormals(); return g;
+  };
+  const rbox = (x0, y_0, z0, x1, y_1, z1) => {
+    const w = x1 - x0, h = y_1 - y_0, d = z1 - z0, L = Math.max(w, d), n = L > 0.9 ? Math.ceil(L / 0.66) : 1, along = d >= w ? 2 : 0, parts = [];
+    for (let k = 0; k < n; k++) {
+      const a0 = (along === 2 ? z0 : x0) + L * k / n + (n > 1 ? 0.006 : 0), a1 = (along === 2 ? z0 : x0) + L * (k + 1) / n - (n > 1 ? 0.006 : 0);
+      parts.push(along === 2 ? pillow((x0 + x1) / 2, (y_0 + y_1) / 2, (a0 + a1) / 2, w, h, a1 - a0) : pillow((a0 + a1) / 2, (y_0 + y_1) / 2, (z0 + z1) / 2, a1 - a0, h, d));
+    }
+    return n === 1 ? parts[0] : mergeGeometries(parts.map(g => g.toNonIndexed()), false);
   };
   const tb = (x0, y_0, z0, x1, y_1, z1, k = 'timber') => { const b = boxGeom(x0, y_0, z0, x1, y_1, z1); boxUV(b, 1); B.add(k, b); };
   { const bx0 = 16.45, bx1 = 18.95, bz0 = 16.25, bz1 = 21.2, ph = 2.45;
@@ -863,16 +1084,24 @@ export function buildCourtyard(M, forest, festoon) {
     for (const z of [bz0 - 0.33, bz1 + 0.33]) tb(bx0 - 0.38, y0 + ph + 0.3, z - 0.02, bx1 + 0.38, y0 + ph + 0.5, z + 0.02);
     for (const x of [bx0 - 0.38, bx1 + 0.38]) tb(x - 0.02, y0 + ph + 0.3, bz0 - 0.35, x + 0.02, y0 + ph + 0.5, bz1 + 0.35);
     // outdoor rug
-    B.add(rugEdge, boxGeom(16.75, y0 + 0.002, 17.45, 18.15, y0 + 0.012, 20.05)); B.add(rugM, boxGeom(16.82, y0 + 0.004, 17.52, 18.08, y0 + 0.014, 19.98));
+    // (no outdoor rug: it ran under the bench's edge; just the table on the paving now. Charlie, 27 Nov round 11: "get rid of this
+    // mat and just have the table instead")
+    void rugEdge; void rugM;
     // built-in L bench along the back (east) and the far end, with seat and back cushions
     tb(18.3, y0, 16.55, 18.85, y0 + 0.4, 21.05); tb(16.75, y0, 20.55, 18.3, y0 + 0.4, 21.05);
     tb(18.82, y0 + 0.4, 16.55, 18.88, y0 + 0.95, 21.08); tb(16.75, y0 + 0.4, 21.02, 18.88, y0 + 0.95, 21.08);
     B.add(cushOat, rbox(18.32, y0 + 0.4, 16.6, 18.83, y0 + 0.5, 20.5)); B.add(cushOat, rbox(16.8, y0 + 0.4, 20.57, 18.83, y0 + 0.5, 21.03));
     for (let z = 16.7; z < 20.4; z += 0.68) { const g = rbox(18.66, y0 + 0.5, z, 18.8, y0 + 0.92, z + 0.62, 0.05); B.add(cushCream, g); }
     for (let x = 16.9; x < 18.3; x += 0.68) B.add(cushCream, rbox(x, y0 + 0.5, 20.86, x + 0.62, y0 + 0.92, 21.0, 0.05));
-    [[18.58, 17.05, cushMustard], [18.6, 18.45, cushSage], [18.58, 19.9, cushRust], [17.25, 20.78, cushSage], [18.45, 20.75, cushMustard]].forEach(([x, z, m]) => { const g = rbox(-0.2, 0, -0.06, 0.2, 0.38, 0.06, 0.06); g.rotateZ(0.0); g.rotateY(x > 18 ? Math.PI / 2 : 0); g.rotateX(-0.25); g.translate(x, y0 + 0.5, z); B.add(m, g); });
-    // two lounge chairs facing the bench (oak frames, deep cushions)
-    for (const z of [17.7, 19.4]) {
+    [[18.58, 17.05, cushMustard], [18.6, 18.45, cushSage], [18.58, 19.9, cushRust], [17.25, 20.78, cushSage], [18.45, 20.75, cushMustard]].forEach(([x, z, m], k) => { const g = pillow(0, 0.21, 0, 0.44, 0.42, 0.16, true); g.rotateZ((k % 2 ? 1 : -1) * 0.12); g.rotateX(-0.28); g.rotateY(z > 20.6 ? Math.PI : -Math.PI / 2); g.translate(x, y0 + 0.5, z); B.add(m, g); });   // leaning on the back, facing into the seating
+    // the bench runs on round the west side too, so the seating goes all the way round with the planting behind it (Charlie, 26
+    // Nov round 8: "have this seating all the way around... a line of bench seating here, the hedge behind it, not poking through")
+    tb(16.6, y0, 16.55, 17.15, y0 + 0.4, 20.55); tb(16.55, y0 + 0.4, 16.55, 16.61, y0 + 0.95, 21.08);
+    B.add(cushOat, rbox(16.62, y0 + 0.4, 16.6, 17.13, y0 + 0.5, 20.53));
+    for (let z = 16.7; z < 20.4; z += 0.68) B.add(cushCream, rbox(16.62, y0 + 0.5, z, 16.76, y0 + 0.92, z + 0.62, 0.05));
+    [[16.85, 17.4, cushRust], [16.83, 19.2, cushMustard]].forEach(([x, z, m], k) => { const g = pillow(0, 0.21, 0, 0.44, 0.42, 0.16, true); g.rotateZ((k % 2 ? -1 : 1) * 0.12); g.rotateX(-0.28); g.rotateY(Math.PI / 2); g.translate(x, y0 + 0.5, z); B.add(m, g); });
+    // (the two lounge chairs are gone)
+    for (const z of []) {
       tb(16.7, y0, z - 0.36, 17.32, y0 + 0.36, z + 0.36); tb(16.62, y0 + 0.36, z - 0.38, 16.72, y0 + 0.82, z + 0.38);
       tb(16.7, y0 + 0.36, z - 0.38, 17.32, y0 + 0.56, z - 0.32); tb(16.7, y0 + 0.36, z + 0.32, 17.32, y0 + 0.56, z + 0.38);
       B.add(cushOat, rbox(16.74, y0 + 0.36, z - 0.31, 17.3, y0 + 0.47, z + 0.31)); B.add(cushCream, rbox(16.72, y0 + 0.47, z - 0.3, 16.86, y0 + 0.8, z + 0.3, 0.05));
@@ -888,7 +1117,7 @@ export function buildCourtyard(M, forest, festoon) {
       for (let x = x0 + 0.25; x < x1 - 0.1; x += 0.45) for (let z = z0 + 0.2; z < z1 - 0.1; z += 0.4) forest.add(x, z, { kind: (Math.round(x * 7 + z * 3) % 3) ? 'shrub' : 'grass', h: 0.5, r: 0.36, y: y0 + 0.48, seed: Math.floor(x * 211 + z * 37) });
       return [x0 + 0.05, z0 + 0.05, x1 - 0.05, z1 - 0.05, y0 + 0.5]; };
     beds.push(trough(16.3, 15.7, 17.25, 16.05), trough(18.15, 15.7, 19.1, 16.05));
-    for (const [x, z, big] of [[16.15, 16.05, 1], [19.2, 21.35, 1], [16.15, 21.35, 1], [16.2, 18.55, 0]]) {
+    for (const [x, z, big] of [[16.15, 16.05, 1]]) {   // (the pots in the bench corners went: they poked through the seats)
       const r = big ? 0.27 : 0.2, h = big ? 0.62 : 0.42; B.add(big ? potStone : potClay, new THREE.CylinderGeometry(r, r * 0.75, h, 18).translate(x, y0 + h / 2, z));
       forest.add(x, z, { kind: 'shrub', h: big ? 0.8 : 0.55, r: r + 0.12, y: y0 + h - 0.04, seed: Math.floor(x * 97 + z * 13) });
       beds.push([x - r * 0.8, z - r * 0.8, x + r * 0.8, z + r * 0.8, y0 + h]);
@@ -897,10 +1126,11 @@ export function buildCourtyard(M, forest, festoon) {
     for (const [x, z] of [[bx0, bz0], [bx1, bz0]]) for (let yy = 0.2; yy < ph; yy += 0.45) forest.add(x + 0.05, z - 0.08, { kind: 'shrub', h: 0.45, r: 0.2, y: y0 + yy, seed: Math.floor(yy * 50 + x * 9) });
   }
   // picnic table (timber, A-frame legs) with two benches, on the open paving by the east planters
-  { const tx0 = 19.6, tx1 = 21.4, tz0 = 14.75, tz1 = 15.55;
-    B.add('timber', boxGeom(tx0, y0 + 0.72, tz0, tx1, y0 + 0.77, tz1));
-    for (const [bz0, bz1] of [[tz0 - 0.5, tz0 - 0.2], [tz1 + 0.2, tz1 + 0.5]]) B.add('timber', boxGeom(tx0, y0 + 0.42, bz0, tx1, y0 + 0.46, bz1));
-    for (const x of [tx0 + 0.2, tx1 - 0.25]) { B.add('timber', boxGeom(x, y0, tz0 - 0.45, x + 0.06, y0 + 0.07, tz1 + 0.45)); B.add('timber', boxGeom(x, y0, tz0 + 0.05, x + 0.06, y0 + 0.72, tz1 - 0.05)); } }
+  // (now two big stone pots with clipped balls instead: Charlie, 26 Nov round 8: "get rid of this bench here outside this
+  // apartment... just have a couple of plant pots and stuff here")
+  { const potS = new THREE.MeshStandardMaterial({ color: '#cfc8bb', roughness: 0.9 });
+    for (const [x, z] of [[20.35, 15.0], [21.75, 15.0]]) { B.add(potS, new THREE.CylinderGeometry(0.3, 0.23, 0.66, 20).translate(x, y0 + 0.33, z));
+      forest.add(x, z, { kind: 'shrub', h: 0.75, r: 0.4, y: y0 + 0.62, seed: Math.floor(x * 31 + z) }); } }
   // low planters under the ground-floor windows onto the courtyard (Charlie, 19 Nov): timber troughs, 0.38 m high, below the sills
   for (const [a, b2] of [[11.75, 12.62], [14.95, 16.45], [16.95, 18.45], [20.8, 22.0]]) beds.push(planterLow(a, 11.05, b2, 11.42, 'x'));
   beds.push(planterLow(11.72, 14.3, 12.09, 15.7, 'z'));
@@ -910,9 +1140,14 @@ export function buildCourtyard(M, forest, festoon) {
   FLR.bed(13.35, 12.75, 19.05, 14.05, y0 + 0.535, 0.9);
   for (let i = 0; i < 22; i++) FLR.clump(12.2 + FLR.R() * 3.8, y0 + 0.02, 16.7 + FLR.R() * 4.7, 0.13 + FLR.R() * 0.06, 6 + Math.floor(FLR.R() * 5));
   // boundary walls (existing, retained) and railings
-  for (const [a, b, c, d] of [[22.61, 11.03, 22.95, 17.9], [21.5, 17.9, 22.95, 18.2], [21.5, 18.2, 21.8, 21.75], [11.7, 21.75, 21.8, 22.05]]) { const w = boxGeom(a, -2.6, b, c, y0 + 2.0, d); boxUV(w); B.add('brick2', w); }   // footings down past the levelled lane behind
+  // the north wall now runs on right up to Charter House's end wall, with no gap, and stands lower (Charlie, 26 Nov round 8: "what's
+  // this gap in the wall at the back? It should just be flush, that wall, and lower down")
+  // (the last one closes the slot between the wall's end and the building's back wall: Charlie, 26 Nov round 9, "fix this gap
+  // here between the wall and the building")
+  for (const [a, b, c, d, hh] of [[22.61, 11.03, 22.95, 17.9, 2.0], [21.5, 17.9, 22.95, 18.2, 2.0], [21.5, 18.2, 21.8, 21.75, 1.1], [10.9, 21.75, 21.8, 22.05, 1.1], [10.9, 21.22, 11.75, 21.8, 1.1]]) { const w = boxGeom(a, -2.6, b, c, y0 + hh, d); boxUV(w); B.add('brick2', w); B.add('stone', boxGeom(a - 0.03, y0 + hh, b - 0.03, c + 0.03, y0 + hh + 0.07, d + 0.03)); }   // footings down past the levelled lane behind
   // festoon lights across the courtyard (catenaries between the gallery and the boundary)
-  const spans = [[[13.15, 11.4, 12.45], [21.5, 6.6, 20.4]], [[13.15, 8.4, 15.4], [22.5, 5.2, 15.2]], [[16.9, 11.0, 12.45], [16.4, 5.6, 21.4]]];
+  // none now (Charlie, 26 Nov round 9: "what are these lines up here? Get rid of them lines")
+  const spans = [];
   for (const [[ax, ay, az], [bx, by, bz]] of spans) {
     const pts = [];
     for (let i = 0; i <= 28; i++) {
@@ -941,7 +1176,7 @@ export function buildCourtyard(M, forest, festoon) {
 // Built in street coordinates: s along the frontage from its west corner A, t back into the site.
 // Victorian red-brick boundary walls round the brewery site wherever no building fronts the street (Charlie, 8 Nov): 3.2 m of
 // old brick with stone coping, brick piers every 4-5 m, and a pair of gates with taller piers on the Apsley Street side
-export function buildBrickWalls(M, lines, { h = 3.2, gate = null } = {}) {
+export function buildBrickWalls(M, lines, { h = 3.2, gate = null, stepped = false } = {}) {
   const group = new THREE.Group(); group.name = 'brewery_walls'; const B = new Buckets();
   for (const ln of lines) for (let i = 0; i + 1 < ln.length; i++) {
     const [x0, z0] = ln[i], [x1, z1] = ln[i + 1], L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.3) continue;
@@ -952,7 +1187,41 @@ export function buildBrickWalls(M, lines, { h = 3.2, gate = null } = {}) {
     };
     const gA = gate && gate.seg === i && gate.line === lines.indexOf(ln) ? gate : null;
     const spans = gA ? [[0, gA.at - 2.6], [gA.at + 2.6, L]] : [[0, L]];
-    for (const [a0, a1] of spans) {
+    // stepped: each length between piers takes its own level from the ground under it (lowest for the footing, highest for the
+    // coping), so on a slope the wall steps at the piers instead of sinking into the rising ground (360 drafts, round 1: "the low
+    // wall sits in the ground")
+    // stepped: the wall follows the ground in short lengths (0.5 m), its coping on a smooth line a set height over the ground
+    // (averaged over 3 m so it doesn't wave), with piers every 3 m; on a slope it no longer sinks into the rising ground at one
+    // end (360 drafts, round 1: "the low wall sits in the ground")
+    // straight: the coping runs on one straight line from end to end of each length (the ground's best straight line, lifted
+    // so the wall never drops below 0.15 m short of its height), not waving with every bump (Charlie, 26 Nov: "why is this
+    // wall all jiggly? Needs to be just straight")
+    if (stepped) for (const [a0, a1] of spans) {
+      if (a1 - a0 < 0.2) continue;
+      const gAt = (a) => groundY(x0 + (x1 - x0) * a / L, z0 + (z1 - z0) * a / L);
+      const S = []; for (let a = a0; a <= a1 + 1e-6; a += 0.5) S.push([a, gAt(a)]);
+      const ma = S.reduce((q, [a]) => q + a, 0) / S.length, mg = S.reduce((q, [, g]) => q + g, 0) / S.length;
+      let sxy = 0, sxx = 0; for (const [a, g] of S) { sxy += (a - ma) * (g - mg); sxx += (a - ma) ** 2; } const k1 = sxx ? sxy / sxx : 0;
+      let lift = 0; for (const [a, g] of S) lift = Math.max(lift, g + 0.15 - (mg + k1 * (a - ma)));
+      const top = (a) => mg + k1 * (a - ma) + lift + h - 0.15;
+      const n = Math.max(1, Math.round((a1 - a0) / 0.5));
+      for (let k = 0; k < n; k++) { const pa = a0 + (a1 - a0) * k / n, pb = a0 + (a1 - a0) * (k + 1) / n; piece(pa, pb + 0.005, Math.min(gAt(pa), gAt(pb)) - 0.4, Math.max(top(pa), top(pb)) + 0.05, 0.45, 'cBrickOld'); }
+      { // one sloped stone coping along the whole length
+        const ya = top(a0), yb = top(a1), sl = Math.atan2(yb - ya, a1 - a0), len = Math.hypot(a1 - a0, yb - ya) + 0.02;
+        const g = new THREE.BoxGeometry(len, 0.14, 0.6); boxUV(g); g.rotateZ(sl); g.rotateY(ang);
+        const m = (a0 + a1) / 2 - L / 2; g.translate(cx + (x1 - x0) / L * m, (ya + yb) / 2 + 0.07, cz + (z1 - z0) / L * m); B.add('stone', g);
+      }
+      // piers every 6 m, not 3 (Charlie, 26 Nov round 8: "way too many pillars on this wall... make this longer, less pillars"), and
+      // one pier where two lengths meet, as high as the higher of the two, not two piers stacked ("this double pillar stacked on
+      // top of each other")
+      const np = Math.max(1, Math.round((a1 - a0) / 6.0)), last = i + 2 >= ln.length || gA;
+      for (let k = 0; k <= np; k++) {
+        if (k === np && !last) { ln._pt = top(a1); continue; }   // the next length puts the shared pier
+        const a = a0 + (a1 - a0) * k / np; let t = top(a); if (k === 0 && i > 0 && ln._pt != null) t = Math.max(t, ln._pt);
+        piece(a - 0.33, a + 0.33, gAt(a) - 0.4, t + 0.32, 0.72, 'cBrickOld'); piece(a - 0.38, a + 0.38, t + 0.32, t + 0.46, 0.8, 'stone');
+      }
+    }
+    if (!stepped) for (const [a0, a1] of spans) {
       if (a1 - a0 < 0.2) continue;
       const g0 = Math.min(groundY(x0 + (x1 - x0) * a0 / L, z0 + (z1 - z0) * a0 / L), groundY(x0 + (x1 - x0) * a1 / L, z0 + (z1 - z0) * a1 / L)) - 0.4;
       piece(a0, a1, g0, g0 + 0.4 + h, 0.45, 'cBrickOld');
@@ -973,7 +1242,7 @@ export function buildBrickWalls(M, lines, { h = 3.2, gate = null } = {}) {
 
 // the car parks round the brewery and Apsley Street (OpenStreetMap parking areas): a dark tarmac skin following the ground, white
 // bay lines in rows across the lot's long side, and about two thirds of the bays taken (Charlie, 8 Nov: the far left was empty paving)
-export function buildParkingLots(M, polys, { fill = 0.4 } = {}) {
+export function buildParkingLots(M, polys, { fill = 0.4, clear = [] } = {}) {
   const group = new THREE.Group(); group.name = 'parking_lots'; const cars = [];
   const tar = new THREE.MeshStandardMaterial({ color: '#2c2d30', roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -1 });
   const paint = new THREE.MeshStandardMaterial({ color: '#e6e3da', roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -981,12 +1250,15 @@ export function buildParkingLots(M, polys, { fill = 0.4 } = {}) {
   const tg = [], lg = []; let seed = 911;
   for (const p of polys) {
     // the tarmac: a grid over the lot's box, cells kept where their centre is inside, draped on the ground
+    // the lot's own outline, cut into a fine even mesh and laid on the ground (1 m squares inside it left a stepped, jagged edge:
+    // 360 drafts, round 1)
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-    const cs = 1.0;
-    for (let x = x0; x < x1; x += cs) for (let z = z0; z < z1; z += cs) {
-      if (!inside(p, x + cs / 2, z + cs / 2)) continue;
-      const g = new THREE.PlaneGeometry(cs, cs); g.rotateX(-Math.PI / 2); const a = g.attributes.position;
-      for (let i = 0; i < a.count; i++) { const vx = a.getX(i) + x + cs / 2, vz = a.getZ(i) + z + cs / 2; a.setXYZ(i, vx, groundY(vx, vz) + 0.03, vz); }
+    {
+      const g = fineFlat((() => { const sg = new THREE.ShapeGeometry(new THREE.Shape(p.map(([x, z]) => new THREE.Vector2(x, -z)))); sg.rotateX(-Math.PI / 2); return sg; })(), 1.0), a = g.attributes.position;
+      for (let i = 0; i < a.count; i++) { const vx = a.getX(i), vz = a.getZ(i); a.setY(i, groundY(vx, vz) + 0.03); }
+      const nn = []; g.computeVertexNormals(); const nrm = g.attributes.normal;
+      if (nrm.getY(0) < 0) { for (let i = 0; i < a.count; i += 3) { const tx = a.getX(i + 1), ty = a.getY(i + 1), tz = a.getZ(i + 1); a.setXYZ(i + 1, a.getX(i + 2), a.getY(i + 2), a.getZ(i + 2)); a.setXYZ(i + 2, tx, ty, tz); } g.computeVertexNormals(); }
+      const uv = new Float32Array(a.count * 2); for (let i = 0; i < a.count; i++) { uv[2 * i] = a.getX(i) / 4; uv[2 * i + 1] = a.getZ(i) / 4; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       tg.push(g);
     }
     // bays: the lot's longest edge sets the direction; rows of 2.5 x 5 m bays either side of 6 m aisles
@@ -999,10 +1271,12 @@ export function buildParkingLots(M, polys, { fill = 0.4 } = {}) {
       for (const rc of rows) for (let a = -bl; a < 2 * bl; a += 2.5) {
         const cx = q0[0] + ux * a + vx * rc * sgn, cz = q0[1] + uz * a + vz * rc * sgn;
         if (!fits(cx, cz)) continue;
+        const open = clear.some(cp => inside(cp, cx, cz)), nCars = cars.length, nLines = lg.length;   // an open area: no bay, no car (the random draws still run, so the other cars stay put)
         for (const e of [-1.25, 1.25]) {   // the white side lines of the bay
           const l = new THREE.BoxGeometry(0.1, 0.02, 4.8); l.rotateY(Math.atan2(vx, vz)); const lx = cx + ux * e, lz = cz + uz * e; l.translate(lx, groundY(lx, lz) + 0.05, lz); lg.push(l);
         }
         if (R() < fill) { const col = R(); cars.push([cx, cz, Math.atan2(-vz, vx) + (R() < 0.5 ? 0 : Math.PI) + (R() - 0.5) * 0.06, col < 0.22 ? 4 : col < 0.4 ? 3 : col < 0.56 ? 1 : col < 0.68 ? 0 : col < 0.76 ? 2 : col < 0.86 ? 7 : col < 0.93 ? 5 : 6]); }
+        if (open) { cars.length = nCars; lg.length = nLines; }
       }
     }
   }
@@ -1076,9 +1350,11 @@ export function buildBreweryFront(M, off = [0, 0], line = null) {
     B.add(lead, boxGeom(x0 - 0.1, yt, z0 - 0.12, x1 + 0.1, yt + 0.35, z1 + 0.12));   // fascia, the shallow roof behind it
     B.add(felt, boxGeom(x0, yt + 0.2, z0, x1, yt + 0.45, z1));
     const sx0 = 33.6, sx1 = 37.0, sy = gAt(35.3, 0);
-    const sh = boxGeom(sx0, sy, -0.03, sx1, sy + 3.7, 0.0); boxUV(sh, 0.25); B.add(clad, sh);
+    // the shutter and its guides run down past the ground, so the door meets the level pavement with no gap under it (Charlie,
+    // 26 Nov round 8: "make sure that garage door is flush with the pavement, flat")
+    const sh = boxGeom(sx0, sy - 0.45, -0.03, sx1, sy + 3.7, 0.0); boxUV(sh, 0.25); B.add(clad, sh);
     B.add(lead, boxGeom(sx0 - 0.12, sy + 3.7, -0.12, sx1 + 0.12, sy + 4.05, 0.02));
-    for (const x of [sx0 - 0.1, sx1 + 0.02]) B.add(lead, boxGeom(x, sy, -0.06, x + 0.08, sy + 3.7, 0.0));
+    for (const x of [sx0 - 0.1, sx1 + 0.02]) B.add(lead, boxGeom(x, sy - 0.45, -0.06, x + 0.08, sy + 3.7, 0.0));
     B.add('whiteRender', boxGeom(38.6, sy + 1.8, -0.04, 39.2, sy + 2.2, -0.02));
   }
   // the tall flue: a dark rusty pipe up the offices' end wall at the front corner, standing well clear of the parapet

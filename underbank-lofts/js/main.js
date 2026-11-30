@@ -9,32 +9,32 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { UNITS, FLOORS, STATUS, SITE, INTERIORS, SUN, fmtGBP, sqm, FLOOR_H, IS_PH, START_AREA, IS_OSL, IS_UBL, PLANF } from './site.js?v=1796041691';
-import { buildUBL } from './ublbuild.js?v=1796041691';
-import { buildUBLFitout } from './ublfit.js?v=1796041691';
-import { UBL_LEVELS } from './ubl_data.js?v=1796041691';
-import { buildPrintHouse, buildSeatonSign, buildSeatonHouse } from './printhouse.js?v=1796041691';
-import { buildPHStreets, buildPHExtras, setBackFromStreet } from './phstreets.js?v=1796041691';
-import { buildOSL } from './oslbuild.js?v=1796041691';
-import { buildOSLFitout } from './oslfit.js?v=1796041691';
-import { makeMaterials, CUT, setAniso, tex } from './materials.js?v=1796041691';
-import { buildCharterHouse, buildFloorPlates } from './building.js?v=1796041691';
-import { buildContext, buildCourtyard, groundY, buildBreweryFront, buildCars, buildBrickWalls, buildParkingLots } from './context.js?v=1796041691';
-import { setTerrain, setMid, buildWorld, obb, groundAt, groundAtRaw, townUniforms, setGroundHole, insetPoly } from './world.js?v=1796041691';
-import { buildFar, hazeUniforms } from './far.js?v=1796041691';
-import { buildRailway } from './railway.js?v=1796041691';
-import { buildExchange, EXCHANGE_IDS } from './exchange.js?v=1796041691';
+import { UNITS, FLOORS, STATUS, SITE, INTERIORS, SUN, fmtGBP, sqm, FLOOR_H, IS_PH, START_AREA, IS_OSL, IS_UBL, PLANF } from './site.js?v=1796052000';
+import { buildUBL } from './ublbuild.js?v=1796052000';
+import { buildUBLFitout } from './ublfit.js?v=1796052000';
+import { UBL_LEVELS } from './ubl_data.js?v=1796052000';
+import { buildPrintHouse, buildSeatonSign, buildSeatonHouse } from './printhouse.js?v=1796052000';
+import { buildPHStreets, buildPHExtras, setBackFromStreet, trimToCorners, snapToKerbs } from './phstreets.js?v=1796052000';
+import { buildOSL } from './oslbuild.js?v=1796052000';
+import { buildOSLFitout } from './oslfit.js?v=1796052000';
+import { makeMaterials, CUT, setAniso, tex } from './materials.js?v=1796052000';
+import { buildCharterHouse, buildFloorPlates } from './building.js?v=1796052000';
+import { buildContext, buildCourtyard, groundY, buildBreweryFront, buildCars, buildBrickWalls, buildParkingLots } from './context.js?v=1796052000';
+import { setTerrain, setMid, buildWorld, obb, groundAt, groundAtRaw, townUniforms, setGroundHole, insetPoly, wellingtonFar, WELL_FAR } from './world.js?v=1796052000';
+import { buildFar, hazeUniforms } from './far.js?v=1796052000';
+import { buildRailway } from './railway.js?v=1796052000';
+import { buildExchange, EXCHANGE_IDS } from './exchange.js?v=1796052000';
 const TOUR_WORLD = new URLSearchParams(location.search).get('world') === 'tour';   // the wide world for the Stockport tour renders
-import { Forest, windUniforms } from './trees.js?v=1796041691';
-import { Interior } from './interior.js?v=1796041691';
-import { buildFurniture, LAYOUTS, furnitureMaterials } from './furniture.js?v=1796041691';
-import { buildPHFitout } from './phfit.js?v=1796041691';
-import { PH_PLAN, phSide } from './ph_data.js?v=1796041691';
-import { walkMaterials, buildApartment, Walker } from './walk.js?v=1796041691';
-import { landmarkMaterials, buildStMarys, buildMarketHallOSM, buildStJoseph } from './landmarks.js?v=1796041691';
-import { createTour } from './tour.js?v=1796041691';
-import { buildCrowd } from './crowd.js?v=1796041691';
-import { pitch as chPitch, phPitch, PICKS as CH_PICKS, PH_PICKS, PROOF, RESERVE, CHARLIE, AREA_CARDS as ALL_CARDS, REGEN, AREA_HEADLINE, rentFor, oslPitch, OSL_PICKS, OSL_PROOF, ublPitch, UBL_PICKS, UBL_PROOF } from './sales.js?v=1796041691';
+import { Forest, windUniforms } from './trees.js?v=1796052000';
+import { Interior } from './interior.js?v=1796052000';
+import { buildFurniture, LAYOUTS, furnitureMaterials } from './furniture.js?v=1796052000';
+import { buildPHFitout } from './phfit.js?v=1796052000';
+import { PH_PLAN, phSide } from './ph_data.js?v=1796052000';
+import { walkMaterials, buildApartment, Walker } from './walk.js?v=1796052000';
+import { landmarkMaterials, buildStMarys, buildMarketHallOSM, buildStJoseph } from './landmarks.js?v=1796052000';
+import { createTour } from './tour.js?v=1796052000';
+import { buildCrowd } from './crowd.js?v=1796052000';
+import { pitch as chPitch, phPitch, PICKS as CH_PICKS, PH_PICKS, PROOF, RESERVE, CHARLIE, AREA_CARDS as ALL_CARDS, REGEN, AREA_HEADLINE, rentFor, oslPitch, OSL_PICKS, OSL_PROOF, ublPitch, UBL_PICKS, UBL_PROOF } from './sales.js?v=1796052000';
 const pitch = IS_UBL ? ublPitch : IS_OSL ? oslPitch : IS_PH ? phPitch : chPitch, PICKS = IS_UBL ? UBL_PICKS : IS_OSL ? OSL_PICKS : IS_PH ? PH_PICKS : CH_PICKS;
 const RK = IS_UBL ? 'ubl' : IS_OSL ? 'osl' : IS_PH;   // which site's rents
 const PROOFS = IS_UBL ? UBL_PROOF : IS_OSL ? OSL_PROOF : PROOF;
@@ -65,7 +65,7 @@ renderer.setPixelRatio(DPR);
 renderer.setSize(innerWidth, innerHeight, false);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMapping = THREE.NeutralToneMapping;   // keeps the brick and the sky their true, vivid colours (ACES greyed them; Charlie, 23 Nov: 'grey monochrome light')
 renderer.toneMappingExposure = 0.62;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.localClippingEnabled = true;
@@ -127,6 +127,9 @@ $('#gallery h2').textContent = SITE.name;
 const msgs = ['Laying the brickwork…', `Glazing ${UNITS.length} apartments…`, IS_OSL ? 'Laying the setts on Syddall Street…' : IS_PH || IS_UBL ? 'Planting the residents’ garden…' : 'Planting the trees on Churchgate…', 'Checking live availability…', 'Lighting the rooms…'];
 let mi = 0; const msgTimer = setInterval(() => { lmsg.textContent = msgs[++mi % msgs.length]; }, 1800);
 
+// parked cars: the page draws its own simple cars; with ?nocars in the address it leaves them out and only lists the bays
+// (x, z, heading), so the photoreal 360s can park real car models there instead (Charlie, 23 Nov: cars only in the car parks)
+function addCars(list) { (window.__CARS ||= []).push(...list.map(c => [c[0], c[1], c[2], c[3]])); if (!/[?&]nocars\b/.test(location.search)) scene.add(buildCars(M, list)); }
 // ------------------------------------------------------------------ lights + sky
 const sun = new THREE.DirectionalLight('#ffd3a0', 4);
 sun.castShadow = true;
@@ -146,7 +149,7 @@ function setInteriorLighting(on) {
   amb.intensity = on ? 0 : (P.amb ?? 0);
   if (on) { hemi.color.set('#c4d8f0'); hemi.groundColor.set('#8a7660'); hemi.intensity = tod === 'dusk' ? 0.35 : 0.72; sun.intensity = tod === 'day' ? 5.2 : P.I; }
   else { hemi.color.set(P.hemi[0]); hemi.groundColor.set(P.hemi[1]); hemi.intensity = P.hemi[2]; sun.intensity = P.I; }
-  baseExposure = on && tod === 'day' ? 0.66 : P.exp; if (!on) renderer.toneMappingExposure = baseExposure;
+  baseExposure = on && tod === 'day' ? 1.15 : P.exp; if (!on) renderer.toneMappingExposure = baseExposure;   // (neutral tone mapping: no 1/0.6 lift as ACES had)
   scene.environmentIntensity = on ? Math.min(P.env, 0.5) : P.env;
 }
 // soft overhead fill that fades in when a floor is opened, so the furnished plan reads brightly
@@ -242,6 +245,8 @@ const M = makeMaterials(BASE);
 const leafTex = tex(BASE + 'tex/leaves.jpg', { wrap: false });
 const leafAlpha = tex(BASE + 'tex/leaves_a.png', { wrap: false, srgb: false });
 const forest = new Forest(leafTex, M.bark, groundY, leafAlpha);
+// no trees or shrubs on the new pavement across Wellington Street from the Print House, or on its kerb (360 drafts, round 1)
+if (!IS_OSL) forest.noGo = (x, z) => { const f = wellingtonFar(x, z); return f.bank && f.d < 6.9 && f.reachD < WELL_FAR.reach + 3; };
 if (IS_PH) forest.focus = [-50, 205];
 if (IS_UBL) forest.focus = [-156, 104];
 if (IS_OSL) forest.focus = [37, -14];   // full-detail trees round The Print House instead of Charter House
@@ -267,16 +272,34 @@ const CHURCHGATE = [[-145, -11.5], [-121, -8.9], [-104, -7.5], [-85, -6.8], [-62
 const roadZ = (x) => { for (let i = 0; i < CHURCHGATE.length - 1; i++) { const a = CHURCHGATE[i], b = CHURCHGATE[i + 1]; if (x >= a[0] && x <= b[0]) return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); } return null; };
 async function build() {
   if (IS_OSL) return buildOSLScene();
-  const [wallsJson, W, F] = await Promise.all([fetch(BASE + 'plans/walls.json').then(r => r.json()), fetch(BASE + (TOUR_WORLD ? 'tour/world_tour.json' : 'world.json?v=1796041691')).then(r => r.json()), fetch(BASE + 'far.json').then(r => r.json())]);
-  setTerrain(W.terrain); setMid(F.mid); wallsData = wallsJson;
+  const [wallsJson, W, F, RJT] = await Promise.all([fetch(BASE + 'plans/walls.json').then(r => r.json()), fetch(BASE + (TOUR_WORLD ? 'tour/world_tour.json' : 'world.json?v=1796052000')).then(r => r.json()), fetch(BASE + 'far.json').then(r => r.json()), fetch(BASE + 'roads.json').then(r => r.json()).catch(() => null)]);
+  setTerrain(W.terrain, false, RJT && RJT.roads); setMid(F.mid); wallsData = wallsJson;
   W.bld.push(...(F.bld || []).filter(b => !TOUR_WORLD || ![561905, 561914, 561919].includes(b.id)));   // tour: the station is built by railway.js
   const exchangeBld = TOUR_WORLD ? W.bld.filter(b => EXCHANGE_IDS.includes(b.id)) : [];
   if (TOUR_WORLD) W.bld = W.bld.filter(b => !EXCHANGE_IDS.includes(b.id));   // tour: Stockport Exchange is modelled by exchange.js
   // Seaton House (the Print House frontage) is built in detail from the CGI, so it comes out of the generic town
+  // Marsland House stands well back from Fletcher Street, with an 8 ft path down its side by the gardens (Charlie, 26 Nov: "there
+  // isn't a building this close... this path runs all the way down about eight feet wide... this building is set back
+  // significantly"): its OSM outline moved 4.5 m back from the street and 2.2 m west
+  { const mh = W.bld.find(b => b.id === 571544); if (mh) mh.p = mh.p.map(([x, z]) => [x - 2.2, z - 4.5]); }
+  // the school by the Print House's garden comes 2 m north, so its corner is flush with the end of the courtyard entrance's brick
+  // screen on Wellington Street, with no gap between them (Charlie, 26 Nov round 9: "this building should be closer... the end of
+  // this courtyard entrance wall needs to be flush with this building"); moved along the Print House's long axis
+  { const sb = W.bld.find(b => b.id === 509405); if (sb) sb.p = sb.p.map(([x, z]) => [x + 2.0 * 0.0993, z - 2.0 * 0.9951]); }
+  // and its long side facing the Print House garden is plain brick, no windows (Charlie, 27 Nov round 11: "there's no windows on this
+  // side of the building... get rid of all the windows that are on this edge")
+  { const sb = W.bld.find(b => b.id === 509405); if (sb) sb.blank = (a, q) => Math.hypot(q[0] - a[0], q[1] - a[1]) > 5 && (a[1] + q[1]) / 2 < 229.5; }
+  // the works by St Joseph's car park: its main block only, a plain four-sided plan, so its two pitched roofs cover the whole building
+  // and it ends in gables; the small wing on its far side stood up as square brick blocks with no roof over them (Charlie, 27 Nov
+  // round 10: "end this triangle roof right here, carry it on and have that as the edge of the building instead of this like square
+  // lumps here")
+  { const wb = W.bld.find(b => b.id === 129765); if (wb && wb.p.length === 9) wb.p = [wb.p[0], wb.p[2], wb.p[7], wb.p[8]]; }
   const seatonI = W.bld.findIndex(b => b.n === 'Seaton House'), seaton = seatonI >= 0 ? W.bld.splice(seatonI, 1)[0] : null;
   CH = buildCharterHouse(M, BASE);
   scene.add(CH.group);
-  let seatonG = null; if (seaton) { seatonG = buildSeatonHouse(M, seaton.p, groundAtRaw, { forest }); scene.add(seatonG); } else scene.add(buildSeatonSign(groundAt));   // Seaton House takes its heights from the ground before the Print House plot was levelled
+  let seatonG = null; if (seaton) { seatonG = buildSeatonHouse(M, seaton.p, groundAtRaw, { forest, street: IS_PH ? (() => {   // Wellington Street's centre line as the street builder draws it (a smooth curve)
+    const WP = new THREE.CatmullRomCurve3(WELL_FAR.line.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal').getSpacedPoints(1600);
+    return { d: (x, z) => { let b = 1e9; for (const p of WP) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < b) b = d; } return Math.sqrt(b); }, hw: 3.6 }; })() : null }); scene.add(seatonG); } else scene.add(buildSeatonSign(groundAt));   // Seaton House takes its heights from the ground before the Print House plot was levelled
   if (!IS_PH) { const ph = buildPrintHouse(M, { groundAt, forest, base: BASE, context: true, seatonPoly: seaton ? seaton.p : null }); ph.pick.visible = false; ph.group.remove(ph.pick); scene.add(ph.group); ctxRooms = ph.group.getObjectByName('rooms_ph'); festoon.push(...ph.bulbs); }
   if (!IS_UBL) {   // Underbank Lofts on its corner of St Petersgate, as another Brik site, in place of the OSM block
     try { const i = W.bld.findIndex(b => b.id === 832816); if (i >= 0) W.bld.splice(i, 1);
@@ -304,15 +327,107 @@ async function build() {
       // the pavement across Fletcher Street runs unbroken from the car park to the church (Charlie, 19 Nov): from beside the 1C's
       // end to the junction past the 2A, on the side away from the building
       const pf = CH.local(14, 0, 6), pa = CH.local(26, 0, -5.5);
-      scene.add(buildPHStreets(M, RJ0.roads, groundAt, { centre: [c0.x, c0.z], radius: 85, keepOut, blds: W.bld, lampHeads, farPave: { names: /Fletcher Street/, from: [pf.x, pf.z], at: [pa.x, pa.z], reach: 28 } }));
+      // and across Wellington Street from the Print House, where the grass bank came down to the kerb; Wellington Street is one
+      // line through the junction, with rounded corners where Fletcher Street meets it (360 drafts, round 1). The streets sit on
+      // the ground as it was before the Print House plot was cut down: the cut pulled the kerbs and yellows down by up to 0.4 m
+      // in dips along Seaton House
+      const gm = W.special.ph && W.special.ph.walls_mini ? (() => { const Lm = W.special.ph.walls_mini[0]; return [(Lm[0][0] + Lm[Lm.length - 1][0]) / 2, (Lm[0][1] + Lm[Lm.length - 1][1]) / 2]; })() : null;
+      const phStreets = buildPHStreets(M, RJ0.roads, groundAtRaw, { centre: [c0.x, c0.z], radius: 85, keepOut, blds: W.bld, lampHeads, lampAvoid: gm ? [gm] : [], through: /Wellington Street|Fletcher Street/, corners: 3,
+        // the pavement across Fletcher Street now runs its whole length, past the flats' garden and their car park to the
+        // junction, and Wellington Street has one on its car park side south of the junction too (360 drafts, round 1)
+        cornerPave: true,
+        // flags just under the kerb top behind Fletcher Street's kerb along Seaton House, to its corner with the Print House's wall
+        kerbBack: seaton ? { names: /Fletcher Street/, near: (x, z) => { const Pq = seaton.p; let b = 1e9; for (let i = 0; i < Pq.length; i++) { const a = Pq[i], c = Pq[(i + 1) % Pq.length], dx = c[0] - a[0], dz = c[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); b = Math.min(b, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t)); } return b < 4.5; } } : null,
+        farPave: [{ names: /Fletcher Street/, from: [pf.x, pf.z], at: [c0.x, c0.z], reach: 85 }, { names: /Wellington Street/, test: (x, z) => wellingtonFar(x, z).bank, at: WELL_FAR.node, reach: WELL_FAR.reach },
+          { names: /Wellington Street/, test: (x, z) => { const f = wellingtonFar(x, z); return !f.bank && z < WELL_FAR.node[1] - 2.5; }, at: WELL_FAR.node, reach: WELL_FAR.reach }] });
+      scene.add(phStreets);
+      // Seaton House's flags stop at the street's rounded corner instead of running on square over the road (round 10 video)
+      if (seatonG) { const nT = trimToCorners(seatonG, phStreets.userData.corners, undefined, groundAtRaw); console.log('corner trim: moved', nT);
+        const nS = snapToKerbs(seatonG, phStreets.userData.kerbBacks); console.log('flags to kerb: moved', nS); }
       // round it (Charlie's video, 18 Nov): the church and school car park and the other car parks with bays and cars, the
       // playground walled off from the car park, the flats' gated car park across Fletcher Street, their garden planted up
-      const SP = W.special.ph && setBackFromStreet(W.special.ph, RJ0.roads, { at: [pa.x, pa.z], reach: 32 });
+      // and the flats' garden and car park across Fletcher Street from the junction end, behind the pavement there; the car
+      // park gets its gate (brick piers, black railings) in the middle of its Fletcher Street side, low walls either side of it
+      let SP = W.special.ph && setBackFromStreet(setBackFromStreet(W.special.ph, RJ0.roads, { at: [pa.x, pa.z], reach: 32 }), RJ0.roads, { at: [-27, 191], reach: 22 });
+      // St Joseph's playground canopy goes back on the same line as the playground's wall, so it no longer stands out over the
+      // pavement (Charlie, 26 Nov: "why does it stick out into the pavement? Needs to go flush with this wall")
+      { const cb = W.bld.find(b => b.id === 509416); if (cb) cb.p = setBackFromStreet(setBackFromStreet({ walls_play: [cb.p] }, RJ0.roads, { at: [pa.x, pa.z], reach: 32 }), RJ0.roads, { at: [-27, 191], reach: 22 }).walls_play[0]; }
+      // the playground canopy and the small shed beside it come out: drawn as solid flat-topped brick boxes, they stood in front of
+      // the works building's pitched roof as square lumps, so its gable end is now the end of the buildings there (Charlie, 27 Nov
+      // round 10: "end this triangle roof right here... have that as the edge of the building instead of this like square lumps")
+      for (const id of [509416, 509417]) { const k = W.bld.findIndex(b => b.id === id); if (k >= 0) W.bld.splice(k, 1); }
+      if (SP && SP.walls_mini && !SP.gate_mini) {
+        const Lm = SP.walls_mini[0], P = Lm[Lm.length - 1], Q = Lm[0], gl = Math.hypot(Q[0] - P[0], Q[1] - P[1]), ux = (Q[0] - P[0]) / gl, uz = (Q[1] - P[1]) / gl;
+        const a = [P[0] + ux * (gl / 2 - 2.1), P[1] + uz * (gl / 2 - 2.1)], b = [P[0] + ux * (gl / 2 + 2.1), P[1] + uz * (gl / 2 + 2.1)];
+        SP = { ...SP, gate_mini: { a, b }, walls_mini: [...SP.walls_mini, [P, [P[0] + ux * (gl / 2 - 2.45), P[1] + uz * (gl / 2 - 2.45)]], [[P[0] + ux * (gl / 2 + 2.45), P[1] + uz * (gl / 2 + 2.45)], Q]] };
+      }
+      // St Joseph's car park: its low wall carries on along the pavement to the playground's corner, so there is no open drop from the
+      // pavement down to the car park (Charlie, 26 Nov round 8: "one flush pavement all the way, with the low wall following the curve
+      // around... right now you've got this weird gap")
+      if (SP && SP.divider && SP.walls_play && SP.walls_play[0]) {
+        const Dv = SP.divider, e = Dv[Dv.length - 1]; let best = null, bd = 1e9;
+        for (const q of SP.walls_play[0]) { const d = Math.hypot(q[0] - e[0], q[1] - e[1]); if (d < bd) { bd = d; best = q; } }
+        // with an open vehicle entrance in the new stretch, piers either side and the tarmac flush with the pavement (Charlie, 26 Nov
+        // round 9: "there's now no entrance. This here needs to be an open entrance, so you can go in to the car park")
+        if (best && bd > 1 && bd < 12) { const gw = Math.min(5.0, bd - 1.2), s0 = (bd - gw) / 2; SP = { ...SP, divider: [...Dv, [best[0], best[1]]], dividerGaps: [{ i: Dv.length - 1, s0, s1: s0 + gw }] }; }
+      }
+      // the garden hedge carries on west from the end of the path along the back of the Fletcher Street pavement, following the
+      // pavement's curve round the bend, until it meets the car park's low wall: it ran straight along Marsland House's face, so the
+      // pavement and the hedge drew apart and left a gap of grass and an open end (Charlie, 27 Nov round 10: "if possible, this hedge
+      // to connect to this wall across this gap. Then the hedge follows the curve of the path"). Flags run under its street side, so
+      // no strip of grass shows between the pavement and the hedge ("this texture here goes green... just pavement underneath").
+      if (SP && SP.garden && SP.garden.hedges) {
+        const H = SP.garden.hedges.find(L => L.length > 2);
+        const FR = RJ0.roads.filter(r => /Fletcher Street/.test(r.n || ''));
+        const segA = FR.find(r => r.c.some(q => Math.abs(q[0] + 14.8) < 0.2)), segB = FR.find(r => r.c.some(q => Math.abs(q[0] + 43.5) < 0.2));
+        if (H && segA && segB) {
+          const line = [...segA.c, ...segB.c.slice(1)].filter(q => q[1] < 215);
+          const CU = new THREE.CatmullRomCurve3(line.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal'), NSP = 1200, CP = CU.getSpacedPoints(NSP), CL = CU.getLength();
+          let i0 = 0, bd = 1e9; CP.forEach((q, i) => { const d = Math.hypot(q.x - H[1][0], q.z - H[1][1]); if (d < bd) { bd = d; i0 = i; } });
+          const tg = (i) => { const a = CP[Math.max(0, i - 1)], b = CP[Math.min(NSP, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; return [(b.x - a.x) / l, (b.z - a.z) / l]; };
+          const t0 = tg(i0), sg0 = (-t0[1]) * (H[1][0] - CP[i0].x) + t0[0] * (H[1][1] - CP[i0].z) > 0 ? 1 : -1, OFF = bd;
+          const offAt = (i, o) => { const t = tg(i); return [CP[i].x - t[1] * sg0 * o, CP[i].z + t[0] * sg0 * o]; };
+          const segD = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L2)); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
+          const wallD = (x, z) => { let m = 1e9; const Dv = SP.divider || []; for (let k = 0; k + 1 < Dv.length; k++) m = Math.min(m, segD(x, z, Dv[k], Dv[k + 1])); return m; };
+          const inB = (x, z) => W.bld.some(b => { let c = false; const P = b.p; for (let k = 0, j = P.length - 1; k < P.length; j = k++) if ((P[k][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[k][0]) * (z - P[k][1]) / (P[j][1] - P[k][1]) + P[k][0]) c = !c; return c; });
+          const dir = CP[Math.max(0, i0 - 5)].x < CP[Math.min(NSP, i0 + 5)].x ? -1 : 1;   // the index direction that heads west
+          const west = [], step = Math.max(1, Math.round(1.0 / (CL / NSP)));
+          for (let i = i0 + dir * step; i > 0 && i < NSP; i += dir * step) { const q = offAt(i, OFF); if (wallD(q[0], q[1]) < 0.9 || inB(q[0], q[1]) || west.length > 70) break; west.push(q); }
+          if (west.length > 2) {
+            SP = { ...SP, garden: { ...SP.garden, hedges: [...SP.garden.hedges, [H[1], ...west]] } };
+            // flags under the hedge's street side, from the pavement's back edge to just behind the hedge, the whole way along
+            const east = []; for (let i = i0; i > 0 && i < NSP; i -= dir * step) { const q = CP[i]; if (q.x - H[2][0] > 0.5) break; east.push(i); }
+            const idxs = [...east.reverse(), ...Array.from({ length: west.length }, (_, k) => i0 + dir * step * (k + 1))];
+            const pos = [], ix = []; idxs.forEach((i, k) => { for (const o of [5.15, OFF + 0.45]) { const [x, z] = offAt(i, o); pos.push(x, groundAtRaw(x, z) + 0.105, z); } if (k) { const a = (k - 1) * 2; ix.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } });
+            const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals();
+            if (g.attributes.normal.getY(0) < 0) { const a = g.index.array; for (let k = 0; k < a.length; k += 3) { const t = a[k + 1]; a[k + 1] = a[k + 2]; a[k + 2] = t; } g.computeVertexNormals(); }
+            { const uv = new Float32Array(pos.length / 3 * 2); for (let k = 0; k < pos.length / 3; k++) { uv[2 * k] = pos[3 * k] / 2.4; uv[2 * k + 1] = pos[3 * k + 2] / 2.4; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
+            const pm = (M.paving || M.stone).clone(); pm.color = new THREE.Color('#d9d6cf'); pm.polygonOffset = true; pm.polygonOffsetFactor = -1;
+            const mesh = new THREE.Mesh(g, pm); mesh.receiveShadow = true; mesh.name = 'phst_paveHedge'; scene.add(mesh);
+            // grass, not bare grey ground, in the front garden behind this hedge, between it and the building on that side
+            // (Charlie, 27 Nov round 12, Fletcher Street: "this gray bit, turn that into grass")
+            { const PG = [[-45.3, 183.7], [-45.2, 181.95], [-40.45, 168.0], [-33.9, 168.0], [-38.55, 182.4], [-38.9, 183.6]];
+              const inP = (x, z) => { let c = false; for (let k = 0, j = PG.length - 1; k < PG.length; j = k++) if ((PG[k][1] > z) !== (PG[j][1] > z) && x < (PG[j][0] - PG[k][0]) * (z - PG[k][1]) / (PG[j][1] - PG[k][1]) + PG[k][0]) c = !c; return c; };
+              const gp = [], S = 0.4;
+              for (let x = -45.6; x < -33.6; x += S) for (let z = 167.8; z < 184; z += S) {
+                if (!inP(x + S / 2, z + S / 2)) continue;
+                const v = [[x, z], [x + S, z], [x + S, z + S], [x, z + S]].map(([a, b]) => [a, groundAtRaw(a, b) + 0.03, b]);
+                gp.push(...v[0], ...v[2], ...v[1], ...v[0], ...v[3], ...v[2]); }
+              const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3)); gg.computeVertexNormals();
+              const guv = new Float32Array(gp.length / 3 * 2); for (let k = 0; k < gp.length / 3; k++) { guv[2 * k] = gp[3 * k] / 4; guv[2 * k + 1] = gp[3 * k + 2] / 4; } gg.setAttribute('uv', new THREE.BufferAttribute(guv, 2));
+              const gm = new THREE.Mesh(gg, M.grass); gm.receiveShadow = true; gm.name = 'phst_grassFront'; scene.add(gm); }
+            console.log('fletcher hedge: offset', OFF.toFixed(2), 'west points', west.length, 'ends at', west[west.length - 1].map(v => v.toFixed(1)).join(','));
+          }
+        }
+      }
       if (SP) {
-        if (SP.parking) { const lots = buildParkingLots(M, SP.parking, { fill: 0.16 }); scene.add(lots);   // fewer cars: the car parks read less busy (Charlie, 19 Nov)
-          if (lots.userData.cars.length) scene.add(buildCars(M, lots.userData.cars)); }
-        if (SP.walls_play) scene.add(buildBrickWalls(M, SP.walls_play, { h: 1.9 }));
-        if (SP.walls_mini) scene.add(buildBrickWalls(M, SP.walls_mini, { h: 0.8 }));
+        // St Joseph's car park: no bays in the open part inside the entrance; they start at the red car (Charlie, 27 Nov round 11:
+        // "get rid of the spaces that are here. This should be no spaces, just open. The spaces start from where the red car is")
+        if (SP.parking) { const lots = buildParkingLots(M, SP.parking, { fill: 0.16, clear: [[[-92, 203.2], [-66, 203.2], [-66, 216], [-92, 216]]] }); scene.add(lots);   // fewer cars: the car parks read less busy (Charlie, 19 Nov)
+          if (lots.userData.cars.length) addCars(lots.userData.cars); }
+        // St Joseph's playground wall at half its height, and both walls stepped down the slope at their piers (360 drafts, round 1)
+        if (SP.walls_play) scene.add(buildBrickWalls(M, SP.walls_play, { h: 0.95, stepped: true }));
+        if (SP.walls_mini) scene.add(buildBrickWalls(M, SP.walls_mini, { h: 0.8, stepped: true }));
         scene.add(buildPHExtras(M, groundAt, forest, SP, RJ0.roads));
       }
     } catch (e) { console.warn('ph streets', e); }
@@ -373,7 +488,7 @@ async function build() {
   }
   contextGroup = buildContext(M, forest, { lampHeads, festoon });
   scene.add(contextGroup);
-  if (contextGroup.userData.cars && contextGroup.userData.cars.length) scene.add(buildCars(M, contextGroup.userData.cars));   // parked in the Churchgate car park
+  if (contextGroup.userData.cars && contextGroup.userData.cars.length) addCars(contextGroup.userData.cars);   // parked in the Churchgate car park
   worldGroup = buildWorld(W, M, BASE, forest, {
     tex, ...(TOUR_WORLD ? { splat: 'tour/world_tour_splat.png' } : {}), white: [],   /* no painted fronts: the two by Market Place are brick (Charlie, 19 Nov video: "this building isn't white"), and the office by the Print House read as a white bit sticking out */ churchgate: CHURCHGATE, ...(IS_PH ? { slateNear: [-45, 215, 170] } : {}),
     exclude: [[-50, -44, 0.5, -11], [-1, -38, 32, -11], [-4, -2, 46, 36], [-66, -2, -8, 40], [-110, -3, -74, 13]],
@@ -390,7 +505,7 @@ async function build() {
   if (W.special.brewery) scene.add(buildBreweryFront(M, W.special.brewery_front_offset || [0, 0], W.special.brewery_front || null));   // Robinsons' street front in detail
   // the old red-brick walls round the rest of the brewery site, gates on Apsley Street; the car parks round it, with cars (Charlie, 8 Nov)
   if (W.special.brewery_walls && W.special.brewery_walls.length) scene.add(buildBrickWalls(M, W.special.brewery_walls, { gate: { line: 1, seg: 0, at: 22 } }));
-  if (W.special.parking && W.special.parking.length) { const lots = buildParkingLots(M, W.special.parking); scene.add(lots); if (lots.userData.cars.length) scene.add(buildCars(M, lots.userData.cars)); }
+  if (W.special.parking && W.special.parking.length) { const lots = buildParkingLots(M, W.special.parking); scene.add(lots); if (lots.userData.cars.length) addCars(lots.userData.cars); }
   farGroup = buildFar(F, M, { forest, blds: W.bld, hole: TOUR_WORLD ? W.box : null }); scene.add(farGroup);
   if (TOUR_WORLD) { scene.add(buildRailway(W, M, groundAt)); scene.add(buildExchange(exchangeBld, M, groundAt)); }
   if (farGroup.userData.interchange) PLACES.interchange = farGroup.userData.interchange;
@@ -491,7 +606,7 @@ async function buildOSLScene() {
 // ------------------------------------------------------------------ time of day
 const SUN_DIR = new THREE.Vector3();
 const PRESETS = {
-  day: { sun: [-0.78, 0.5, -0.38], col: '#fff6ea', I: 1.5, shadowK: 0.12, amb: 0.85, envG: '#b2a594', hemi: ['#eef3fa', '#d3c6b4', 2.5], exp: 0.8, sky: [1.8, 1.25, 0.0025, 0.78], fog: ['#b9c9dc', 450, 5200], haze: 20000, rooms: 0.22, lamps: 0, env: 0.6, trans: 0.75, glint: 2.6, glassA: 0.3, grad: [[0.035, 0.15, 0.6], [0.34, 0.55, 0.92], 1.0], cl: [[1.6, 1.6, 1.62], [0.62, 0.68, 0.82], 0.72, 0.95], hfade: 0.22 },
+  day: { sun: [-0.78, 0.5, -0.38], col: '#fff1dc', I: 3.0, shadowK: 0.12, amb: 0.55, envG: '#b2a594', hemi: ['#eef3fa', '#d3c6b4', 1.6], exp: 1.45, sky: [1.8, 1.25, 0.0025, 0.78], fog: ['#b9c9dc', 450, 5200], haze: 20000, rooms: 0.22, lamps: 0, env: 0.6, trans: 0.75, glint: 2.6, glassA: 0.3, grad: [[0.035, 0.15, 0.6], [0.34, 0.55, 0.92], 1.0], cl: [[1.6, 1.6, 1.62], [0.62, 0.68, 0.82], 0.72, 0.95], hfade: 0.22 },
   golden: { sun: [-0.86, 0.2, -0.47], col: '#ffb877', I: 3.4, shadowK: 0.55, amb: 0.35, envG: '#7a6858', hemi: ['#c9d3e6', '#9a8170', 1.25], exp: 0.7, sky: [5.5, 2.2, 0.006, 0.86], fog: ['#cdb399', 380, 4200], haze: 12000, rooms: 0.95, lamps: 0.12, env: 0.6, trans: 1.0, cl: [[1.25, 1.05, 0.92], [0.52, 0.5, 0.55], 0.5, 0.92] },
   dusk: { sun: [-0.9, 0.03, -0.42], col: '#ff9a62', I: 0.22, shadowK: 0.3, amb: 0.12, envG: '#3a3330', hemi: ['#5874a8', '#3a322c', 0.8], exp: 0.95, sky: [3.0, 3.6, 0.008, 0.9], fog: ['#3a4560', 260, 3200], haze: 7000, rooms: 1.85, lamps: 1.0, env: 0.42, trans: 0.4, cl: [[0.32, 0.3, 0.42], [0.1, 0.1, 0.16], 0.56, 0.85] },
 };
@@ -1207,15 +1322,15 @@ function renderPanel() {
         ${IS_OSL || IS_UBL ? '' : '<button class="btn ghost" data-act="door">Walk to the door</button>'}
         ${(!IS_PH && !IS_UBL && !IS_OSL && hasPano) ? (NO_INSIDE || ownPano(u.plot) >= 0 ? '' : '<button class="btn ghost wide" data-act="inside">Walk around in 3D</button>') : hasPano ? '<button class="btn ghost wide" data-act="p360">Photoreal 360° rooms</button>' : ''}
       </div>
-      <div class="facts"><div><span class="label">Price</span><b class="num${isSold(u) ? ' soldtxt' : ''}">${priceTxt(u)}</b></div><div><span class="label">Rent</span><b class="num">${fmtGBP(rent)}<small> pcm</small></b></div><div><span class="label">Size</span><b class="num">${u.sqft}<small> sq ft</small></b></div></div>
+      <div class="facts"><div><span class="label">Price</span><b class="num${isSold(u) ? ' soldtxt' : ''}">${priceTxt(u)}</b></div>${IS_UBL ? '' : `<div><span class="label">Rent</span><b class="num">${fmtGBP(rent)}<small> pcm</small></b></div>`}<div><span class="label">Size</span><b class="num">${u.sqft}<small> sq ft</small></b></div></div>
       <div class="acts uacts"><button class="btn ghost angle" data-act="angle" data-a="0" aria-pressed="${viewAlt === 0}">${IS_UBL ? 'Garden angle' : IS_OSL ? 'Street angle' : IS_PH ? 'Front angle' : 'Street-side angle'}</button><button class="btn ghost angle" data-act="angle" data-a="1" aria-pressed="${viewAlt === 1}">${IS_UBL ? 'St Petersgate angle' : IS_OSL ? 'Courtyard angle' : IS_PH ? 'Garden-side angle' : 'Other-side angle'}</button></div>
       <div class="acts uacts"><button class="btn ghost" data-act="plan">Floor plan</button><button class="btn ghost more" data-act="details">All details<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M7 17 17 7M9 7h8v8"/></svg></button></div>
-      <button class="morehint" data-act="details">Lease, service charge, yield and floor plan <span>Open ›</span></button>
+      <button class="morehint" data-act="details">Lease, service charge${IS_UBL ? '' : ', yield'} and floor plan <span>Open ›</span></button>
     </div>`;
     UDET = `<div class="uhead"><div><span class="label">${u.house ? 'Townhouse' : 'Apartment ' + u.apt} · type ${u.type}</span><h2>Plot ${u.plot}</h2><div class="sub">${FLOORS[u.floor].name} · ${u.beds} bedroom${u.beds > 1 ? 's' : ''} · ${u.sqft} sq ft (${sqm(u.sqft)} m²)</div></div><span class="status ${s.key}">${s.label}</span></div>
       <div class="price"><b class="num${isSold(u) ? ' soldtxt' : ''}">${priceTxt(u)}</b><span>${canBuy ? `£${SITE.reservation.toLocaleString('en-GB')} reserves it` : 'No longer available'}</span></div>
       <div class="money">
-        <div class="rentbox"><span class="label">Forecast rent</span><b class="num">${fmtGBP(rent)}<small> pcm</small></b><span>${isSold(u) ? '' : yld + '% gross yield'}${R.why.length ? (isSold(u) ? '' : ' · ') + R.why.join(', ') : ''}</span></div>
+        ${IS_UBL ? '' : `<div class="rentbox"><span class="label">Forecast rent</span><b class="num">${fmtGBP(rent)}<small> pcm</small></b><span>${isSold(u) ? '' : yld + '% gross yield'}${R.why.length ? (isSold(u) ? '' : ' · ') + R.why.join(', ') : ''}</span></div>`}
         <div class="lease"><div><span class="label">${u.house ? 'Tenure' : 'Lease'}</span><b>${u.house ? 'Freehold' : SITE.lease}</b></div><div><span class="label">Ground rent</span><b>${u.house ? 'None' : SITE.groundRent}</b></div><div><span class="label">${scw}</span><b class="num">£${scr.toFixed(2)}/sq ft</b><small>about ${fmtGBP(scy)} a year</small></div><div><span class="label">Completion</span><b>${SITE.completion}</b></div></div>
       </div>
       <p class="aspect">${u.view}.</p>
@@ -1223,8 +1338,8 @@ function renderPanel() {
       <img class="planimg" src="${BASE}plans/${IS_UBL ? (u.plot === 1 || u.plot === 13 ? 'ubl_plot_' + u.plot : 'ubl_floor_' + u.floor) : IS_OSL ? 'osl_type_' + u.type.replace('+', 'plus') : IS_PH ? 'ph_type_' + u.type : 'unit' + u.plot}.jpg" alt="Floor plan of plot ${u.plot}">
       <div class="proof">${PROOFS.map(r => `<div><span>${r.k}</span><span>${r.v}</span></div>`).join('')}${canBuy ? `<div><span>Reserve</span><span>${RESERVE(SITE.reservation)}</span></div>` : ''}</div>
       <div class="kv">
-        <div><span>Forecast rent (Brik estimate)</span><span class="num">${fmtGBP(rent)} pcm</span></div>
-        <div><span>Gross yield at that rent</span><span class="num">${yld}%</span></div>
+        ${IS_UBL ? '' : `<div><span>Forecast rent (Brik estimate)</span><span class="num">${fmtGBP(rent)} pcm</span></div>
+        <div><span>Gross yield at that rent</span><span class="num">${yld}%</span></div>`}
         <div><span>${scw} (estimate)</span><span class="num">about ${fmtGBP(scm)} a month</span></div>
         <div><span>Notes</span><span>${u.note}</span></div>
       </div>
@@ -1249,7 +1364,7 @@ function unitRow(u) {
   return `<button class="urow ${s.key} ${S.hoverPlot === u.plot ? 'hover' : ''}" data-plot="${u.plot}" ${S.plot === u.plot ? 'aria-current="true"' : ''}>
     <span class="pl num">${u.plot}${PICKS[u.plot] ? '<span class="pick">Pick</span>' : ''}<small>${u.apt}</small></span>
     <span class="d"><span>${u.beds} bed · ${u.sqft} sq ft</span><span>${u.note}</span></span>
-    <span class="pr">${isSold(u) ? '' : `<span class="num">${fmtGBP(u.price)}</span><small class="rentl">${fmtGBP(rentFor(u, RK).pcm)} pcm</small>`}<span class="status ${s.key}" style="margin-top:6px">${s.label}</span></span></button>`;
+    <span class="pr">${isSold(u) ? '' : `<span class="num">${fmtGBP(u.price)}</span>${IS_UBL ? '' : `<small class="rentl">${fmtGBP(rentFor(u, RK).pcm)} pcm</small>`}`}<span class="status ${s.key}" style="margin-top:6px">${s.label}</span></span></button>`;
 }
 $('#panel').addEventListener('click', (e) => {
   const b = e.target.closest('[data-floor],[data-plot],[data-act]'); if (!b) return;
@@ -1473,7 +1588,7 @@ const LANDMARKS = IS_OSL ? [
   ['St Petersgate', [-183, 1, 114]], ['High Street', [-160, 1, 93.5]], ['Residents\u2019 garden', [-154.8, 2.2, 98.6]], ['Egerton Arms', [-187, 7, 99]],
   ['Garden courtyard', [-160, 0.3, 101.4]],
 ] : IS_PH ? [
-  ['Wellington Street', [-18, 1, 214]], ['Fletcher Street', [-45.5, 1, 185.7]], ['Seaton House · Brik Studios HQ', [-32, 12, 212]], ["Residents' garden", [-49, 3, 210]],
+  ['Wellington Street', [-18, 1, 214]], ['Fletcher Street', [-45.5, 1, 185.7]], ['The Print House · Brik Studios HQ', [-32, 12, 212]], ["Residents' garden", [-49, 3, 210]],
   ["St Joseph's Primary School", [-74, 6, 170]], ["St Joseph's Church", [-128, 16, 207]],
   ['Church and school car park', [-84, 2.5, 193]], ['School playground', [-80, 3, 212]],
   ['The Underbanks · about 4 min walk', [-138, 8, 55]],   // Charlie, 18 Nov: show buyers how close the Underbanks are (≈300 m by the streets)
@@ -1773,7 +1888,7 @@ const GALLERY = IS_OSL ? [
   ['ubl_corner', 'The corner of St Petersgate and High Street'], ['ubl_garden', 'The residents’ garden and the extension entrance'], ['ubl_lightwell', 'The garden courtyard outside Plot 1'],
   ['ubl_loft', 'Plot 13: kitchen and living under the rooflights'], ['ubl_living', 'Kitchen and living in the converted building'], ['ubl_bed', 'Bedroom'], ['ubl_bath', 'Shower room'],
 ] : IS_PH ? [
-  ['ph_front', 'Seaton House on Wellington Street: Brik Studios’ new home'], ['ph_court', 'The residents’ garden and the walkways'], ['ph_kitchen', 'Kitchen and living, ground floor'],
+  ['ph_front', 'The Print House on Wellington Street: Brik Studios’ new home'], ['ph_court', 'The residents’ garden and the walkways'], ['ph_kitchen', 'Kitchen and living, ground floor'],
   ['ph_top', 'Kitchen and living on the top floor, under the twin roof window'],
   ['ph_bed', 'Bedroom, black accents and oak'], ['ph_bath', 'Shower room in monochrome tile'],
 ] : [
@@ -1808,7 +1923,7 @@ function renderList() {
     old: u => !u.ext, ext: u => !!u.ext,
     park: u => IS_PH ? !!u.side : /Park/.test(u.note), corner: u => IS_UBL ? u.slot === 'w' : IS_PH ? (u.type === '2A' || u.type === '1C') : /[Cc]orner/.test(u.note) || (IS_OSL && u.plot === 1), picks: u => !!PICKS[u.plot] };
   const rows = UNITS.filter(test[lf] || test.all).sort((a, b) => lf === 'u190' || lf === 'u160' ? a.price - b.price : a.plot - b.plot);
-  $('#l-body').innerHTML = rows.map(u => `<tr class="r" data-plot="${u.plot}"><td><b style="font-family:var(--f-display);font-size:17px">${u.plot}</b> <span style="color:var(--ink-3)">${u.apt}</span>${PICKS[u.plot] ? ' <span class="pick">Pick</span>' : ''}</td><td>${FLOORS[u.floor].name}</td><td>${u.beds} bed · ${u.type}</td><td>${u.sqft} sq ft</td><td style="color:var(--ink-2)">${u.note}</td><td>${isSold(u) ? '' : fmtGBP(u.price)}</td><td>${isSold(u) ? '' : fmtGBP(rentFor(u, RK).pcm) + ' pcm'}</td><td><span class="status ${st(u).key}">${st(u).label}</span></td></tr>`).join('');
+  $('#l-body').innerHTML = rows.map(u => `<tr class="r" data-plot="${u.plot}"><td><b style="font-family:var(--f-display);font-size:17px">${u.plot}</b> <span style="color:var(--ink-3)">${u.apt}</span>${PICKS[u.plot] ? ' <span class="pick">Pick</span>' : ''}</td><td>${FLOORS[u.floor].name}</td><td>${u.beds} bed · ${u.type}</td><td>${u.sqft} sq ft</td><td style="color:var(--ink-2)">${u.note}</td><td>${isSold(u) ? '' : fmtGBP(u.price)}</td><td>${isSold(u) || IS_UBL ? '' : fmtGBP(rentFor(u, RK).pcm) + ' pcm'}</td><td><span class="status ${st(u).key}">${st(u).label}</span></td></tr>`).join('');
 }
 $('#l-filters').onclick = (e) => { const b = e.target.closest('[data-f]'); if (b) { lf = b.dataset.f; renderList(); } };
 $('#l-body').onclick = (e) => { const r = e.target.closest('[data-plot]'); if (!r) return; $('#list').classList.remove('on'); if (S.mode === 'inside') closeInterior(); if (S.mode === 'view') closeView('leave'); toUnit(+r.dataset.plot); };
@@ -1915,7 +2030,7 @@ function updateHighlights(dt) {
     g.mesh.visible = g.lines.visible = g.v > 0.01;
     g.mesh.material.opacity = 0.07 * g.v; g.lines.material.opacity = 0.95 * g.v;
   });
-  const fillT = (S.mode === 'floor' || S.mode === 'unit') ? 2.2 : 0;
+  const fillT = (S.mode === 'floor' || S.mode === 'unit') ? 0.7 : 0;   // gentle: at 2.2 the opened floor flared white (Charlie, 23 Nov: 'this really light white glare thing when you click')
   fill.intensity += (fillT - fill.intensity) * (STILL ? 1 : k);
   // section plane animation
   const ct = cutTarget > 500 ? 18 : cutTarget;
@@ -2205,8 +2320,8 @@ function buildSpots() {
   else if (IS_PH) {
     const L = (u, y, v) => CH.local(u, y, v), F = FLOOR_H;
     SPOTS = [
-      { id: 'junction', name: 'By the offices', at: eyeAt(-18.0, 197.97), look: V3(-28.55, groundAt(-28.55, 202.95) + 3.5, 202.95), note: 'The corner of Fletcher Street and Wellington Street, outside Seaton House, Brik Studios’ new home. The Print House is behind it.' },
-      { id: 'wellington', name: 'Wellington Street', at: eyeAt(-9.5, 205), look: V3(-26.5, groundAt(-26.5, 213) + 5, 213), note: 'Seaton House, Brik Studios’ new home, with The Print House behind it.' },
+      { id: 'junction', name: 'By the offices', at: eyeAt(-18.0, 197.97), look: V3(-28.55, groundAt(-28.55, 202.95) + 3.5, 202.95), note: 'The corner of Fletcher Street and Wellington Street, outside The Print House offices, Brik Studios’ new home. The Print House is behind it.' },
+      { id: 'wellington', name: 'Wellington Street', at: eyeAt(-9.5, 205), look: V3(-26.5, groundAt(-26.5, 213) + 5, 213), note: 'The Print House offices on Wellington Street, Brik Studios’ new home, with the apartments behind.' },
       { id: 'garden', name: 'Residents’ garden', at: L(13.6, 1.65, 21.4), look: L(14, 4.5, 11.6), note: 'The private garden, with the walkways and front doors wrapped round it.' },
       { id: 'garden2', name: 'By the side block', at: L(10.4, 1.65, 15.2), look: L(21, 5, 12), note: 'Gravel paths, birch trees and loose planting, as in the 21 Living CGIs.' },
       { id: 'walk1', name: 'First-floor walkway', at: L(22.2, F * 2 + 1.65, 12.3), look: L(6.5, F * 2 + 1.4, 12.3), note: 'Your own front door off an open steel walkway, looking down into the garden.', glide: false },
@@ -2245,7 +2360,7 @@ function buildSpots() {
   // the street spots with a photoreal 360 get a picture (assets/spots/<id>.jpg, from spot_thumbs.py) in the strip on the landing view
   // and on their chip in the walk-around
   const THUMBS = ['corner', 'park', 'arch', 'courtyard', 'walkway', 'harvey', 'brewery', 'church', 'market', 'junction', 'stjoseph'];   // (smg: its 360 needs re-rendering first)
-  const thumb = (sp) => sp.pano && THUMBS.includes(sp.id) ? `assets/spots/${sp.id}.jpg?v=1796041691` : null;
+  const thumb = (sp) => sp.pano && THUMBS.includes(sp.id) ? `assets/spots/${sp.id}.jpg?v=1796052000` : null;
   // the strip lists the street and courtyard 360s only: a home's rooms are reached from its own room buttons, never another
   // home's (Charlie, 19 Nov: "you'd never jump into another apartment's living room on a call")
   $('#t-spots').innerHTML = SPOTS.map((sp, i) => sp.plot != null ? '' : `<button data-spot="${i}" aria-pressed="false">${thumb(sp) ? `<img src="${thumb(sp)}" alt="" loading="lazy">` : '<i></i>'}${sp.name}</button>`).join('');
@@ -2359,8 +2474,8 @@ function doorRoute(u) {
   const say = (t) => t;
   if (IS_PH) {
     const L = (uu, y, v) => CH.local(uu, y, v), y = u.floor * F + 1.65;
-    legs.push({ to: eyeAt(-12.5, 211), cut: true, look: V3(-27, groundAt(-27, 214) + 5.5, 214), say: say('Wellington Street, outside Seaton House'), pause: 0.6 });
-    legs.push({ to: eyeAt(-21, 223), look: V3(-34, groundAt(-34, 227) + 2, 227), say: say('In beside Seaton House, through the courtyard entrance') });
+    legs.push({ to: eyeAt(-12.5, 211), cut: true, look: V3(-27, groundAt(-27, 214) + 5.5, 214), say: say('Wellington Street, outside The Print House'), pause: 0.6 });
+    legs.push({ to: eyeAt(-21, 223), look: V3(-34, groundAt(-34, 227) + 2, 227), say: say('In beside the offices, through the courtyard entrance') });
     legs.push({ to: L(13.6, 1.65, 21.0), cut: true, look: L(14, 4.5, 11.6), say: say('The residents’ garden'), pause: 0.5 });
     const coreLanding = L(7.0, 1.65, 13.0);
     const isCore = (u.floor === 0 && u.slot === 7);
@@ -2686,7 +2801,7 @@ function loop() {
   try {
     await build();
     placeLandmarks();
-    try { const j = await fetch(BASE + 'pano/index.json?v=1796041691').then(r => r.ok ? r.json() : []); PANO_INDEX = (j || []).filter(p => !!p.type === true && (IS_UBL ? p.site === 'ubl' : IS_OSL ? p.site === 'osl' : IS_PH ? p.site === 'ph' : p.site !== 'ph' && p.site !== 'osl' && p.site !== 'ubl')); } catch (e) { PANO_INDEX = []; }
+    try { const j = await fetch(BASE + 'pano/index.json?v=1796052000').then(r => r.ok ? r.json() : []); PANO_INDEX = (j || []).filter(p => !!p.type === true && (IS_UBL ? p.site === 'ubl' : IS_OSL ? p.site === 'osl' : IS_PH ? p.site === 'ph' : p.site !== 'ph' && p.site !== 'osl' && p.site !== 'ubl')); } catch (e) { PANO_INDEX = []; }
     buildSpots();
   } catch (e) { console.error(e); lmsg.textContent = 'Something went wrong loading the model. Please refresh.'; return; }
   applyTOD('day');
@@ -2762,7 +2877,7 @@ function waitForTextures() {
 window.__CH = { gtaoRef: () => gtao, aoFix: (v) => { AO_FIX = v; }, getApartment, UNITS, floorView, SY: () => SY(), FH, crowdRef: () => crowd, showPano, setBuild, openBuild, closeBuild, goSpot, walkToDoor, exitTour, tour, SPOTS: () => SPOTS, toggleArea, flyToCard, setClay, CARD_BY_ID, showCard, farRef: () => farGroup, composer, walker, aptRef: () => apt, goView, forest, CHref: () => CH, ctxRef: () => contextGroup, worldRef: () => worldGroup, PLACES, groundAt, playFilm, endFilm, THREE, M, updateReflections, getRefl: () => reflRT, furniture: () => furniture, unitTagsRef: () => unitTags, jump: (p, t) => { flight = null; camera.position.set(...p); controls.target.set(...t); controls.enabled = true; camera.lookAt(controls.target); controls.update(); }, frames: (n) => { stillFrames = n; }, perf: () => renderer.info.render, S, T, panoOn: () => panoOn, toFloor, toUnit, toExplore, stepInside, seeView, applyTOD, camera, controls, scene, renderer, closeInterior, closeView, CUT, flyTo };
 // Charter House and The Print House (18 Nov, Charlie): the right-hand panel no longer sits open on the building and floor views; it opens
 // only for a flat (its plan, price and the View from the window / Step inside buttons). The panel toggle tab goes with it.
-if (EDITION === 'ch' || EDITION === 'ph' || IS_OSL) {   // Oldham Street Lofts too (Charlie, 19 Nov: the same as the Print House and Charter House)
+if (EDITION === 'ch' || EDITION === 'ph' || IS_OSL || IS_UBL) {   // Oldham Street Lofts too (Charlie, 19 Nov: the same as the Print House and Charter House), and Underbank Lofts (30 Nov: "any of the improvements... make them for this")
   const P = $('#panel');
   let was = '';
   const keep = () => {
@@ -2783,4 +2898,4 @@ if (EDITION === 'ch' || EDITION === 'ph' || IS_OSL) {   // Oldham Street Lofts t
 }
 // call mode: live on the Charter House link from 18 Nov 2026 (Charlie), started from the phone button by Home; ?call and /call still load it
 // on the other editions. A failure there never touches the rest of the page.
-if (EDITION === 'ch' || /[?&]call\b/.test(location.search) || /\/call\/?$/.test(location.pathname)) import('./callmode.js?v=1796041691').then((m) => m.init(window.__CH)).catch((e) => console.warn('call mode', e));
+if (EDITION === 'ch' || /[?&]call\b/.test(location.search) || /\/call\/?$/.test(location.pathname)) import('./callmode.js?v=1796052000').then((m) => m.init(window.__CH)).catch((e) => console.warn('call mode', e));

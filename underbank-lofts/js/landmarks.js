@@ -5,7 +5,7 @@
 // Built in each landmark's own frame (x = geographic east, z = geographic south) then rotated into site coordinates.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { boxUV } from './building.js?v=1796041691';
+import { boxUV } from './building.js?v=1796052000';
 
 const box = (x0, y0, z0, x1, y1, z1) => { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); return g; };
 
@@ -399,7 +399,7 @@ export function buildMarketHallOSM(L, tex, base, poly, groundAt) {
   // stone plinth on the footprint
   {
     const shp = new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z)));
-    const g = new THREE.ExtrudeGeometry(shp, { depth: 2.4, bevelEnabled: false }); g.rotateX(-Math.PI / 2); g.translate(0, y0 - 2.25, 0); K.add('plinth', g);
+    const g = new THREE.ExtrudeGeometry(shp, { depth: 2.4, bevelEnabled: false }); g.rotateX(-Math.PI / 2); g.translate(0, y0 - 2.47, 0); K.add('plinth', g);   // top just under the floor: the square is level now, no plinth shows (23 Nov)
   }
   L.mhRoof.side = THREE.DoubleSide; if (L.mhRoof.map) { L.mhRoof.map.wrapT = THREE.ClampToEdgeWrapping; L.mhRoof.map.needsUpdate = true; }   // v runs valley to ridge once
   const grp = new THREE.Group(); grp.name = 'markethall';
@@ -443,7 +443,7 @@ function stainedGlass() {
   x.beginPath(); x.arc(W / 2, 150, 14, 0, Math.PI * 2); x.fillStyle = '#d7a531'; x.fill();
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   t.repeat.set(1 / 1.6, 1 / 5.4); t.offset.set(0.5, 0);
-  STAINED = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.32, roughness: 0.25, metalness: 0.1, side: THREE.DoubleSide });
+  STAINED = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.32, roughness: 0.25, metalness: 0.1, side: THREE.DoubleSide }); STAINED.name = 'stj_stainedWindows';
   return STAINED;
 }
 export function buildStJoseph(L, { x = -143, z = 212.5, y = 0, rot = 0 } = {}) {
@@ -544,7 +544,7 @@ export function buildStJoseph(L, { x = -143, z = 212.5, y = 0, rot = 0 } = {}) {
     if (!g) continue;
     if (k === 'grit' || k === 'dress' || k === 'sand' || k === 'stone') boxUV(g, k === 'sand' || k === 'grit' ? 2.4 : 3.0);   // coursed gritstone at its real scale
     const mat = k === 'door' ? new THREE.MeshStandardMaterial({ color: '#3b2a20', roughness: 0.6 }) : k === 'stained' ? stainedGlass() : k === 'sand' ? L.grit : k === 'stone' ? L.dress : L[k];
-    const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; grp.add(m);
+    const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; m.name = 'stj_' + k; grp.add(m);   // named, so the 360 renders keep the stained glass as it is
   }
   grp.rotation.y = rot; grp.position.set(x, y, z);
   return grp;

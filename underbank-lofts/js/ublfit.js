@@ -7,10 +7,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { CUT } from './materials.js?v=1796041691';
-import { Kit, bed, bedside, chair, rug, coffeeTable } from './furniture.js?v=1796041691';
-import { UBL_LEVELS } from './ubl_data.js?v=1796041691';
-import { plankTexture, weaveTexture, tileTexture, stoneTexture, rugTexture, finishUV } from './finishes.js?v=1796041691';
+import { CUT } from './materials.js?v=1796052000';
+import { Kit, bed, bedside, chair, rug, coffeeTable } from './furniture.js?v=1796052000';
+import { UBL_LEVELS } from './ubl_data.js?v=1796052000';
+import { UBL_VELUX } from './ublbuild.js?v=1796052000';
+import { plankTexture, weaveTexture, tileTexture, stoneTexture, rugTexture, finishUV } from './finishes.js?v=1796052000';
 
 let MATS = null;
 function mats() {
@@ -23,7 +24,8 @@ function mats() {
     black: m('#141518', 0.38, 0.5), brass: m('#c39a55', 0.28, 1), travertine: tx(stoneTexture({ base: '#dccfbb' }), 0.6), leather: m('#5a3f2c', 0.55), glassT: new THREE.MeshPhysicalMaterial({ color: '#d4e4e2', roughness: 0.04, transparent: true, opacity: 0.3, clippingPlanes: [CUT] }),
     boucle: m('#ece6db', 1), velvetG: new THREE.MeshPhysicalMaterial({ color: '#4f5c3c', roughness: 0.8, sheen: 1, sheenColor: new THREE.Color('#b7c49a'), sheenRoughness: 0.45, clippingPlanes: [CUT], side: THREE.DoubleSide }),
     walnut: m('#5d3d26', 0.42), oakW: m('#b88a5c', 0.5), grey: m('#a7a39c', 0.9), linen: m('#ece7df', 0.95), ceramic: m('#ffffff', 0.08), chrome: m('#cfd2d5', 0.22, 1), mirror: m('#e6eaec', 0.04, 1),
-    plaster: m('#f3f0eb', 0.95), sky: new THREE.MeshBasicMaterial({ color: '#dfeaf5', clippingPlanes: [CUT], side: THREE.DoubleSide }), rugW: tx(rugTexture({ base: '#c4b8a6', band: '#a59886', line: '#6b5f52' }), 1), rugD: tx(rugTexture({ base: '#5f574e', band: '#7b7064', line: '#d8ccb6' }), 1),
+    bw0: tx(new THREE.TextureLoader().load('assets/tex/bw_photo_0.jpg', (t) => { t.colorSpace = THREE.SRGBColorSpace; }), 0.6), bw1: tx(new THREE.TextureLoader().load('assets/tex/bw_photo_1.jpg', (t) => { t.colorSpace = THREE.SRGBColorSpace; }), 0.6), bw2: tx(new THREE.TextureLoader().load('assets/tex/bw_photo_2.jpg', (t) => { t.colorSpace = THREE.SRGBColorSpace; }), 0.6),
+    plaster: m('#f3f0eb', 0.95), sky: new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#dfeaf5', emissiveIntensity: 1, roughness: 1, metalness: 0, envMapIntensity: 0, clippingPlanes: [CUT], side: THREE.DoubleSide }),   // the sky in each Velux, lit by itself; a standard (not basic) material so the 360 export keeps it rugP: tx(rugTexture({ base: '#cdc3b4', band: '#cdc3b4', line: '#cdc3b4' }), 1), rugW: tx(rugTexture({ base: '#c4b8a6', band: '#a59886', line: '#6b5f52' }), 1), rugD: tx(rugTexture({ base: '#5f574e', band: '#7b7064', line: '#d8ccb6' }), 1),
   };
   return MATS;
 }
@@ -40,10 +42,16 @@ const CIRC = (() => {   // the curved St Petersgate front
 const slopeY = (d) => EAVES - 0.12 + (d + 0.32) * (RISE / RUN) - 0.28;   // underside of the slope, d metres in from the wall face
 export function ublCeil13(u, v) {
   const dNE = v, dF = CIRC.r - Math.hypot(u - CIRC.c[0], v - CIRC.c[1]);
-  return Math.min(slopeY(dNE), slopeY(dF), UBL_LEVELS[4] + 2.62);
+  // a rounded meeting of the two slopes and the flat crown (about 25 cm): a sharp crease across the 15 cm ceiling grid showed
+  // as a white sawtooth along the top of the vault (Charlie, 30 Nov: "artefacted")
+  const smin = (a, b, k = 0.32) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k / 4; };
+  return smin(smin(slopeY(dNE), slopeY(dF)), UBL_LEVELS[4] + 2.62);
 }
-// rooflights over Plot 13: two on the NE slope, two on the St Petersgate slope (centre u, v; slope normal in plan)
-export const UBL_RL13 = (() => {
+// rooflights over Plot 13: the big Velux windows of the roof as built (ublbuild.js UBL_VELUX) over the flat, else the old four
+// (centre u, v; downhill direction in plan). Charlie, 30 Nov: "make the Veluxes lower down and bigger"; their openings were
+// cut cell by cell out of the ceiling and read as jagged, "artefacted" holes, so each now has a clean lining and a bright pane
+let RL13 = [];
+const OLD_RL13 = (() => {
   const out = [[-15.0, 1.55, 0, -1], [-12.0, 1.55, 0, -1]];
   // the St Petersgate slope: over the first two bays of the curved front (as ublbuild.js), 1.55 m in from the wall
   const a0 = Math.atan2(0 - CIRC.c[1], -16.17 - CIRC.c[0]), a1 = Math.atan2(12.62 - CIRC.c[1], -21.46 - CIRC.c[0]);
@@ -52,11 +60,14 @@ export const UBL_RL13 = (() => {
   for (const k of [0, 1]) { const p = P(k), q = P(k + 1), dx = q[0] - p[0], dz = q[1] - p[1], L = Math.hypot(dx, dz), n = [-dz / L, dx / L]; out.push([(p[0] + q[0]) / 2 - n[0] * 1.55, (p[1] + q[1]) / 2 - n[1] * 1.55, n[0], n[1]]); }
   return out;
 })();
-// is (u, v) under one of the rooflights? (0.78 x 1.18 m, the long side down the slope)
-const underRL = (u, v, pad = 0) => UBL_RL13.some(([ru, rv, nu, nv]) => { const du = u - ru, dv = v - rv, along = Math.abs(du * nu + dv * nv), across = Math.abs(-du * nv + dv * nu); return along < 0.62 + pad && across < 0.42 + pad; });
+// is (u, v) under one of the rooflights? (1.14 x 1.4 m; 1.15 m in plan down the slope)
+const RLW = 0.57, RLL = 0.58;
+const underRL = (u, v, pad = 0) => RL13.some(([ru, rv, nu, nv]) => { const du = u - ru, dv = v - rv, along = Math.abs(du * nu + dv * nv), across = Math.abs(-du * nv + dv * nu); return along < RLL + pad && across < RLW + pad; });
 
 export function buildUBLFitout(units, F, FH, FM) {
   const M = mats();
+  RL13 = UBL_VELUX.filter(([ru, rv]) => ru < -10.4 && ru > -19.5 && rv > 0 && rv < 7.9 && ublCeil13(ru, rv) < UBL_LEVELS[4] + 2.6);
+  if (!RL13.length) RL13 = OLD_RL13;
   const G = {}; const add = (k, g) => (G[k] ||= []).push(g.index ? g.toNonIndexed() : g);
   const K = new Kit();
   const pieces = [];
@@ -138,6 +149,36 @@ export function buildUBLFitout(units, F, FH, FM) {
     const c = new THREE.BoxGeometry(w, h, 0.01); c.rotateY(ang); c.translate(u + fx * 0.04, y, v + fz * 0.04); add('travertine', c);
   };
 
+  // a softer, fuller bed (Charlie, 30 Nov: "improve the quality of the bed... that looks like a completely fake bed", "fix the
+  // pillows"): an upholstered headboard in oatmeal linen on a slim black frame, a deep mattress, a duvet that falls over the
+  // sides, four plump pillows and two cushions, a throw across the foot; oak bedsides with lamps
+  const softBed = (u, y, v, fx, fz, w = 1.5, sides = [-1, 1], halfW = null) => {
+    const ang = Math.atan2(fx, fz), L = 2.05, P = (k, g, x, yy, z, rx = 0, rz = 0) => { if (rx) g.rotateX(rx); if (rz) g.rotateZ(rz); g.translate(x, yy, z); g.rotateY(ang); g.translate(u, y, v); add(k, g); };
+    const pil = (pw, ph, pd) => { const g = new THREE.SphereGeometry(0.5, 24, 14); g.scale(pw, ph, pd); return g; };
+    P('black', rb(w + 0.08, 0.2, L + 0.04, 0.02), 0, 0.18, 0);                                  // base frame
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) P('black', new THREE.BoxGeometry(0.04, 0.1, 0.04), sx * (w / 2 - 0.02), 0.05, sz * (L / 2 - 0.04));
+    P('linen', rb(w, 0.26, L - 0.04, 0.08), 0, 0.41, 0.01);                                     // mattress
+    P('linen', rb(w + 0.12, 0.09, L - 0.5, 0.045), 0, 0.575, 0.24);                             // duvet, falling over the sides
+    for (const sx of [-1, 1]) P('linen', rb(0.05, 0.3, L - 0.5, 0.025), sx * (w / 2 + 0.035), 0.44, 0.24);
+    P('linen', rb(w + 0.12, 0.13, 0.3, 0.06), 0, 0.6, -L / 2 + 0.6);                           // turned-down top
+    P('grey', rb(w + 0.16, 0.03, 0.5, 0.014), 0, 0.635, L / 2 - 0.4);                          // a soft grey throw over the foot
+    for (const sx of [-1, 1]) P('grey', rb(0.03, 0.26, 0.5, 0.012), sx * (w / 2 + 0.08), 0.5, L / 2 - 0.4);
+    const pw = w / 2 - 0.06;
+    for (const sx of [-1, 1]) { P('linen', pil(pw, 0.2, 0.42), sx * (pw / 2 + 0.03), 0.7, -L / 2 + 0.28, -0.55); P('linen', pil(pw - 0.04, 0.18, 0.38), sx * (pw / 2 + 0.03), 0.72, -L / 2 + 0.42, -0.4); }
+    P('oakW', pil(0.42, 0.16, 0.36), -0.2, 0.74, -L / 2 + 0.6, -0.3, 0.1); P('grey', pil(0.36, 0.15, 0.3), 0.22, 0.73, -L / 2 + 0.64, -0.3, -0.12);
+    P('black', rb(w + 0.24, 1.12, 0.06, 0.02), 0, 0.6, -L / 2 - 0.09);                         // headboard frame
+    P('linen', rb(w + 0.14, 1.0, 0.07, 0.04), 0, 0.62, -L / 2 - 0.05);                         // upholstered panel
+    const half = halfW || (w / 2 + 0.36), back = 0.78, px = -fz, pz = fx;
+    for (const s2 of sides) { K.at(u + px * s2 * half - fx * back, y, v + pz * s2 * half - fz * back, [fx, fz]); bedside(K); }
+  };
+  // black-and-white prints in thin oak frames, as the Print House flats (they replace the black-edged canvases: "what's that with
+  // black lines around... the picture?")
+  const printOn = (u, y, v, fx, fz, w, h, k) => {
+    const ang = Math.atan2(fx, fz); const g = new THREE.BoxGeometry(w + 0.05, h + 0.05, 0.025); g.rotateY(ang); g.translate(u + fx * 0.015, y, v + fz * 0.015); add('oakW', g);
+    const c = new THREE.BoxGeometry(w - 0.06, h - 0.06, 0.006); c.rotateY(ang); c.translate(u + fx * 0.03, y, v + fz * 0.03); add('bw' + k, c);
+    piece('art', u, y - 1.6, v, fx, fz, { w, h, yc: 1.6, bw: k });
+  };
+
   for (const u of units) {
     if (u.plot === 1) {
       // ---------------- Plot 1, lower ground floor (+52.00), 2.5 m ceilings
@@ -152,6 +193,9 @@ export function buildUBLFitout(units, F, FH, FM) {
       wall(-13.2, 6.1, -13.2, 7.86, y0, H);
       wall(-15.3, 6.6, -14.0, 6.6, y0, H); wall(-14.0, 6.6, -14.0, 7.86, y0, H);
       wall(-16.0, 4.53, -16.0, 7.86, y0, H);
+      // the two big sashes have segmental arched heads that rise past the 2.5 m ceiling: inside, the curve over the square sash
+      // read as a gap ("a square window and a curved hole... it should actually be filled in"), so the head is plastered in
+      for (const cu of [-14.27, -12.0]) box(cu - 0.66, 0.4, cu + 0.66, 0.44, 2.39, y0 + H, 'plaster');
       // kitchen along the living room's south wall, facing the window
       kitchenRun(-15.95, y0, 4.12, 3.5, 0, -1);
       // a plastered ceiling over the whole flat (the boarded slab above read dark and heavy), following the curved front wall
@@ -169,35 +213,33 @@ export function buildUBLFitout(units, F, FH, FM) {
         for (const s of [-1, 1]) S('boucle', rb(0.62, 0.14, L / 2 - 0.2, 0.06), -0.05, 0.46, s * (L / 4 - 0.04));   // seat cushions
         for (const [dv, c] of [[-0.62, 'linen'], [0.6, 'leather']]) { const g = rb(0.14, 0.4, 0.4, 0.06); g.rotateZ(0.2); S(c, g, 0.12, 0.72, dv); }
         piece('sofa', su, y0, sv, -1, 0, { len: L });
-        // coffee table: brass frame, tan leather top, in front of the sofa
+        // coffee table: a round fluted oak drum in front of the sofa (the tan leather slab on brass legs read as a big brown box;
+        // Charlie, 30 Nov: "improve the tables")
         const tu = -14.62, tv = sv;
-        put('leather', rb(0.62, 0.06, 0.95, 0.02), tu, y0 + 0.42, tv);
-        for (const sx of [-1, 1]) for (const sz of [-1, 1]) put('brass', new THREE.BoxGeometry(0.025, 0.4, 0.025), tu + sx * 0.3, y0 + 0.2, tv + sz * 0.46);
-        put('brass', new THREE.BoxGeometry(0.62, 0.02, 0.95), tu, y0 + 0.08, tv);
-        put('glassT', new THREE.CylinderGeometry(0.04, 0.05, 0.22, 12), tu + 0.1, y0 + 0.56, tv - 0.2);
-        put('walnut', rb(0.26, 0.05, 0.2, 0.004), tu - 0.05, y0 + 0.475, tv + 0.2);
+        put('oakW', new THREE.CylinderGeometry(0.42, 0.42, 0.04, 48), tu, y0 + 0.4, tv);
+        for (let i = 0; i < 30; i++) { const a = i / 30 * Math.PI * 2; put('oakW', new THREE.CylinderGeometry(0.021, 0.021, 0.38, 6), tu + Math.cos(a) * 0.24, y0 + 0.19, tv + Math.sin(a) * 0.24); }
+        put('glassT', new THREE.CylinderGeometry(0.05, 0.05, 0.18, 14), tu, y0 + 0.51, tv - 0.12); put('ceramic', new THREE.CylinderGeometry(0.04, 0.035, 0.07, 12), tu + 0.15, y0 + 0.455, tv + 0.1);
+        put('walnut', rb(0.24, 0.04, 0.18, 0.004), tu - 0.12, y0 + 0.44, tv + 0.14);
         piece('coffee', tu, y0, tv, 0, 1);
-        box(-15.45, 0.95, -13.4, 2.85, y0, y0 + 0.012, 'rugD');
+        // one plain wool rug, no border or inner line (the banded rug read as carpet laid on carpet: Charlie, 30 Nov "odd carpet layering")
+        box(-15.45, 1.0, -13.45, 2.8, y0, y0 + 0.012, 'rugP');
         // art over the sofa, a brass floor lamp in the corner by the window, a big plant in the curve by the kitchen
-        artOn(-13.1, y0 + 1.6, sv, -1, 0, 1.1, 0.75, 'brass');
-        piece('art', -13.1, y0, sv, -1, 0, { w: 1.1, h: 0.75, yc: 1.6 });
+        printOn(-13.1, y0 + 1.6, sv - 0.55, -1, 0, 0.5, 0.7, 0); printOn(-13.1, y0 + 1.6, sv + 0.55, -1, 0, 0.5, 0.7, 2);
         floorLamp(-13.45, y0, 0.66);
         piece('lamp', -13.45, y0, 0.66, 0, 1);
         piece('plant', -17.75, y0, 3.0, 0, 1, { big: true });
         // round dining table for two in the window corner, chairs either side along the window wall
-        K.at(-16.05, y0, 1.3, [1, 0]); { const t = new THREE.CylinderGeometry(0.4, 0.4, 0.03, 36); t.translate(0, 0.745, 0); t.applyMatrix4(K.m); add('walnut', t); const st = new THREE.CylinderGeometry(0.04, 0.05, 0.72, 12); st.translate(0, 0.36, 0); st.applyMatrix4(K.m); add('black', st); }
-        K.at(-16.05, y0, 0.75, [0, 1]); chair(K, { fab: 'charcoalF' }); K.at(-16.05, y0, 1.85, [0, -1]); chair(K, { fab: 'charcoalF' });
+        // a proper-size oak table and two full-size chairs (Charlie, 30 Nov: "that chair's tiny"), the table a little bigger
+        K.at(-16.05, y0, 1.3, [1, 0]); { const t = new THREE.CylinderGeometry(0.47, 0.47, 0.035, 40); t.translate(0, 0.75, 0); t.applyMatrix4(K.m); add('oakW', t); const st = new THREE.CylinderGeometry(0.05, 0.06, 0.72, 14); st.translate(0, 0.36, 0); st.applyMatrix4(K.m); add('black', st); const ft = new THREE.CylinderGeometry(0.25, 0.27, 0.03, 30); ft.translate(0, 0.015, 0); ft.applyMatrix4(K.m); add('black', ft); }
+        const big = () => K.m.scale(new THREE.Vector3(1.12, 1.12, 1.12));
+        K.at(-16.05, y0, 0.66, [0, 1]); big(); chair(K, { fab: 'linenGrey' }); K.at(-16.05, y0, 1.94, [0, -1]); big(); chair(K, { fab: 'linenGrey' });
         piece('dining', -16.05, y0, 1.3, 1, 0);
-        // linen curtains at the big sash
-        for (const s of [-1, 1]) box(-14.27 + s * 0.78 - 0.1, 0.42, -14.27 + s * 0.78 + 0.1, 0.56, y0 + 0.02, y0 + H - 0.12, 'linen');
-        box(-15.2, 0.47, -13.35, 0.5, y0 + H - 0.1, y0 + H - 0.07, 'black');
+        // (no curtains: the two linen panels read as white posts either side of the window; Charlie, 30 Nov)
       }
       // bedroom (Charlie, 2 Nov: no room to get past the end of the bed): the bed now runs along the room with its head on the south wall,
       // the foot two metres short of the window, a bedside on the party-wall side, the door side kept clear
-      posterBed(-11.8, y0, 3.45, 0, -1, 1.35, false, [1], 0.9);    // one bedside, on the party-wall side (u = -10.9)
-      for (const s of [-1, 1]) box(-12.0 + s * 0.78 - 0.1, 0.42, -12.0 + s * 0.78 + 0.1, 0.56, y0 + 0.02, y0 + H - 0.12, 'linen');
-      artOn(-11.8, y0 + 1.55, 4.47, 0, -1, 0.9, 0.6, 'black');
-      piece('art', -11.8, y0, 4.47, 0, -1, { w: 0.9, h: 0.6, yc: 1.55 });
+      softBed(-11.8, y0, 3.45, 0, -1, 1.35, [1], 0.9);    // one bedside, on the party-wall side (u = -10.9)
+      printOn(-11.8, y0 + 1.6, 4.47, 0, -1, 0.7, 0.5, 1);
       piece('plant', -12.65, y0, 0.85, 0, 1, { big: false });
       // shower room and utility
       shower(-13.15, 6.15, -10.72, 7.81, y0, [-11.62, 6.15, -10.72, 7.81]);
@@ -211,22 +253,40 @@ export function buildUBLFitout(units, F, FH, FM) {
       box(-18.6, 0.3, -13.6, 5.1, y0 - 0.04, y0, 'lvt'); box(-17.6, 5.1, -13.6, 7.86, y0 - 0.04, y0, 'sisal'); box(-13.25, 0.3, -10.24, 5.4, y0 - 0.04, y0 + 0.008, 'sisal');
       box(-14.3, 5.1, -13.6, 7.86, y0 - 0.04, y0, 'lvt');
       // the vaulted plaster ceiling: a height field under both slopes and the flat crown, open at the rooflights
-      { const u0 = -19.2, u1 = -10.2, v0 = 0.2, v1 = 9.5, du = 0.3, dv = 0.3, pos = [], skyG = [];
-        const inRL = (uu, vv) => underRL(uu, vv);
-        const inside = (uu, vv) => (CIRC.r - Math.hypot(uu - CIRC.c[0], vv - CIRC.c[1])) > 0.25 && vv > 0.25;
+      { const u0 = -19.2, u1 = -10.2, v0 = 0.2, v1 = 9.5, du = 0.15, dv = 0.15, pos = [];
+        // the grid runs on into the masonry of the curved front and the garden wall, so its stepped edge is buried in the wall
+        // (inside the room it showed as a white zigzag along the top of the brick)
+        const inside = (uu, vv) => (CIRC.r - Math.hypot(uu - CIRC.c[0], vv - CIRC.c[1])) > 0.04 && vv > 0.04;
         for (let a = u0; a < u1 - 1e-3; a += du) for (let b = v0; b < v1 - 1e-3; b += dv) {
-          const cu = a + du / 2, cv = b + dv / 2; if (!inside(cu, cv)) continue;
-          if (inRL(cu, cv)) { const sg = new THREE.PlaneGeometry(du, dv); sg.rotateX(Math.PI / 2); sg.translate(cu, ceil(cu, cv) + 0.22, cv); skyG.push(sg); continue; }
+          const cu = a + du / 2, cv = b + dv / 2; if (!inside(cu, cv) || underRL(cu, cv, 0.08)) continue;
           const p = [[a, b], [a + du, b], [a + du, b + dv], [a, b + dv]].map(([x, z]) => [x, ceil(x, z), z]);
           pos.push(...p[0], ...p[2], ...p[1], ...p[0], ...p[3], ...p[2]);
         }
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); add('plaster', g);
-        if (skyG.length) add('sky', mergeGeometries(skyG.map(x => x.toNonIndexed()), false));
-        // splayed reveals round each rooflight
-        for (const [ru, rv, nu, nv] of UBL_RL13) { const c = ceil(ru, rv), ang = Math.atan2(nu, nv);
-          for (const [x, z, w, d] of [[0, 0.62, 0.9, 0.04], [0, -0.62, 0.9, 0.04], [0.43, 0, 0.04, 1.28], [-0.43, 0, 0.04, 1.28]]) { const g = new THREE.BoxGeometry(w, 0.3, d); g.translate(x, 0, z); g.rotateY(ang); g.translate(ru, c + 0.1, rv); add('plaster', g); } }
+        // each Velux: a crisp plaster lining round the opening (covering the stepped edge of the ceiling grid), splayed reveals up to
+        // the window, a pale timber frame and the bright pane
+        const quad = (k, P0, P1, P2, P3) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute([...P0, ...P1, ...P2, ...P0, ...P2, ...P3], 3)); q.computeVertexNormals(); add(k, q); };
+        for (const [ru, rv, nu, nv] of RL13) {
+          const tu = -nv, tv = nu, su = -nu, sv = -nv;   // along the eaves; up the slope (plan)
+          const C = (a, b, dy = 0) => { const uu = ru + tu * a + su * b, vv = rv + tv * a + sv * b; return [uu, ceil(uu, vv) - 0.012 + dy, vv]; };
+          const A = RLW, B = RLL, E = 0.2, D = 0.17;   // the pane stays under the slates (0.28 above the ceiling): at 0.3 it was above them and read black
+          // lining band round the opening, on the ceiling
+          quad('plaster', C(-A - E, -B - E), C(A + E, -B - E), C(A, -B), C(-A, -B)); quad('plaster', C(-A, B), C(A, B), C(A + E, B + E), C(-A - E, B + E));
+          quad('plaster', C(-A - E, -B - E), C(-A, -B), C(-A, B), C(-A - E, B + E)); quad('plaster', C(A, -B), C(A + E, -B - E), C(A + E, B + E), C(A, B));
+          // reveals up to the frame (the lower one horizontal-ish, the upper one vertical, as a real Velux lining)
+          const T = (a, b) => { const p = C(a, b); return [p[0] - su * 0.12 * Math.sign(b || 1) * 0, p[1] + D, p[2]]; };
+          quad('plaster', C(-A, -B), C(A, -B), T(A - 0.04, -B + 0.12), T(-A + 0.04, -B + 0.12)); quad('plaster', C(-A, B), T(-A + 0.04, B), T(A - 0.04, B), C(A, B));
+          quad('plaster', C(-A, -B), T(-A + 0.04, -B + 0.12), T(-A + 0.04, B), C(-A, B)); quad('plaster', C(A, -B), C(A, B), T(A - 0.04, B), T(A - 0.04, -B + 0.12));
+          // a white frame round the bright pane, in the plane of the roof slope
+          const o0 = [-A + 0.04, -B + 0.12], o1 = [A - 0.04, B], i0 = [-A + 0.12, -B + 0.2], i1 = [A - 0.12, B - 0.08];
+          quad('plaster', T(o0[0], o0[1]), T(o1[0], o0[1]), T(i1[0], i0[1]), T(i0[0], i0[1])); quad('plaster', T(i0[0], i1[1]), T(i1[0], i1[1]), T(o1[0], o1[1]), T(o0[0], o1[1]));
+          quad('plaster', T(o0[0], o0[1]), T(i0[0], i0[1]), T(i0[0], i1[1]), T(o0[0], o1[1])); quad('plaster', T(i1[0], i0[1]), T(o1[0], o0[1]), T(o1[0], o1[1]), T(i1[0], i1[1]));
+          const lift = (p) => [p[0], p[1] + 0.01, p[2]];
+          quad('sky', lift(T(i0[0], i0[1])), lift(T(i1[0], i0[1])), lift(T(i1[0], i1[1])), lift(T(i0[0], i1[1])));
+        }
       }
       // partitions up to the vault
+      wall(-10.3, 0.35, -10.3, 7.86, y0, 0, [], 0.12, ceil);                    // the party wall to Plot 14 right up to the ceiling (it stopped at 1.4 m and the roof void showed black over it)
       wall(-13.6, 0.3, -13.6, 5.0, y0, 0, [[3.3, 4.2]], 0.26, ceil);           // the masonry spine between living room and bedroom
       wall(-17.7, 5.13, -13.6, 5.13, y0, 0, [[3.0, 3.9]], 0.12, ceil);        // kitchen wall / eaves bedroom
       wall(-13.6, 5.4, -10.24, 5.4, y0, 0, [[0.4, 1.2]], 0.1, ceil);          // bedroom | hall
@@ -257,17 +317,20 @@ export function buildUBLFitout(units, F, FH, FM) {
         piece('armchair', -13.95, y0, tv + 0.62, -1, 0);
         box(-15.15, 1.25, -13.75, 2.85, y0, y0 + 0.012, 'rugW');
         // walnut sideboard, dark dining table for two near the angled wall, a big leafy plant
-        put('walnut', rb(1.5, 0.75, 0.45, 0.015), -14.9, y0 + 0.375, 4.25); for (const sx of [-0.55, 0, 0.55]) put('black', new THREE.BoxGeometry(0.004, 0.6, 0.004), -14.9 + sx, y0 + 0.4, 4.475);
+        // (no walnut sideboard: it stood in the middle of the room in front of the kitchen as a "big brown box"; Charlie, 30 Nov)
         K.at(-16.95, y0, 3.55, [1, 0]); { const t = rb(0.75, 0.035, 0.75, 0.01); t.translate(0, 0.745, 0); t.applyMatrix4(K.m); add('walnut', t); for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const l = new THREE.BoxGeometry(0.04, 0.73, 0.04); l.translate(sx * 0.32, 0.365, sz * 0.32); l.applyMatrix4(K.m); add('walnut', l); } }
         K.at(-16.95, y0, 2.95, [0, 1]); chair(K, { fab: 'charcoalF' }); K.at(-16.95, y0, 4.15, [0, -1]); chair(K, { fab: 'charcoalF' });
         piece('dining', -16.95, y0, 3.55, 1, 0);
-        artOn(-13.73, y0 + 1.5, 2.05, -1, 0, 1.2, 0.8, 'oakW');
-        piece('art', -13.73, y0, 2.05, -1, 0, { w: 1.2, h: 0.8, yc: 1.5 });
+        printOn(-13.73, y0 + 1.6, 1.62, -1, 0, 0.5, 0.7, 1); printOn(-13.73, y0 + 1.6, 2.48, -1, 0, 0.5, 0.7, 0);
         piece('plant', -13.95, y0, 0.75, 0, 1, { big: true });
       }
-      // bedroom on the garden side under the rooflight, and the eaves room
-      posterBed(-11.3, y0, 1.95, -1, 0, 1.5);
-      posterBed(-16.8, y0, 6.45, 0, 1, 1.35, false);
+      // bedroom on the garden side under the rooflights: the bed's head clear of the party wall (its head and a bedside stood
+      // through the wall: "whatever that is in the wall"), no four-poster frame under the slope (Charlie, 30 Nov)
+      softBed(-11.9, y0, 1.95, -1, 0, 1.5);
+      // a one-bedroom home now (Charlie, 30 Nov: "it's a one bed... get rid of that eaves room"): the space under the eaves behind
+      // the kitchen is fitted storage, tall charcoal cupboards along the back wall and a low run under the slope
+      box(-17.6, 7.2, -14.4, 7.8, y0, y0 + Math.min(2.2, ceil(-16, 7.5) - y0 - 0.1), 'charcoal');
+      box(-17.6, 5.25, -17.0, 7.1, y0, y0 + 0.9, 'charcoal'); box(-17.62, 5.25, -16.98, 7.1, y0 + 0.9, y0 + 0.93, 'quartz');
       // two shower rooms
       shower(-13.55, 6.6, -10.29, 7.81, y0, [-11.25, 6.6, -10.29, 7.81], 2.3);
       shower(-18.55, 7.91, -16.15, 9.3, y0, [-17.3, 8.4, -16.15, 9.3], 2.2);
