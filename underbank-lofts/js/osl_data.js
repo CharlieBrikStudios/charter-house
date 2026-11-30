@@ -1,7 +1,7 @@
 // Oldham Street Lofts, Syddall Street, Hyde SK14 1LB (Ollier Smurthwaite Architects, planning 24/00783/FUL): nine
 // three-bedroom townhouses (plots 1–9) and fifteen one-bedroom apartments (plots 10–24) in a three-storey red-brick
 // mill-style block on the corner of Oldham Street. Prices from the Brik Studios accommodation schedule (October 2026).
-// Sizes and types from the Ollier Smurthwaite Stage 5 Area Schedule A830_C_901 Rev A (27 Nov 2026), final.
+// Sizes and types from the Ollier Smurthwaite Stage 5 Area Schedule A830_C_901 Rev B (30 Nov 2026), final.
 // Plan frame (the GA sheets): s runs along Syddall Street from Henry Street (west) to Oldham Street (east), t runs back
 // from the Syddall Street frontage into the site. Footprints are stored as [u0, v0, u1, v1] with u = s and v = -t, the
 // convention the engine uses for plan-frame buildings (local x = u, local z = -v).
@@ -37,7 +37,7 @@ const APTS = [
   [10, 0, '1A', 415.3, 155000, 53.24, 0, 58.58, 7.96], [11, 0, '1B', 417.0, 161000, 58.58, 0, 63.23, 10.0], [12, 0, '1C', 398.3, 160000, 52.98, 11.85, 63.23, 16.17],
   [13, 1, '1A', 415.3, 157000, 37.2, 0, 42.57, 7.96], [14, 1, '1A', 415.3, 157000, 42.57, 0, 47.9, 7.96], [15, 1, '1A', 415.3, 157000, 47.9, 0, 53.24, 7.96],
   [16, 1, '1A', 415.3, 157000, 53.24, 0, 58.58, 7.96], [17, 1, '1B', 417.0, 169000, 58.58, 0, 63.23, 10.0], [18, 1, '1C', 398.3, 174000, 52.98, 11.85, 63.23, 16.17],
-  [19, 2, '1A', 355.2, 147250, 37.2, 0, 42.57, 7.96], [20, 2, '1A', 415.3, 159000, 42.57, 0, 47.9, 7.96], [21, 2, '1A', 415.3, 159000, 47.9, 0, 53.24, 7.96],
+  [19, 2, '1A', 415.5, 147250, 37.2, 0, 42.57, 7.96], [20, 2, '1A', 415.3, 159000, 42.57, 0, 47.9, 7.96], [21, 2, '1A', 415.3, 159000, 47.9, 0, 53.24, 7.96],
   [22, 2, '1A', 415.3, 159000, 53.24, 0, 58.58, 7.96], [23, 2, '1B', 417.0, 165000, 58.58, 0, 63.23, 10.0], [24, 2, '1D', 434.9, 170000, 52.98, 11.85, 63.23, 16.17],
 ];
 // the kitchen side of each 1A: the pairs mirror across their shared party wall (kitchens back to back)

@@ -231,7 +231,6 @@ export function rentFor(u, ph) {
     r = 875;
     if (u.type === '1B') { r += 25; why.push('corner, dual aspect'); }
     if (u.type === '1D') { r += 25; why.push('the largest one-bed'); }
-    if (u.plot === 19) { r -= 25; why.push('a little smaller'); }
     return { pcm: r, why };
   }
   const lo = u.beds === 2 ? 1450 : 1250, hi = u.beds === 2 ? 1550 : 1325;   // 1 bed £1,250–£1,325, 2 bed £1,450–£1,550
