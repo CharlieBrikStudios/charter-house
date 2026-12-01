@@ -9,10 +9,10 @@
 // Heights in metres above the converted building's lower ground floor (+52.00 m AOD).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { UBL_SITE, UBL_UNITS, UBL_LEVELS, UBL_EXT_LEVELS } from './ubl_data.js?v=1796066000';
-import { roomBox } from './building.js?v=1796066000';
-import { roomMaterial } from './materials.js?v=1796066000';
-import { insetPoly } from './world.js?v=1796066000';
+import { UBL_SITE, UBL_UNITS, UBL_LEVELS, UBL_EXT_LEVELS } from './ubl_data.js?v=1796130000';
+import { roomBox } from './building.js?v=1796130000';
+import { roomMaterial } from './materials.js?v=1796130000';
+import { insetPoly } from './world.js?v=1796130000';
 
 const NF = 5;
 // the main roof's Velux rooflights as built: [u, v, downhill u, downhill v] in the plan frame (ublfit.js opens the ceilings under them)
@@ -149,7 +149,18 @@ export function buildUBL(M, opts = {}) {
       if (o.plot == null) continue;
       const hh = o.y1 - o.y0, wp = at(c, o.y0 + hh / 2, 0);
       windows.push({ id: o.id, plot: o.plot, floor: o.floor, local: new THREE.Vector3(wp[0], wp[1], wp[2]), n: [n[0], -n[1]], w, h: hh });
-      const fy = o.fy ?? 0, rg = roomBox(o.a - 0.5, fy + 0.02, 0.42, o.b + 0.5, fy + (o.ch || 2.6), 3.6, hh > 1.8 ? 0 : 1, (o.plot * 7.3) % 1);
+      // the room behind the glass stops 0.3 m short of the far wall: at the narrow west end its 3.6 m box ran out through the rear wall
+      // and showed as gold strips on the outside (Charlie, 1 Dec: "what are these gold lines sticking out the side of this building")
+      let deep = 3.6;
+      const bx0 = Math.max(0.08, o.a - 0.5), bx1 = Math.min(len - 0.08, o.b + 0.5);   // and no wider than its own wall
+      for (const sx of [bx0 + 0.02, c, bx1 - 0.02]) { const P = [p0[0] + dir[0] * sx, p0[1] + dir[1] * sx], Dn = [-n[0], -n[1]];   // from both sides of the box as well as its middle
+        for (const poly of [UBL_OUTLINE, UBL_EXT]) for (let i = 0; i < poly.length; i++) {
+          const A = poly[i], B = poly[(i + 1) % poly.length], ex = B[0] - A[0], ez = B[1] - A[1], den = Dn[0] * ez - Dn[1] * ex;
+          if (Math.abs(den) < 1e-6) continue;
+          const t = ((A[0] - P[0]) * ez - (A[1] - P[1]) * ex) / den, sg = ((A[0] - P[0]) * Dn[1] - (A[1] - P[1]) * Dn[0]) / den;
+          if (t > 0.6 && sg >= 0 && sg <= 1) deep = Math.min(deep, t - 0.3);
+        } }
+      const fy = o.fy ?? 0, rg = roomBox(bx0, fy + 0.02, 0.42, bx1, fy + (o.ch || 2.6), Math.max(0.9, deep), hh > 1.8 ? 0 : 1, (o.plot * 7.3) % 1);
       const rm = new THREE.Matrix4().makeBasis(new THREE.Vector3(dir[0], 0, dir[1]), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-n[0], 0, -n[1]));
       rm.setPosition(p0[0], 0, p0[1]); rg.applyMatrix4(rm); (roomGeo[o.plot] ||= []).push(rg);
     }
@@ -240,7 +251,7 @@ export function buildUBL(M, opts = {}) {
     facade([-8.25, 9.66], [-8.25, 10.82], [1, 0], [], EAVES);
     facade([-8.25, 10.82], [-12.68, 10.82], [0, 1], [], EAVES);
     facade([-12.68, 10.82], [-12.68, 12.62], [1, 0], [], EAVES);
-    facade([-12.68, 12.62], [CC[0], CC[1]], [0, 1], [{ a: 3.2, b: 4.4, y0: 3.4, y1: 13.0, arch: 0.35, bars: 2 }], EAVES);
+    facade([-12.68, 12.62], [CC[0], CC[1]], [0, 1], [], EAVES);   // the west end of the rear wall is blank brick: no tall stair window (Charlie, 1 Dec: "there isn't any windows on this... end here")
   }
   // ---- the hipped slate roof with a flat crown and the conservation rooflights of the new third floor
   const roofGeo = (poly, eaves, ridge, inset) => {
@@ -316,12 +327,16 @@ export function buildUBL(M, opts = {}) {
       endOps.push({ a: s - 0.75, b: s + 0.75, y0: LV[0] + 0.2, y1: LV[2] - 0.35, plot: nU && nU.plot, floor: 0, id: 'XE' + s, bars: 2, fy: LV[0], ch: 2.78, tall: true });
       for (const [f, uu] of [[2, nU2], [3, nU3]]) for (const dx of [-0.42, 0.42]) endOps.push({ a: s + dx - 0.34, b: s + dx + 0.34, y0: LV[f] + 0.6, y1: LV[f] + 2.55, arch: 1, ring: 'band', plot: uu && uu.plot, floor: f, id: 'XA' + f + s + dx, fy: LV[f], ch: 2.78 });
     }
-    const FE = facade([-2.54, -9.47], [4.86, -11.8], [-2.33 / 7.76, -7.4 / 7.76], endOps, EXT_EAVES + 0.9, 'brick2');
+    // no parapet: the extension's one hipped roof runs down to eaves on this end too, and a parapet here stuck up through the slope
+    // (Charlie, 1 Dec: "what is this random thing here where the roof's going through a piece of brick wall")
+    const FE = facade([-2.54, -9.47], [4.86, -11.8], [-2.33 / 7.76, -7.4 / 7.76], endOps, EXT_EAVES, 'brick2');
     for (const yb of [LV[2] - 0.2, LV[3] + 0.38]) FE.piece(0, eL, yb, yb + 0.18, -0.02, 0.07, 'stone');
-    FE.piece(-0.06, eL + 0.06, EXT_EAVES + 0.7, EXT_EAVES + 0.95, -0.05, 0.25, 'stone');
+    FE.piece(-0.05, eL + 0.05, EXT_EAVES - 0.3, EXT_EAVES, -0.04, 0.2, 'stone');
     // black metal planter with railing and the "UNDERBANK LOFTS" sign at its foot
     FE.piece(0.6, eL - 0.6, LV[0] - 1.0, LV[0] + 0.45, 0.05, 0.75, 'steel');
     for (let s = 0.7; s < eL - 0.6; s += 0.12) FE.piece(s, s + 0.018, LV[0] + 0.45, LV[0] + 1.25, 0.6, 0.64, 'steel');
+    // planted, so it reads as a planter and not a black slab (Charlie, 1 Dec: "look at these black...")
+    for (let s = 1.0; s < eL - 0.8; s += 0.75) { const q = FE.at(s, LV[0] + 0.45, 0.4); (G._shrubs ||= []).push([q[0], q[2], q[1], 0.34]); }
     FE.piece(0.6, eL - 0.6, LV[0] + 1.22, LV[0] + 1.28, 0.58, 0.66, 'steel');
     // east side on the rear access passage, and the south end over the courtyard
     for (let f = 0; f < 4; f++) for (const v of [-9.6, -6.8, -1.2, 2.2]) eastOps.push({ a: (v + 11.8) - 0.55, b: (v + 11.8) + 0.55, y0: LV[f] + 0.7, y1: LV[f] + 2.5, arch: 0.3, bars: 2 });
@@ -443,7 +458,7 @@ export function buildUBL(M, opts = {}) {
     brick: M.brick2 || M.cBrickOld, brick2: M.brick || M.cBrick, band: (() => { const m = (M.cBrickOld || M.brick2).clone(); m.clippingPlanes = clip; m.side = THREE.DoubleSide; return m; })(),
     stone: M.stone, stoneFace: M.stone, sill: M.stone,
     frame: std({ color: '#ede9e1', roughness: 0.5 }), door: std({ color: '#1f2224', roughness: 0.4 }),
-    glass: new THREE.MeshPhysicalMaterial({ color: '#242c33', roughness: 0.05, metalness: 0.1, envMapIntensity: 1.3, transparent: true, opacity: 0.5, clearcoat: 1, clippingPlanes: clip }),
+    glass: M.glass || new THREE.MeshPhysicalMaterial({ color: '#242c33', roughness: 0.05, metalness: 0.1, envMapIntensity: 1.3, transparent: true, opacity: 0.5, clearcoat: 1, clippingPlanes: clip }),   // the Charter House and Print House glass: glossy, the street mirrored in it (Charlie, 1 Dec: "put a shine on these windows so you're not seeing straight in")
     slate: M.slate || M.cSlate, roofLead: std({ color: '#4a4e51', roughness: 0.8 }),
     rooflight: new THREE.MeshPhysicalMaterial({ color: '#262c32', roughness: 0.32, metalness: 0.05, clearcoat: 0, envMapIntensity: 0.28, clippingPlanes: clip }),   // dark grey glass: the clear-coated pane mirrored the sky as bright blue squares
     veluxFrame: std({ color: '#4b4f53', roughness: 0.45, metalness: 0.5 }),

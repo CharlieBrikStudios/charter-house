@@ -301,12 +301,12 @@ export function ublPitch(u) {
       'Open-plan kitchen and living in the corner, a double bedroom and a shower room.',
       '£205,000 · ready to move into in Q1 2027.'];
   } else {
-    p.head = 'Sold.'; p.points = ['Only Plots 1 and 13 remain at Underbank Lofts.'];
+    p.head = 'Sold.'; p.points = ['Only Plot 13 remains at Underbank Lofts.'];
   }
   return p;
 }
 export const UBL_PROOF = [
   { k: 'The building', v: 'The 1872 Institute for the Blind, the Deaf and the Dumb by T. H. Allen, in the St Peter’s Conservation Area, with a new-build extension on High Street.' },
   { k: 'Terms', v: '999-year lease, nil ground rent, service charge £1.99 per sq ft, 10-year build warranty. Completion Q1 2027.' },
-  { k: 'Only two left', v: '23 of the 25 apartments are sold. Plot 1 and Plot 13 are the last.' },
+  { k: 'The last one', v: '24 of the 25 apartments are sold. Plot 13 is the last.' },
 ];

@@ -9,32 +9,32 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { UNITS, FLOORS, STATUS, SITE, INTERIORS, SUN, fmtGBP, sqm, FLOOR_H, IS_PH, START_AREA, IS_OSL, IS_UBL, PLANF } from './site.js?v=1796066000';
-import { buildUBL } from './ublbuild.js?v=1796066000';
-import { buildUBLFitout } from './ublfit.js?v=1796066000';
-import { UBL_LEVELS } from './ubl_data.js?v=1796066000';
-import { buildPrintHouse, buildSeatonSign, buildSeatonHouse } from './printhouse.js?v=1796066000';
-import { buildPHStreets, buildPHExtras, setBackFromStreet, trimToCorners, snapToKerbs } from './phstreets.js?v=1796066000';
-import { buildOSL } from './oslbuild.js?v=1796066000';
-import { buildOSLFitout } from './oslfit.js?v=1796066000';
-import { makeMaterials, CUT, setAniso, tex } from './materials.js?v=1796066000';
-import { buildCharterHouse, buildFloorPlates } from './building.js?v=1796066000';
-import { buildContext, buildCourtyard, groundY, buildBreweryFront, buildCars, buildBrickWalls, buildParkingLots } from './context.js?v=1796066000';
-import { setTerrain, setMid, buildWorld, obb, groundAt, groundAtRaw, townUniforms, setGroundHole, insetPoly, wellingtonFar, WELL_FAR } from './world.js?v=1796066000';
-import { buildFar, hazeUniforms } from './far.js?v=1796066000';
-import { buildRailway } from './railway.js?v=1796066000';
-import { buildExchange, EXCHANGE_IDS } from './exchange.js?v=1796066000';
+import { UNITS, FLOORS, STATUS, SITE, INTERIORS, SUN, fmtGBP, sqm, FLOOR_H, IS_PH, START_AREA, IS_OSL, IS_UBL, PLANF } from './site.js?v=1796130000';
+import { buildUBL } from './ublbuild.js?v=1796130000';
+import { buildUBLFitout } from './ublfit.js?v=1796130000';
+import { UBL_LEVELS } from './ubl_data.js?v=1796130000';
+import { buildPrintHouse, buildSeatonSign, buildSeatonHouse } from './printhouse.js?v=1796130000';
+import { buildPHStreets, buildPHExtras, setBackFromStreet, trimToCorners, snapToKerbs } from './phstreets.js?v=1796130000';
+import { buildOSL } from './oslbuild.js?v=1796130000';
+import { buildOSLFitout } from './oslfit.js?v=1796130000';
+import { makeMaterials, CUT, setAniso, tex } from './materials.js?v=1796130000';
+import { buildCharterHouse, buildFloorPlates } from './building.js?v=1796130000';
+import { buildContext, buildCourtyard, groundY, buildBreweryFront, buildCars, buildBrickWalls, buildParkingLots } from './context.js?v=1796130000';
+import { setTerrain, setMid, buildWorld, obb, groundAt, groundAtRaw, townUniforms, setGroundHole, insetPoly, wellingtonFar, WELL_FAR } from './world.js?v=1796130000';
+import { buildFar, hazeUniforms } from './far.js?v=1796130000';
+import { buildRailway } from './railway.js?v=1796130000';
+import { buildExchange, EXCHANGE_IDS } from './exchange.js?v=1796130000';
 const TOUR_WORLD = new URLSearchParams(location.search).get('world') === 'tour';   // the wide world for the Stockport tour renders
-import { Forest, windUniforms } from './trees.js?v=1796066000';
-import { Interior } from './interior.js?v=1796066000';
-import { buildFurniture, LAYOUTS, furnitureMaterials } from './furniture.js?v=1796066000';
-import { buildPHFitout } from './phfit.js?v=1796066000';
-import { PH_PLAN, phSide } from './ph_data.js?v=1796066000';
-import { walkMaterials, buildApartment, Walker } from './walk.js?v=1796066000';
-import { landmarkMaterials, buildStMarys, buildMarketHallOSM, buildStJoseph } from './landmarks.js?v=1796066000';
-import { createTour } from './tour.js?v=1796066000';
-import { buildCrowd } from './crowd.js?v=1796066000';
-import { pitch as chPitch, phPitch, PICKS as CH_PICKS, PH_PICKS, PROOF, RESERVE, CHARLIE, AREA_CARDS as ALL_CARDS, REGEN, AREA_HEADLINE, rentFor, oslPitch, OSL_PICKS, OSL_PROOF, ublPitch, UBL_PICKS, UBL_PROOF } from './sales.js?v=1796066000';
+import { Forest, windUniforms } from './trees.js?v=1796130000';
+import { Interior } from './interior.js?v=1796130000';
+import { buildFurniture, LAYOUTS, furnitureMaterials } from './furniture.js?v=1796130000';
+import { buildPHFitout } from './phfit.js?v=1796130000';
+import { PH_PLAN, phSide } from './ph_data.js?v=1796130000';
+import { walkMaterials, buildApartment, Walker } from './walk.js?v=1796130000';
+import { landmarkMaterials, buildStMarys, buildMarketHallOSM, buildStJoseph } from './landmarks.js?v=1796130000';
+import { createTour } from './tour.js?v=1796130000';
+import { buildCrowd } from './crowd.js?v=1796130000';
+import { pitch as chPitch, phPitch, PICKS as CH_PICKS, PH_PICKS, PROOF, RESERVE, CHARLIE, AREA_CARDS as ALL_CARDS, REGEN, AREA_HEADLINE, rentFor, oslPitch, OSL_PICKS, OSL_PROOF, ublPitch, UBL_PICKS, UBL_PROOF } from './sales.js?v=1796130000';
 const pitch = IS_UBL ? ublPitch : IS_OSL ? oslPitch : IS_PH ? phPitch : chPitch, PICKS = IS_UBL ? UBL_PICKS : IS_OSL ? OSL_PICKS : IS_PH ? PH_PICKS : CH_PICKS;
 const RK = IS_UBL ? 'ubl' : IS_OSL ? 'osl' : IS_PH;   // which site's rents
 const PROOFS = IS_UBL ? UBL_PROOF : IS_OSL ? OSL_PROOF : PROOF;
@@ -272,7 +272,7 @@ const CHURCHGATE = [[-145, -11.5], [-121, -8.9], [-104, -7.5], [-85, -6.8], [-62
 const roadZ = (x) => { for (let i = 0; i < CHURCHGATE.length - 1; i++) { const a = CHURCHGATE[i], b = CHURCHGATE[i + 1]; if (x >= a[0] && x <= b[0]) return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); } return null; };
 async function build() {
   if (IS_OSL) return buildOSLScene();
-  const [wallsJson, W, F, RJT] = await Promise.all([fetch(BASE + 'plans/walls.json').then(r => r.json()), fetch(BASE + (TOUR_WORLD ? 'tour/world_tour.json' : 'world.json?v=1796066000')).then(r => r.json()), fetch(BASE + 'far.json').then(r => r.json()), fetch(BASE + 'roads.json').then(r => r.json()).catch(() => null)]);
+  const [wallsJson, W, F, RJT] = await Promise.all([fetch(BASE + 'plans/walls.json').then(r => r.json()), fetch(BASE + (TOUR_WORLD ? 'tour/world_tour.json' : 'world.json?v=1796130000')).then(r => r.json()), fetch(BASE + 'far.json').then(r => r.json()), fetch(BASE + 'roads.json').then(r => r.json()).catch(() => null)]);
   setTerrain(W.terrain, false, RJT && RJT.roads); setMid(F.mid); wallsData = wallsJson;
   W.bld.push(...(F.bld || []).filter(b => !TOUR_WORLD || ![561905, 561914, 561919].includes(b.id)));   // tour: the station is built by railway.js
   const exchangeBld = TOUR_WORLD ? W.bld.filter(b => EXCHANGE_IDS.includes(b.id)) : [];
@@ -2054,11 +2054,13 @@ let allPins = null, pinT = 0;
 const fmtK = (p) => '£' + Math.round(p / 1000) + 'K';
 function buildAllPins() {
   allPins = [];
-  { const css = document.createElement('style'); css.textContent = `.upin{position:absolute;left:0;top:0;transform:translate(-50%,-50%);pointer-events:none;display:none;text-align:center;line-height:1.05;padding:4px 9px 5px;border-radius:9px;background:rgba(18,14,12,.8);border:1px solid rgba(244,215,154,.75);box-shadow:0 2px 10px rgba(0,0,0,.35);white-space:nowrap;z-index:3}
-.upin b{display:block;font:600 16px/1.05 var(--f-display,Georgia,serif);color:#fff}
-.upin span{display:block;margin-top:2px;font:600 12px/1 var(--f-text,system-ui,sans-serif);letter-spacing:.02em;color:#f4d79a}
-.upin.sold{border-color:rgba(227,36,43,.85);background:rgba(40,12,12,.8)}
-.upin.sold span{color:#ff8a8f}`; document.head.appendChild(css); }
+  { const css = document.createElement('style'); css.textContent = `.upin{position:absolute;left:0;top:0;pointer-events:none;display:none;text-align:center;line-height:1;white-space:nowrap;z-index:3;will-change:transform;text-shadow:0 1px 2px rgba(0,0,0,.9),0 0 10px rgba(0,0,0,.55)}
+.upin b{display:block;font:700 17px/1 var(--f-display,Georgia,serif);color:#fff;letter-spacing:.01em}
+.upin span{display:block;margin-top:3px;font:700 12.5px/1 var(--f-text,system-ui,sans-serif);letter-spacing:.03em;color:#ffd98a}
+.upin i{display:block;width:7px;height:7px;margin:5px auto 0;border-radius:50%;background:#ffd98a;box-shadow:0 0 0 2px rgba(0,0,0,.45)}
+.upin.sold b{font-size:14px;color:rgba(255,255,255,.82)}
+.upin.sold span{font-size:10.5px;color:#ffe0e0;letter-spacing:.06em;text-transform:uppercase}
+.upin.sold i{width:5px;height:5px;background:#ff6b6b}`; document.head.appendChild(css); }
   const ws = CH.windows || [];
   for (const u of UNITS) {
     const mine = ws.filter(w => w.plot === u.plot && w.pos && w.normal && !w.roof);
@@ -2071,7 +2073,7 @@ function buildAllPins() {
     }
     const sold = u.status !== 'Available';
     const el = document.createElement('div'); el.className = 'upin ' + (sold ? 'sold' : 'avail');
-    el.innerHTML = `<b>${u.plot}</b><span>${sold ? st(u).label : fmtK(u.price)}</span>`;
+    el.innerHTML = `<b>${u.plot}</b><span>${sold ? st(u).label : fmtK(u.price)}</span><i></i>`;
     $('#labels').appendChild(el); allPins.push({ u, el, groups, best: null, hid: false });
   }
 }
@@ -2079,33 +2081,34 @@ function updateAllPins() {
   const live = S.mode === 'explore' && !flight, all = S.showAll && live, hf = live ? S.hoverFloor : null;
   if (!all && hf == null) { if (allPins) for (const p of allPins) if (p.el.style.display !== 'none') p.el.style.display = 'none'; return; }
   if (!allPins) buildAllPins();
+  camera.updateMatrixWorld();
   const w = innerWidth, h = innerHeight, occ = performance.now() - pinT > 300 && occluders;
   if (occ) pinT = performance.now();
   const cand = [];
   for (const p of allPins) {
-    if (!all && p.u.floor !== hf) { p.el.style.display = 'none'; continue; }
+    if (!all && p.u.floor !== hf) { p.el.style.display = 'none'; p.on = false; continue; }
     let best = null, bd = 0.15;
-    for (const g of p.groups) { const d = tmpV.copy(camera.position).sub(g.p).normalize().dot(g.n); if (d > bd) { bd = d; best = g; } }
-    if (!best) { p.el.style.display = 'none'; continue; }
+    for (const g of p.groups) { const d = tmpV.copy(camera.position).sub(g.p).normalize().dot(g.n) + (g === p.best ? 0.12 : 0); if (d > bd) { bd = d; best = g; } }
+    if (!best) { p.el.style.display = 'none'; p.on = false; continue; }
     if (occ || best !== p.best) {
       const dir = best.p.clone().sub(camera.position), dist = dir.length(); dir.normalize();
       occRay.set(camera.position, dir); occRay.far = Math.max(0.1, dist - 0.4);
       p.hid = !!(occluders && occRay.intersectObjects(occluders, false).length); p.best = best;
     }
     tmpV.copy(best.p).project(camera);
-    const sx = (tmpV.x + 1) / 2 * w, sy = (1 - tmpV.y) / 2 * h;
+    const sx = (tmpV.x + 1) / 2 * w, sy = (1 - tmpV.y) / 2 * h - 14;   // the dot, not the middle of the text, sits on the flat
     const vis = !p.hid && tmpV.z < 1 && sx > 8 && sx < w - 8 && sy > 64 && sy < h - 8 && !(sx < 340 && sy < 178);
-    if (vis) cand.push({ p, sx, sy, z: tmpV.z }); else p.el.style.display = 'none';
+    if (vis) cand.push({ p, sx, sy, z: tmpV.z }); else { p.el.style.display = 'none'; p.on = false; }
   }
   // no pin on top of another: the available flats first, then the nearest; a pin that would overlap one already placed waits
   // until you come closer (from far off only the free flats show)
-  cand.sort((a, b) => (a.p.u.status !== 'Available') - (b.p.u.status !== 'Available') || a.z - b.z);
+  cand.sort((a, b) => (a.p.u.status !== 'Available') - (b.p.u.status !== 'Available') || (b.p.on ? 1 : 0) - (a.p.on ? 1 : 0) || a.z - b.z);
   const placed = [];
   for (const c of cand) {
     const el = c.p.el; if (el.style.display !== 'block') { el.style.display = 'block'; }
     const pw = c.p.pw || (c.p.pw = el.offsetWidth || 60), ph = c.p.ph || (c.p.ph = el.offsetHeight || 38);
-    if (placed.some(q => Math.abs(q.x - c.sx) < (q.w + pw) / 2 + 3 && Math.abs(q.y - c.sy) < (q.h + ph) / 2 + 2)) { el.style.display = 'none'; continue; }
-    placed.push({ x: c.sx, y: c.sy, w: pw, h: ph }); el.style.transform = `translate(${c.sx}px,${c.sy}px) translate(-50%,-50%)`;
+    if (placed.some(q => Math.abs(q.x - c.sx) < (q.w + pw) / 2 + 3 && Math.abs(q.y - c.sy) < (q.h + ph) / 2 + 2)) { el.style.display = 'none'; c.p.on = false; continue; }
+    placed.push({ x: c.sx, y: c.sy, w: pw, h: ph }); c.p.on = true; el.style.transform = `translate3d(${c.sx.toFixed(1)}px,${c.sy.toFixed(1)}px,0) translate(-50%,-50%)`;
   }
 }
 function updateLabels() {
@@ -2412,7 +2415,7 @@ function buildSpots() {
   }
   // photoreal path-traced 360s of the rooms (rendered offline from this model; listed in assets/pano/index.json)
   for (const p of PANO_INDEX) {
-    if (p.plot != null && (!IS_PH && !IS_OSL && !IS_UBL) && st(unitByPlot.get(p.plot) || {}).key === 'sold') continue;   // no room 360s for a sold flat (Charlie's rule)
+    if (p.plot != null && st(unitByPlot.get(p.plot) || {}).key === 'sold') continue;   // no room 360s for a sold flat (Charlie's rule)
     if (p.spot) { const sp = SPOTS.find((q) => q.id === p.spot); if (sp) { sp.pano = `pano/${p.file}.jpg?v=${p.v || 1794803000}`; sp.hd = !!p.hd; sp.glide = false; sp.note = sp.note + ' Photoreal 360°: drag to look round.'; } continue; }   // a street spot with its own photoreal 360
     SPOTS.push({ id: 'pano-' + p.file, name: p.name, at: V3(...p.pos), look: V3(...p.look), pano: `pano/${p.file}.jpg?v=${p.v || 1794803000}`, hd: !!p.hd, glide: false, type: p.type, plot: p.plot, room: p.room || p.name, note: p.note || 'Photoreal 360°. Drag to look round.' });
   }
@@ -2423,7 +2426,7 @@ function buildSpots() {
   // the street spots with a photoreal 360 get a picture (assets/spots/<id>.jpg, from spot_thumbs.py) in the strip on the landing view
   // and on their chip in the walk-around
   const THUMBS = ['corner', 'park', 'arch', 'courtyard', 'walkway', 'harvey', 'brewery', 'church', 'market', 'junction', 'stjoseph'];   // (smg: its 360 needs re-rendering first)
-  const thumb = (sp) => sp.pano && THUMBS.includes(sp.id) ? `assets/spots/${sp.id}.jpg?v=1796066000` : null;
+  const thumb = (sp) => sp.pano && THUMBS.includes(sp.id) ? `assets/spots/${sp.id}.jpg?v=1796130000` : null;
   // the strip lists the street and courtyard 360s only: a home's rooms are reached from its own room buttons, never another
   // home's (Charlie, 19 Nov: "you'd never jump into another apartment's living room on a call")
   $('#t-spots').innerHTML = SPOTS.map((sp, i) => sp.plot != null ? '' : `<button data-spot="${i}" aria-pressed="false">${thumb(sp) ? `<img src="${thumb(sp)}" alt="" loading="lazy">` : '<i></i>'}${sp.name}</button>`).join('');
@@ -2864,7 +2867,7 @@ function loop() {
   try {
     await build();
     placeLandmarks();
-    try { const j = await fetch(BASE + 'pano/index.json?v=1796066000').then(r => r.ok ? r.json() : []); PANO_INDEX = (j || []).filter(p => !!p.type === true && (IS_UBL ? p.site === 'ubl' : IS_OSL ? p.site === 'osl' : IS_PH ? p.site === 'ph' : p.site !== 'ph' && p.site !== 'osl' && p.site !== 'ubl')); } catch (e) { PANO_INDEX = []; }
+    try { const j = await fetch(BASE + 'pano/index.json?v=1796130000').then(r => r.ok ? r.json() : []); PANO_INDEX = (j || []).filter(p => !!p.type === true && (IS_UBL ? p.site === 'ubl' : IS_OSL ? p.site === 'osl' : IS_PH ? p.site === 'ph' : p.site !== 'ph' && p.site !== 'osl' && p.site !== 'ubl')); } catch (e) { PANO_INDEX = []; }
     buildSpots();
   } catch (e) { console.error(e); lmsg.textContent = 'Something went wrong loading the model. Please refresh.'; return; }
   applyTOD('day');
@@ -2961,4 +2964,4 @@ if (EDITION === 'ch' || EDITION === 'ph' || IS_OSL || IS_UBL) {   // Oldham Stre
 }
 // call mode: live on the Charter House link from 18 Nov 2026 (Charlie), started from the phone button by Home; ?call and /call still load it
 // on the other editions. A failure there never touches the rest of the page.
-if (EDITION === 'ch' || /[?&]call\b/.test(location.search) || /\/call\/?$/.test(location.pathname)) import('./callmode.js?v=1796066000').then((m) => m.init(window.__CH)).catch((e) => console.warn('call mode', e));
+if (EDITION === 'ch' || /[?&]call\b/.test(location.search) || /\/call\/?$/.test(location.pathname)) import('./callmode.js?v=1796130000').then((m) => m.init(window.__CH)).catch((e) => console.warn('call mode', e));
