@@ -75,13 +75,14 @@ const units = SCHED.map(([plot, floor, slot, beds, sqft, price, status]) => {
     : plot === 13 ? 'Dual aspect: rooflights over St Petersgate and over the garden towards High Street'
     : ext ? 'High Street and the residents’ garden' : 'St Petersgate and the garden';
   if (plot === 1) u.poly = PLOT1_POLY;
-  // (Plot 13 is a one-bedroom home now, with no eaves room; Charlie, 30 Nov: "it's a one bed... get rid of that")
+  // (Plot 13 is a one-bedroom home: Charlie, 30 Nov, "it's a one bed"; laid out as the updated plan in the Unit 13 deck, 1 Dec:
+  // the bedroom behind the kitchen, the dining end across the spine)
   return u;
 });
 export const UBL_UNITS = units;
 export const UBL_PITCH = {
   LG1: 'The largest one bedroom at Underbank Lofts, 484 sq ft: open-plan kitchen and living behind a tall original sash onto the bright planted garden courtyard, a double bedroom with its own big sash, a shower room, utility and store. 2.5 m ceilings in the converted 1872 building.',
-  R1: 'Under the roof of the 1872 building on the corner of St Petersgate: a one-bedroom home with vaulted ceilings, big Velux rooflights, an open-plan kitchen and living room in the corner, a double bedroom and a shower room. 398 sq ft.',
+  R1: 'Under the roof of the 1872 building on the corner of St Petersgate: a one-bedroom home with vaulted ceilings, big Velux rooflights, an open-plan kitchen, living and dining room across the roof, a double bedroom under the eaves and a shower room. 398 sq ft.',
   C1: 'A one-bedroom apartment in the converted Institute building: tall sash windows, panelled doors, open-plan living.',
   C2: 'A two-bedroom apartment on the St Petersgate corner of the converted building.',
   E1: 'A one-bedroom apartment in the new-build extension on High Street.',

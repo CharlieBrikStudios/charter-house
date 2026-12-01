@@ -284,21 +284,21 @@ export const OSL_PROOF = [
   { k: 'Early access', v: 'This is the private preview, before the November launch to the full database.' },
 ];
 
-// ---------------------------------------------------------------- Underbank Lofts (St Petersgate): the last two
+// ---------------------------------------------------------------- Underbank Lofts (St Petersgate): the last home
 export const UBL_PICKS = { 1: 'The largest one-bed', 13: 'Top-floor corner' };
 export function ublPitch(u) {
   const p = { badge: UBL_PICKS[u.plot] || null, head: '', points: [], supply: null };
   if (u.plot === 1) {
-    p.head = 'The largest one-bed at Underbank Lofts, and one of only two homes left.';
+    p.head = 'The largest one-bed at Underbank Lofts.';
     p.points = ['484 sq ft with 2.5 m ceilings in the converted 1872 Institute building.',
       'Two big original sash windows onto the bright planted garden courtyard: light and privacy below the residents’ garden.',
       'Open-plan kitchen and living, a double bedroom, shower room, utility and store.',
       '£195,000 · ready to move into in Q1 2027.'];
   } else if (u.plot === 13) {
     p.head = 'The top-floor corner under the roof of the 1872 building: vaulted ceilings and big Velux rooflights.';
-    p.points = ['A one-bedroom home of 398 sq ft under the vaulted roof.',
-      'Dual aspect over St Petersgate and the garden towards High Street.',
-      'Open-plan kitchen and living in the corner, a double bedroom and a shower room.',
+    p.points = ['A one-bedroom home of 398 sq ft, and 660 sq ft in all with the eaves space under the slopes.',
+      'Dual aspect, with four large Velux windows over St Petersgate and the garden towards High Street.',
+      'Open-plan kitchen, living and dining across the roof, a double bedroom under the eaves and a shower room.',
       '£205,000 · ready to move into in Q1 2027.'];
   } else {
     p.head = 'Sold.'; p.points = ['Only Plot 13 remains at Underbank Lofts.'];

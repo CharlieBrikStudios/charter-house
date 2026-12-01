@@ -9,10 +9,10 @@
 // Heights in metres above the converted building's lower ground floor (+52.00 m AOD).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { UBL_SITE, UBL_UNITS, UBL_LEVELS, UBL_EXT_LEVELS } from './ubl_data.js?v=1796130000';
-import { roomBox } from './building.js?v=1796130000';
-import { roomMaterial } from './materials.js?v=1796130000';
-import { insetPoly } from './world.js?v=1796130000';
+import { UBL_SITE, UBL_UNITS, UBL_LEVELS, UBL_EXT_LEVELS } from './ubl_data.js?v=1796140000';
+import { roomBox } from './building.js?v=1796140000';
+import { roomMaterial } from './materials.js?v=1796140000';
+import { insetPoly } from './world.js?v=1796140000';
 
 const NF = 5;
 // the main roof's Velux rooflights as built: [u, v, downhill u, downhill v] in the plan frame (ublfit.js opens the ceilings under them)
@@ -53,6 +53,22 @@ function flipWinding(g) {
   else for (const name of Object.keys(g.attributes)) { const at = g.attributes[name], k = at.itemSize, arr = at.array; for (let t = 0; t < at.count; t += 3) for (let c = 0; c < k; c++) { const i1 = (t + 1) * k + c, i2 = (t + 2) * k + c, tmp = arr[i1]; arr[i1] = arr[i2]; arr[i2] = tmp; } at.needsUpdate = true; }
   g.computeVertexNormals();
 }
+// milled lead for the flat crowns of the roofs: mottled grey-blue sheet, a wood-cored roll every 0.6 m with its highlight and shadow,
+// and a lap across the bays every 2.4 m; the crowns' UVs are in metres, so one tile is 1.2 x 2.4 m
+function leadTexture() {
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 512; const x = cv.getContext('2d');
+  x.fillStyle = '#62686c'; x.fillRect(0, 0, 256, 512);
+  let sd = 7; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 2600; i++) { const g = 88 + rnd() * 34; x.fillStyle = `rgba(${g | 0},${(g + 5) | 0},${(g + 9) | 0},0.16)`; x.fillRect(rnd() * 256, rnd() * 512, 2 + rnd() * 10, 1 + rnd() * 5); }
+  for (const cx of [0, 128]) {   // rolls
+    x.fillStyle = 'rgba(30,33,36,0.55)'; x.fillRect(cx + 9, 0, 4, 512);
+    x.fillStyle = 'rgba(160,168,172,0.75)'; x.fillRect(cx, 0, 6, 512);
+    x.fillStyle = 'rgba(120,126,130,0.8)'; x.fillRect(cx + 5, 0, 4, 512);
+  }
+  x.fillStyle = 'rgba(35,38,41,0.45)'; x.fillRect(0, 510, 256, 2); x.fillStyle = 'rgba(150,156,160,0.4)'; x.fillRect(0, 0, 256, 2);   // the lap
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / 1.2, 1 / 2.4); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
 export function ublBasis() {
   const [ux, uz] = UBL_SITE.u;
   const theta = Math.atan2(-uz, ux);
@@ -78,10 +94,10 @@ export function buildUBL(M, opts = {}) {
     const sh = new THREE.Shape([new THREE.Vector2(0, yBase), new THREE.Vector2(len, yBase), new THREE.Vector2(len, yTop), new THREE.Vector2(0, yTop)]);
     for (const o of openings) {
       const h = new THREE.Path();
-      if (o.arch) { const r = (o.b - o.a) / 2, sp = o.y1 - r * o.arch; h.moveTo(o.a, o.y0); h.lineTo(o.b, o.y0); h.lineTo(o.b, sp); if (o.arch >= 0.99) h.absarc((o.a + o.b) / 2, sp, r, 0, Math.PI, false); else { const R = (r * r + (r * o.arch) ** 2) / (2 * r * o.arch), cy = sp + r * o.arch - R, a0 = Math.asin(r / R); h.absarc((o.a + o.b) / 2, cy, R, Math.PI / 2 - a0, Math.PI / 2 + a0, false); } h.lineTo(o.a, o.y0); }
+      if (o.arch) { const r = (o.b - o.a) / 2, sp = o.y1 - r * o.arch; h.moveTo(o.a, o.y0); h.lineTo(o.b, o.y0); if (o.arch >= 0.99) h.absarc((o.a + o.b) / 2, sp, r, 0, Math.PI, false); else { const R = (r * r + (r * o.arch) ** 2) / (2 * r * o.arch), cy = sp + r * o.arch - R, a0 = Math.asin(r / R); h.absarc((o.a + o.b) / 2, cy, R, Math.PI / 2 - a0, Math.PI / 2 + a0, false); } h.lineTo(o.a, o.y0); }
       else { h.moveTo(o.a, o.y0); h.lineTo(o.b, o.y0); h.lineTo(o.b, o.y1); h.lineTo(o.a, o.y1); h.lineTo(o.a, o.y0); }
-      sh.holes.push(h);
-    }
+      sh.holes.push(h);   // (no explicit line up to the springing: absarc adds it, and a second, near-identical point there made the
+    }                     // triangulator fill a corner of the head with brick: "a bit of a wall through that window", Charlie, 1 Dec)
     const g = new THREE.ExtrudeGeometry(sh, { depth: D, bevelEnabled: false, curveSegments: 12 });
     const basis = new THREE.Matrix4().makeBasis(new THREE.Vector3(dir[0], 0, dir[1]), new THREE.Vector3(0, 1, 0), new THREE.Vector3(n[0], 0, n[1]));
     const m = basis.clone(); m.setPosition(p0[0] - n[0] * D, 0, p0[1] - n[1] * D);
@@ -143,7 +159,7 @@ export function buildUBL(M, opts = {}) {
       }
       piece(o.a - 0.1, o.b + 0.1, o.y0 - 0.12, o.y0, -0.04, 0.09, 'sill');
       if (round) { archPiece(o, r, r + (o.ringW || 0.24), -0.02, 0.03, o.ring || 'band', spring); if (o.key) piece(c - 0.1, c + 0.1, o.y1 - 0.02, o.y1 + 0.26, -0.04, 0.06, 'stone'); }
-      else if (o.arch) piece(o.a - 0.12, o.b + 0.12, o.y1 - 0.02, o.y1 + 0.24, -0.015, 0.035, o.ring || 'band');
+      else if (o.arch) piece(o.a - 0.12, o.b + 0.12, o.y1 + 0.005, o.y1 + 0.26, -0.015, 0.02, o.ring || 'band');   // wholly above the head (it hung 2 cm into the arch and read as brick through the window from above)
       else if (o.head === 'stone') piece(o.a - 0.12, o.b + 0.12, o.y1, o.y1 + 0.2, -0.02, 0.05, 'sill');
       else piece(o.a - 0.08, o.b + 0.08, o.y1, o.y1 + 0.24, -0.015, 0.035, 'band');
       if (o.plot == null) continue;
@@ -242,7 +258,8 @@ export function buildUBL(M, opts = {}) {
   {
     const unitE = (f) => unitOf(f, 'e');
     const ops = [];
-    for (const [f, ya, yb] of [[0, 0.75, 2.62], [1, 3.75, 5.95], [2, 7.7, 10.1], [3, 11.7, 13.65]]) for (const v of [5.6, 8.1]) { const uu = unitE(f); ops.push({ a: v - 0.55, b: v + 0.55, y0: ya, y1: yb, arch: 0.35, plot: uu && uu.plot, floor: f, id: 'E' + f + v, bars: 2, fy: UBL_LEVELS[f] }); }
+    for (const [f, ya, yb] of [[0, 0.75, 2.62], [1, 3.75, 5.95], [2, 7.7, 10.1], [3, 11.7, 13.65]]) for (const v of [5.6, 8.1]) { if (f === 0 && v > 7.6) continue;   // (the lower-ground one past the light well was half under the yard paving: "a bit of a wall through that window", Charlie, 1 Dec)
+      const uu = unitE(f); ops.push({ a: v - 0.55, b: v + 0.55, y0: ya, y1: yb, arch: 0.35, plot: uu && uu.plot, floor: f, id: 'E' + f + v, bars: 2, fy: UBL_LEVELS[f] }); }
     const F = facade([0, 0], [0, 9.66], [1, 0], ops, EAVES);
     F.piece(-0.05, 9.71, EAVES - 0.2, EAVES, -0.04, 0.2, 'stone');
     const rearOps = [];
@@ -276,22 +293,49 @@ export function buildUBL(M, opts = {}) {
   // (Charlie, 30 Nov: "all the top floor units have these big Velux windows all throughout on both sides... none of these are
   // present"; inside, "make the Veluxes lower down and bigger"). Each sits in its slope a quarter of the way up from the eaves,
   // spaced along the eaves line clear of the hips and the chimney stacks.
-  const veluxes = (poly, eaves, ridge, inset, { skip = () => false, up = 0.27, gap = 2.5, minL = 3.0, record = false } = {}) => {
+  // Velux rooflights as proper windows (Charlie, 1 Dec: "blue squares... needs to be like proper windows and slightly bigger";
+  // inside "about chest height"): 1340 x 1780 mm, the bottom edge just above the inner face of the wall so the opening inside starts
+  // at the top of the knee wall (about 1.5 m) and runs up to about 2.5 m; a raised dark aluminium frame with a lead apron below and
+  // glossy glass, as the Print House rooflights. Kept clear of the walls inside Plot 13 (one glitched through its spine wall).
+  const P13_WALLS = [[-10.57, 0.35, -10.57, 7.86], [-13.6, 0.3, -13.6, 5.46], [-19.8, 5.13, -13.6, 5.13], [-13.6, 5.4, -10.57, 5.4], [-14.75, 5.19, -14.75, 7.86], [-13.6, 6.55, -10.57, 6.55], [-20.5, 7.86, -14.7, 7.86]];
+  const segHitsRect = (P, X, Dn, hw, hl, [a0, b0, a1, b1]) => {   // does the wall a0b0-a1b1 cross the rectangle centre P, half sizes hw (along X) and hl (along Dn)?
+    const loc = (u, v) => [(u - P.x) * X.x + (v - P.z) * X.z, (u - P.x) * Dn[0] + (v - P.z) * Dn[1]];
+    const A = loc(a0, b0), B = loc(a1, b1);
+    for (let k = 0; k <= 20; k++) { const t = k / 20, x = A[0] + (B[0] - A[0]) * t, y = A[1] + (B[1] - A[1]) * t; if (Math.abs(x) < hw && Math.abs(y) < hl) return true; }
+    return false;
+  };
+  const veluxes = (poly, eaves, ridge, inset, { skip = () => false, up = 0.27, gap = 2.5, minL = 3.0, record = false, W = 1.14, L = 1.4 } = {}) => {
     const grow = insetPoly(poly, -0.32) || poly, crown = insetPoly(poly, inset) || insetPoly(poly, inset * 0.6); if (!crown || crown.length !== grow.length) return;
-    const V3 = (q, y) => new THREE.Vector3(q[0], y, q[1]), W = 1.14, L = 1.4;
+    const V3 = (q, y) => new THREE.Vector3(q[0], y, q[1]);
     for (let i = 0; i < grow.length; i++) {
       const a = V3(grow[i], eaves - 0.12), b = V3(grow[(i + 1) % grow.length], eaves - 0.12), c = V3(crown[(i + 1) % crown.length], ridge), d = V3(crown[i], ridge);
       const lo0 = a.clone().lerp(d, up), lo1 = b.clone().lerp(c, up), span = lo0.distanceTo(lo1); if (span < minL) continue;
       const n = Math.max(1, Math.floor((span - 1.2) / gap)), X = lo1.clone().sub(lo0).normalize();
       for (let k = 0; k < n; k++) {
-        const s = (k + 0.5) / n, P = lo0.clone().lerp(lo1, s); if (skip(P.x, P.z)) continue;
+        const s = (k + 0.5) / n; let P = lo0.clone().lerp(lo1, s); if (skip(P.x, P.z)) continue;
         const Up = d.clone().lerp(c, s).sub(a.clone().lerp(b, s)).normalize();   // up the slope
+        // a right-handed frame with Uq truly up the slope: (N x X) pointed down it on half the polygon's edges, which put the apron
+        // at the top and gave ublfit.js an uphill "downhill" for the openings
         let N = new THREE.Vector3().crossVectors(X, Up).normalize(); if (N.y < 0) N.negate();
-        const Uq = new THREE.Vector3().crossVectors(N, X).normalize(), Xq = new THREE.Vector3().crossVectors(Uq, N).normalize();
-        const put = (key, w, h, l, off) => { const g = new THREE.BoxGeometry(w, h, l); g.applyMatrix4(new THREE.Matrix4().makeBasis(Xq, N, Uq).setPosition(P.clone().addScaledVector(N, off))); add(key, g); };
-        put('veluxFrame', W + 0.14, 0.1, L + 0.14, 0.04);    // the grey aluminium frame and flashing
-        put('rooflight', W - 0.06, 0.04, L - 0.06, 0.1);     // the pane
-        if (record) { const dn = new THREE.Vector3(-Uq.x, 0, -Uq.z).normalize(); UBL_VELUX.push([P.x, P.z, dn.x, dn.z]); }   // centre (u, v) and the downhill way in plan, for the rooms under them
+        const Uq = Up.clone().addScaledVector(X, -X.dot(Up)).normalize(), Xq = new THREE.Vector3().crossVectors(N, Uq).normalize();
+        const dn = new THREE.Vector3(-Uq.x, 0, -Uq.z).normalize(), lp = L * Math.hypot(Uq.x, Uq.z);
+        // slide along the eaves until the opening inside clears every wall (or give up on this one)
+        if (record) {
+          let ok = false;
+          for (const sh of [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1.0, -1.0]) {
+            const Q = P.clone().addScaledVector(X, sh);
+            if (!P13_WALLS.some(w => segHitsRect(Q, X, [dn.x, dn.z], W / 2 + 0.18, lp / 2 + 0.3, w))) { P = Q; ok = true; break; }
+          }
+          if (!ok) continue;
+        }
+        const put = (key, w, h, l, off, du = 0, dl = 0) => { const g = new THREE.BoxGeometry(w, h, l); g.applyMatrix4(new THREE.Matrix4().makeBasis(Xq, N, Uq).setPosition(P.clone().addScaledVector(N, off).addScaledVector(Xq, du).addScaledVector(Uq, dl))); add(key, g); };
+        const fw = 0.095;   // the frame: four raised bars round the glass
+        put('veluxFrame', W + 2 * fw, 0.09, fw, 0.05, 0, L / 2 + fw / 2); put('veluxFrame', W + 2 * fw, 0.09, fw, 0.05, 0, -L / 2 - fw / 2);
+        put('veluxFrame', fw, 0.09, L, 0.05, W / 2 + fw / 2, 0); put('veluxFrame', fw, 0.09, L, 0.05, -W / 2 - fw / 2, 0);
+        put('veluxFlash', W + 0.3, 0.02, 0.22, 0.012, 0, -L / 2 - fw - 0.1);   // lead apron under the bottom edge
+        put('rooflight', W, 0.03, L, 0.07);                                    // the glass, a little below the frame top
+        put('veluxFlash', W + 0.26, 0.05, 0.12, 0.06, 0, L / 2 + fw + 0.05);   // the top cover over the head of the frame
+        if (record) UBL_VELUX.push([P.x, P.z, dn.x, dn.z]);   // centre (u, v) and the downhill way in plan, for the rooms under them
       }
     }
   };
@@ -301,7 +345,7 @@ export function buildUBL(M, opts = {}) {
     const R2 = roofGeo([[-8.25, 9.66], [-8.25, 10.82], [-12.68, 10.82], [-12.68, 12.62], [CC[0], CC[1]], [FRONT[3][0], FRONT[3][1]]], EAVES, EAVES + 1.6, 1.4);
     R2.slopes.forEach(g => add('slate', g)); add('roofLead', R2.crown);
     UBL_VELUX.length = 0;
-    veluxes(mainPoly, EAVES, RIDGE, 4.0, { record: true, skip: (u, v) => [[-3.2, 9.0], [-8.6, 9.2]].some(([cu, cv]) => Math.hypot(u - cu, v - cv) < 1.5) });
+    veluxes(mainPoly, EAVES, RIDGE, 4.0, { record: true, W: 1.34, L: 1.78, up: 0.255, skip: (u, v) => [[-3.2, 9.0], [-8.6, 9.2]].some(([cu, cv]) => Math.hypot(u - cu, v - cv) < 1.5) });
     // chimney stacks on the party wall and the rear
     for (const [u, v] of [[-3.2, 9.0], [-8.6, 9.2]]) { add('band', box(u - 0.45, v - 0.35, u + 0.45, v + 0.35, RIDGE - 1.6, RIDGE + 1.0)); add('stone', box(u - 0.52, v - 0.42, u + 0.52, v + 0.42, RIDGE + 1.0, RIDGE + 1.12)); }
   }
@@ -441,6 +485,20 @@ export function buildUBL(M, opts = {}) {
     add('earth', box(2.3, 4.1, 5.2, 9.4, -0.3, 1.6)); add('earth', box(0.25, 4.1, 2.3, 7.6, -0.3, WELL - 0.1));            // under the terrace and the courtyard well
     add('earth', box(4.86, -11.8, 5.25, 12.3, -0.3, 2.0));                                                                      // the strip along the extension's east side
     for (const [a, b, c, d] of [[-8.25, 9.66, 0, 10.85], [0, 9.4, 5.25, 10.85], [0, 7.6, 2.3, 9.4], [4.86, -11.8, 5.25, 10.85]]) add('pavers', box(a, b, c, d, 1.995, 2.055));   // paved over where the yard paving stops
+    // the High Street pavement carries on along the front of the extension with a granite kerb, as at Charter House (Charlie, 1 Dec:
+    // "you've got like road going into this wall... just continue that pavement and put a curb on it"): a 2 m footway at kerb height
+    // from the garden wall's pavement to the far corner, dropped to meet the old pavement at the garden end
+    {
+      const P0 = [-2.54, -9.47], P1 = [4.86, -11.8], Lf = Math.hypot(P1[0] - P0[0], P1[1] - P0[1]), d = [(P1[0] - P0[0]) / Lf, (P1[1] - P0[1]) / Lf], n = [d[1], -d[0]];
+      const ang = Math.atan2(-d[1], d[0]), gl = (u, v) => groundAt(...tw(u, v)) - y0, s0 = -0.8, s1 = Lf + 1.2, W = 2.0, step = 0.5;
+      for (let s = s0; s < s1 - 1e-3; s += step) {
+        const sa = s, sb = Math.min(s1, s + step), sm = (sa + sb) / 2, rise = 0.11 * Math.min(1, Math.max(0.15, (sm - s0) / 1.4));
+        const cu = P0[0] + d[0] * sm, cv = P0[1] + d[1] * sm, g0 = gl(cu + n[0] * W / 2, cv + n[1] * W / 2);
+        const fw = new THREE.BoxGeometry(sb - sa + 0.01, rise + 0.25, W - 0.16); fw.rotateY(ang); fw.translate(cu + n[0] * (W - 0.16) / 2, g0 + rise - (rise + 0.25) / 2, cv + n[1] * (W - 0.16) / 2); add('pavers', fw);
+        const gk = gl(cu + n[0] * (W - 0.08), cv + n[1] * (W - 0.08));
+        const kb = new THREE.BoxGeometry(sb - sa + 0.01, rise + 0.3, 0.16); kb.rotateY(ang); kb.translate(cu + n[0] * (W - 0.08), gk + rise - (rise + 0.3) / 2 + 0.005, cv + n[1] * (W - 0.08)); add('kerb', kb);
+      }
+    }
     // the courtyard light well beside the extension (east of the old building): lower well, planted terrace, steps
     add('pavers', box(0.25, 4.1, 2.3, 7.6, WELL - 0.1, WELL - 0.05 + 0.0));
     add('pavers', box(2.3, 4.1, 5.2, 9.4, 1.6, 1.69));
@@ -459,10 +517,11 @@ export function buildUBL(M, opts = {}) {
     stone: M.stone, stoneFace: M.stone, sill: M.stone,
     frame: std({ color: '#ede9e1', roughness: 0.5 }), door: std({ color: '#1f2224', roughness: 0.4 }),
     glass: M.glass || new THREE.MeshPhysicalMaterial({ color: '#242c33', roughness: 0.05, metalness: 0.1, envMapIntensity: 1.3, transparent: true, opacity: 0.5, clearcoat: 1, clippingPlanes: clip }),   // the Charter House and Print House glass: glossy, the street mirrored in it (Charlie, 1 Dec: "put a shine on these windows so you're not seeing straight in")
-    slate: M.slate || M.cSlate, roofLead: std({ color: '#4a4e51', roughness: 0.8 }),
-    rooflight: new THREE.MeshPhysicalMaterial({ color: '#262c32', roughness: 0.32, metalness: 0.05, clearcoat: 0, envMapIntensity: 0.28, clippingPlanes: clip }),   // dark grey glass: the clear-coated pane mirrored the sky as bright blue squares
-    veluxFrame: std({ color: '#4b4f53', roughness: 0.45, metalness: 0.5 }),
-    steel: std({ color: '#1d1f21', roughness: 0.45, metalness: 0.55 }), pavers: M.paving || M.pavers, lawn: M.grass,
+    slate: M.slate || M.cSlate, roofLead: std({ map: leadTexture(), color: '#ffffff', roughness: 0.55, metalness: 0.12 }),   // milled lead with wood-cored rolls every 0.6 m (it was a flat grey: "improve this little roof texture", Charlie, 1 Dec)
+    rooflight: new THREE.MeshStandardMaterial({ color: '#2a3036', roughness: 0.2, metalness: 0, clippingPlanes: clip }),   // dark glass with only the soft dielectric sheen (the scene's sky map ignores envMapIntensity, so any metalness mirrored it as a flat blue square)
+    veluxFlash: std({ color: '#5d6267', roughness: 0.7, metalness: 0.2 }),   // dark grey glass: the clear-coated pane mirrored the sky as bright blue squares
+    veluxFrame: std({ color: '#5a6067', roughness: 0.42, metalness: 0.5 }),   // grey aluminium, reads against the slate
+    steel: std({ color: '#1d1f21', roughness: 0.45, metalness: 0.55 }), kerb: M.kerb || M.stone, pavers: M.paving || M.pavers, lawn: M.grass,
     planterDark: std({ color: '#2a2c2e', roughness: 0.6, metalness: 0.4 }), soil: std({ color: '#3b2f26', roughness: 1 }), hedgeCore: std({ color: '#33502a', roughness: 1 }), earth: std({ color: '#4a3a2c', roughness: 1, side: THREE.DoubleSide }), gravel: std({ color: '#9c9285', roughness: 1 }),
   };
   const meshes = {};
@@ -476,6 +535,9 @@ export function buildUBL(M, opts = {}) {
     for (const gg of list) { if (!gg.attributes.uv) gg.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(gg.attributes.position.count * 2), 2)); if (!gg.attributes.normal) gg.computeVertexNormals(); }
     const g = mergeGeometries(list, false); if (!g) { console.warn('ubl merge', k); continue; }
     const m = new THREE.Mesh(g, mats[k] || M.stone); m.castShadow = !['glass', 'lawn', 'pavers', 'gravel'].includes(k); m.receiveShadow = true; m.name = 'ubl_' + k;
+    // the scene's sky map ignores a material's envMapIntensity, so the Velux glass mirrored the blue sky as a flat blue square (Charlie,
+    // 1 Dec): give it the same map, turned down, the first time it draws
+    if (k === 'rooflight') m.onBeforeRender = (r, sc) => { const mt = m.material; if (!mt.envMap && sc.environment) { mt.envMap = sc.environment; mt.envMapIntensity = 0.13; mt.needsUpdate = true; } };
     group.add(m); meshes[k] = m;
   }
   // the carved fascia: INSTITUTE FOR THE BLIND · THE DEAF · THE DUMB, cut into the stone over the shopfront

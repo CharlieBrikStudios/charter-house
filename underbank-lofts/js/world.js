@@ -3,8 +3,8 @@
 // Terrain heights are estimates relative to Charter House's ground floor (61.77 m AOD).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CG_PAVE, HV_PAVE } from './data.js?v=1796130000';
-import { buildShopfronts } from './shopfronts.js?v=1796130000';
+import { CG_PAVE, HV_PAVE } from './data.js?v=1796140000';
+import { buildShopfronts } from './shopfronts.js?v=1796140000';
 
 // ------------------------------------------------------------------ terrain
 let TER = null, TH = null, TH_RAW = null;
@@ -681,6 +681,9 @@ function buildBrewery(M, poly, Wl, roofsFlat, chim, group, bulkPolys = null) {
 // ------------------------------------------------------------------ main
 export function buildWorld(W, M, base, forest, opts = {}) {
   const { tex } = opts;
+  // the little shop at the St Peter's Square end of St Petersgate Bridge is not there: the bridge runs out onto an open walkway into
+  // the square (Charlie, 1 Dec: "at the end of the bridge there isn't a building... it's an open walkway into the square")
+  W.bld = W.bld.filter(b => b.id !== 662462);
   const group = new THREE.Group(); group.name = 'world';
   // ---- terrain with OSM ground cover (splat): paving / asphalt / grass / water + baked contact occlusion
   {
@@ -691,7 +694,7 @@ export function buildWorld(W, M, base, forest, opts = {}) {
     const span = (nx - 1) * T.cell;
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, groundAt(x, z) - 0.035); uv.setXY(i, (x - T.x0) / span, (z - T.z0) / span); }
     g.computeVertexNormals();
-    const splat = tex(base + (opts.splat || 'world_splat.png?v=1796130000'), { srgb: false, wrap: false });
+    const splat = tex(base + (opts.splat || 'world_splat.png?v=1796140000'), { srgb: false, wrap: false });
     splat.flipY = true;
     const mat = new THREE.MeshStandardMaterial({ map: M.paving.map, normalMap: M.paving.normalMap, roughness: 0.92, color: '#e6e0d8' });
     mat.onBeforeCompile = (sh) => {
@@ -765,11 +768,18 @@ gWet = S.b;`)
   const goldMat = new THREE.MeshStandardMaterial({ color: '#c9a24f', roughness: 0.3, metalness: 1 });
   for (const r of W.roads) {
     if (!r.b || r.c.length < 2) continue;
+    const famous = /Petersgate/i.test(r.n || '');
     let pts = r.c, A = pts[0], Bz = pts[pts.length - 1];
+    // St Petersgate Bridge: one clean deck between the buildings (Charlie, 1 Dec: "it still goes through that building... this needs
+    // to just be one clean bridge"): the OSM line sits 1.2 m east of the gap at the St Petersgate end, so the deck moves over to the
+    // right of travel there (half that at the next bend) and is 9 m wide instead of 10
+    if (famous && pts.length === 4) {
+      const sh = [1.2, 1.2, 0.6, 0], dirAt = (k) => { const a = pts[Math.min(k, pts.length - 2)], b = pts[Math.min(k, pts.length - 2) + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; };
+      pts = pts.map((p, k) => { const d = dirAt(k); return [p[0] + d[1] * sh[k], p[1] - d[0] * sh[k]]; }); A = pts[0]; Bz = pts[pts.length - 1];
+    }
     let total = 0; for (let k = 0; k < pts.length - 1; k++) total += Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]);
     if (total < 4) continue;
     let yA = groundAt(A[0], A[1]), yB = groundAt(Bz[0], Bz[1]);
-    const famous = /Petersgate/i.test(r.n || '');
     // St Petersgate crosses the Underbank at street level: the deck runs level with the street at each end, out over the slopes
     // of the 4 m ground grid, instead of starting part-way down them (Charlie, 30 Nov: "it drops down a hill to get onto the bridge
     // ... this bridge is inside buildings... raise the height of the bridge significantly so it's in line with the floor")
@@ -780,8 +790,11 @@ gWet = S.b;`)
       const plateau = (P, d) => { let y = -1e9; for (let t = 0; t <= 14; t += 0.5) y = Math.max(y, groundAt(P[0] + d[0] * t, P[1] + d[1] * t)); return y; };
       yA = plateau(A, dA); yB = plateau(Bz, dB);
       const edge = (P, d, y) => { for (let t = 0; t <= 14; t += 0.25) if (groundAt(P[0] + d[0] * t, P[1] + d[1] * t) >= y - 0.12) return t; return 14; };
-      const eA = edge(A, dA, yA), eB = edge(Bz, dB, yB);
+      // the St Petersgate end starts at the edge of the road, not out in it (Charlie, 1 Dec: "this bridge should start about six foot
+      // further up... at the edge of the road it should start"), and both ends meet the ground flush: no lip from the tarmac
+      const eA = Math.max(0, edge(A, dA, yA) - 1.8), eB = edge(Bz, dB, yB);
       pts = [[A[0] + dA[0] * eA, A[1] + dA[1] * eA], ...pts, [Bz[0] + dB[0] * eB, Bz[1] + dB[1] * eB]]; A = pts[0]; Bz = pts[pts.length - 1];
+      yA = groundAt(A[0], A[1]) - 0.03; yB = groundAt(Bz[0], Bz[1]) - 0.03;
       total = 0; for (let k = 0; k < pts.length - 1; k++) total += Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]);
       // the street it spans (Little Underbank) runs through the lowest ground under the deck
       let acc0 = 0, best = 1e9; for (let k = 0; k < pts.length - 1; k++) { const a = pts[k], b = pts[k + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let t = 0; t <= 1; t += 0.05) { const g = groundAt(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t); if (g < best) { best = g; lowAt = acc0 + L * t; } } acc0 += L; }
@@ -792,7 +805,7 @@ gWet = S.b;`)
       const a = pts[k], b = pts[k + 1]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.2) { acc += L; continue; }
       const ya = yA + (yB - yA) * acc / total, yb = yA + (yB - yA) * (acc + L) / total; acc += L;
       const ang = Math.atan2(-(b[1] - a[1]), b[0] - a[0]), nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L;
-      const W2 = r.w / 2 + (famous ? 1.9 : 0.7);
+      const W2 = r.w / 2 + (famous ? 1.4 : 0.7);
       const deck = new THREE.BoxGeometry(L + 0.05, famous ? 0.9 : 0.6, W2 * 2);
       deck.rotateZ(Math.atan2(yb - ya, L)); deck.rotateY(ang); deck.translate((a[0] + b[0]) / 2, (ya + yb) / 2 - 0.42, (a[1] + b[1]) / 2); segs.push(deck);
       if (famous) for (const sd of [-1, 1]) {   // a flagged footway along each side, a kerb's height above the road
@@ -823,6 +836,29 @@ gWet = S.b;`)
       }
     }
     if (famous) {
+      // the footways ramp down to the street at both ends (the kerb-high flags stopped dead), and at the St Petersgate end a railing runs
+      // out along the top of the drop each side (Charlie, 1 Dec: "seamless with a pavement going off here and a rail here so you can't fall off")
+      const W2f = r.w / 2 + 1.4;
+      [[pts[0], pts[1], yA, true], [pts[pts.length - 1], pts[pts.length - 2], yB, false]].forEach(([P, Q, yE, rails]) => {
+        const L = Math.hypot(P[0] - Q[0], P[1] - Q[1]) || 1, ox = (P[0] - Q[0]) / L, oz = (P[1] - Q[1]) / L, nx = -oz, nz = ox, ang = Math.atan2(-oz, ox);
+        for (const sd of [-1, 1]) {
+          const ramp = new THREE.BoxGeometry(1.2, 0.14, 1.75); ramp.rotateZ(-Math.atan2(0.14, 1.2)); ramp.rotateY(ang);
+          ramp.translate(P[0] + nx * sd * (W2f - 1.0) + ox * 0.6, yE + 0.02, P[1] + nz * sd * (W2f - 1.0) + oz * 0.6); foot.push(ramp);
+          if (!rails) continue;
+          const sx = P[0] - ox * 2.5 + nx * sd * (W2f - 0.12), sz = P[1] - oz * 2.5 + nz * sd * (W2f - 0.12), len = 5.0, n = Math.round(len / 0.16);
+          // only on the open side, not along the front of a building (the curved corner block stands right at the other side)
+          const segD = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
+          const nearB = (x, z, rr) => W.bld.some(b => { const p = b.p; for (let i = 0; i < p.length; i++) if (segD(x, z, p[i], p[(i + 1) % p.length]) < rr) return true; return false; });
+          if (nearB(sx + nx * sd * 2.5, sz + nz * sd * 2.5, 2.2)) continue;
+          for (let i = 0; i <= n; i++) {
+            const t = i / n, x = sx + nx * sd * len * t, z = sz + nz * sd * len * t, y = groundAt(x, z);
+            const bal = new THREE.CylinderGeometry(0.022, 0.022, 1.0, 5); bal.translate(x, y + 0.55, z); iron.push(bal);
+            if (i % 8 === 0) { const post = new THREE.BoxGeometry(0.16, 1.2, 0.16); post.translate(x, y + 0.6, z); iron.push(post); const fin = new THREE.SphereGeometry(0.1, 10, 8); fin.translate(x, y + 1.27, z); gold.push(fin); }
+            if (i < n) { const x2 = sx + nx * sd * len * (i + 1) / n, z2 = sz + nz * sd * len * (i + 1) / n, y2 = groundAt(x2, z2), seg = Math.hypot(x2 - x, z2 - z);
+              for (const hh of [0.1, 1.05]) { const rl = new THREE.BoxGeometry(seg + 0.01, 0.07, 0.07); rl.rotateZ(Math.atan2(y2 - y, seg)); rl.rotateY(Math.atan2(-(z2 - z), x2 - x)); rl.translate((x + x2) / 2, (y + y2) / 2 + hh, (z + z2) / 2); iron.push(rl); } }
+          }
+        }
+      });
       // segmental arch fascias under the deck on both sides, springing from stone abutments
       const dx = (Bz[0] - A[0]) / total, dz = (Bz[1] - A[1]) / total, ang = Math.atan2(-dz, dx), nx = -dz, nz = dx;
       const span = lowAt != null ? 15 : total * 0.62, rise = 2.6, R = (span * span / 4 + rise * rise) / (2 * rise);
