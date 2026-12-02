@@ -278,7 +278,7 @@ export function oslPitch(u) {
   return p;
 }
 export const OSL_PROOF = [
-  { k: 'Rents', v: 'One-beds forecast at £875 pcm at completion, a 6.7% gross yield at £157,000. Nearby: Warrington Street, Ashton, £955 pcm; Longlands Mill, Stalybridge, £825 pcm.' },
+  { k: 'Rents', v: 'One-beds forecast at £875 pcm at completion, a 6.6% gross yield at £158,000. Nearby: Warrington Street, Ashton, £955 pcm; Longlands Mill, Stalybridge, £825 pcm.' },
   { k: 'Transport', v: 'Hyde Central station a 9-minute walk; Manchester 7.5 miles, Stockport 5 miles.' },
   { k: 'Build', v: 'New build by Ollier Smurthwaite Architects (planning 24/00783/FUL), with a 10-year build warranty. Completion expected late 2027.' },
   { k: 'Early access', v: 'This is the private preview, before the November launch to the full database.' },
