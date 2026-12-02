@@ -5,9 +5,9 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CUT, tex } from './materials.js?v=1796270000';
-import { FLOOR_H } from './data.js?v=1796270000';
-import { Forest } from './trees.js?v=1796270000';
+import { CUT, tex } from './materials.js?v=1796280000';
+import { FLOOR_H } from './data.js?v=1796280000';
+import { Forest } from './trees.js?v=1796280000';
 
 const FH = FLOOR_H;
 const DIR = { '+x': [1, 0], '-x': [-1, 0], '+z': [0, 1], '-z': [0, -1] };
@@ -36,6 +36,7 @@ export function furnitureMaterials(base) {
     boucle: new THREE.MeshStandardMaterial({ color: '#ebe4d9', roughness: 1, normalMap: fabricN, normalScale: new THREE.Vector2(0.7, 0.7) }),
     cognac: new THREE.MeshPhysicalMaterial({ color: '#8b4f2c', roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.3 }),
     linen: new THREE.MeshStandardMaterial({ color: '#f1ece4', roughness: 0.95, normalMap: fabricN, normalScale: new THREE.Vector2(0.3, 0.3) }),
+    sand: new THREE.MeshStandardMaterial({ color: '#cdbda8', roughness: 0.96, normalMap: fabricN, normalScale: new THREE.Vector2(0.45, 0.45) }),   // the warm beige linen sofa of the Print House CGI
     linenGrey: new THREE.MeshStandardMaterial({ color: '#cbc4ba', roughness: 0.95, normalMap: fabricN, normalScale: new THREE.Vector2(0.3, 0.3) }),
     rust: new THREE.MeshStandardMaterial({ color: '#a45f37', roughness: 0.9, normalMap: fabricN, normalScale: new THREE.Vector2(0.5, 0.5) }),
     ink: new THREE.MeshStandardMaterial({ color: '#2a3449', roughness: 0.9, normalMap: fabricN, normalScale: new THREE.Vector2(0.5, 0.5) }),

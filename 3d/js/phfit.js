@@ -4,10 +4,10 @@
 // Built in the Print House model's plan frame (x = u, z = -v), so the group sits inside the model's transform.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CUT } from './materials.js?v=1796270000';
-import { plankTexture, weaveTexture, tileTexture, finishUV } from './finishes.js?v=1796270000';
-import { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, rug, pot } from './furniture.js?v=1796270000';
-import { phTopY, phSide, PH_SIDE, PH_PLAN } from './ph_data.js?v=1796270000';
+import { CUT } from './materials.js?v=1796280000';
+import { plankTexture, weaveTexture, tileTexture, finishUV } from './finishes.js?v=1796280000';
+import { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, rug, pot } from './furniture.js?v=1796280000';
+import { phTopY, phSide, PH_SIDE, PH_PLAN } from './ph_data.js?v=1796280000';
 
 // which side of each main-block slot its kitchen runs along (kitchens pair back to back across the party walls)
 const KSIDE = { 2: 0, 3: 1, 4: 0, 5: 1, 6: 0, 7: 1 };
@@ -56,7 +56,7 @@ const TYPES = {
 // Bedrooms: sisal carpet, black V-groove panelling behind the bed, black four-panel doors in dark architraves.
 const TOPT = {
   '1B': { kitchen: [0.55, 3.0], sink: 1.3, hob: 2.35, tv: [3.2, 4.85], sofa: { at: [3.95, 3.1], face: [0, -1], len: 2.0, back: 0.46 }, coffee: [3.95, 1.75],
-    rug: [3.88, 1.9, 2.05, 1.9], arm: null, diningR: [1.75, 2.55], lamp: [2.5, 3.33], fig: [0.85, 3.25], art3: [3.3, 3.95, 4.6],
+    rug: [3.95, 2.05, 1.9, 1.45], arm: null, diningR: [1.75, 2.55], lamp: [2.5, 3.33], fig: [0.85, 3.25], art3: [3.3, 3.95, 4.6],
     beds: [{ at: [8.55, 2.6], face: [0, -1], w: 1.5 }],
     doors: [{ at: [7.2, 0.12, 7.2, 1.1], hingeA: true, wd: 0.74 }, { at: [5.5, 1.1, 6.3, 1.1] }],   // bedroom (opening along W, swung back to the wall), shower room
     cams: { living: [3.0, 1.55], bedroom: [7.75, 0.95] } },
@@ -66,25 +66,25 @@ let MATS = null;
 function mats() {
   if (MATS) return MATS;
   const m = (c, r = 0.6, mt = 0, extra = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: mt, clippingPlanes: [CUT], ...extra });
-  MATS = { panel: m('#2e3033', 0.55), tileWall: m('#ffffff', 0.25, 0, { map: tileTexture({ base: '#3d3f42', grout: '#2b2c2e', w: 0.6, h: 0.3, nx: 2, ny: 4, gloss: true }) }), blackM: m('#1d1e20', 0.35, 0.6), wall: m('#ddd7ce', 0.9), cap: m('#2f2925', 0.9), tile: m('#ffffff', 0.35, 0, { map: tileTexture({ base: '#959a9d', grout: '#7c8184' }) }), carpet: m('#ffffff', 1, 0, { map: weaveTexture({ base: '#bdb1a3', size: 0.3, carpet: true }) }), lvt: m('#ffffff', 0.42, 0, { map: plankTexture({ base: '#dcc8aa', seed: 7 }) }), ceramic: m('#ffffff', 0.08), chrome: m('#d8dadd', 0.25, 1),
+  MATS = { panel: m('#cbc1b2', 0.62), tileWall: m('#ffffff', 0.25, 0, { map: tileTexture({ base: '#3d3f42', grout: '#2b2c2e', w: 0.6, h: 0.3, nx: 2, ny: 4, gloss: true }) }), blackM: m('#1d1e20', 0.35, 0.6), wall: m('#e9e2d7', 0.9), cap: m('#2f2925', 0.9), tile: m('#ffffff', 0.35, 0, { map: tileTexture({ base: '#959a9d', grout: '#7c8184' }) }), carpet: m('#ffffff', 1, 0, { map: weaveTexture({ base: '#bdb1a3', size: 0.3, carpet: true }) }), lvt: m('#ffffff', 0.42, 0, { map: plankTexture({ base: '#dcc8aa', seed: 7 }) }), ceramic: m('#ffffff', 0.08), chrome: m('#d8dadd', 0.25, 1),
     glass: new THREE.MeshStandardMaterial({ color: '#cfe6e2', roughness: 0.05, transparent: true, opacity: 0.35, clippingPlanes: [CUT] }), oak: m('#a87b4f', 0.45), tank: m('#d9dcde', 0.5), mirror: m('#e6eaec', 0.05, 1),
     // the top floor (Apt 37 CGIs)
-    feature: m('#1e2622', 0.9), kitchenK: m('#2a2c2f', 0.62), lvtT: m('#ffffff', 0.45, 0, { map: plankTexture({ base: '#c4a47c', seed: 7 }) }), sisal: m('#ffffff', 1, 0, { map: weaveTexture({ base: '#a99479', size: 0.3, carpet: true }) }), quartz: m('#2a2b2d', 0.22), shadow: m('#0c0c0d', 0.8), oakP: m('#d8bf9c', 0.5), tvB: m('#060708', 0.08, 0.3),
-    splash: m('#ffffff', 0.18, 0, { map: tileTexture({ base: '#1b1c1e', grout: '#3a3b3e', w: 0.075, h: 0.3, nx: 8, ny: 2, gloss: true }) }),
+    feature: m('#d4cabb', 0.9), kitchenK: m('#8d9092', 0.55), kitchenW: m('#d3d4d1', 0.5), rail: m('#bdb4a6', 0.6), frameW: m('#6e5442', 0.5), lvtT: m('#ffffff', 0.45, 0, { map: plankTexture({ base: '#d8c4a6', seed: 7 }) }), sisal: m('#ffffff', 1, 0, { map: weaveTexture({ base: '#a99479', size: 0.3, carpet: true }) }), quartz: m('#2a2b2d', 0.22), shadow: m('#0c0c0d', 0.8), oakP: m('#d8bf9c', 0.5), tvB: m('#060708', 0.08, 0.3),
+    splash: m('#ffffff', 0.18, 0, { map: tileTexture({ base: '#9b9d9d', grout: '#c4c4c1', w: 0.075, h: 0.3, nx: 8, ny: 2, gloss: true }) }),
     shag: m('#ffffff', 1, 0, { map: weaveTexture({ base: '#ece3d3', size: 0.06, carpet: true }) }), doorB: m('#17181a', 0.42), arch: m('#252a28', 0.55),
     led: new THREE.MeshStandardMaterial({ color: '#fff3dc', emissive: new THREE.Color('#ffd9a3'), emissiveIntensity: 1.8, clippingPlanes: [CUT] }),
     glow: new THREE.MeshStandardMaterial({ color: '#fff7ea', emissive: new THREE.Color('#ffe3bb'), emissiveIntensity: 1.1, clippingPlanes: [CUT] }),
     bw0: bwMat(0), bw1: bwMat(1), bw2: bwMat(2),
     // the Specification & Finishes mood boards (A817): near-black painted wall below a black dado rail, white mounts in black frames,
     // a jute rug, black enamel pendants with filament bulbs
-    bedWall: m('#6f7d6a', 0.9),   // the deep sage above the bed panelling (Charlie, 19 Nov: the bedrooms want character, not white boxes)
-    darkWall: m('#262b2f', 0.88), mount: m('#f2efe8', 0.85), jute: m('#ffffff', 1, 0, { map: weaveTexture({ base: '#b59c76', size: 0.05, carpet: true }) }), enamel: m('#1b1c1e', 0.32, 0.25),
+    bedWall: m('#a7af9d', 0.9),   // the deep sage above the bed panelling (Charlie, 19 Nov: the bedrooms want character, not white boxes)
+    darkWall: m('#ddd5c9', 0.9), mount: m('#f2efe8', 0.85), jute: m('#ffffff', 1, 0, { map: weaveTexture({ base: '#b59c76', size: 0.05, carpet: true }) }), enamel: m('#1b1c1e', 0.32, 0.25),
     bulb: new THREE.MeshStandardMaterial({ color: '#fff4e0', emissive: new THREE.Color('#ffc978'), emissiveIntensity: 2.2, clippingPlanes: [CUT] }) };
   return MATS;
 }
 
 function bwMat(k) {   // the black-and-white prints (assets/tex/bw_photo_k.jpg, made by gen/gen_bw_photos.py)
-  const t = new THREE.TextureLoader().load('assets/tex/bw_photo_' + k + '.jpg'); t.colorSpace = THREE.SRGBColorSpace;
+  const t = new THREE.TextureLoader().load('assets/tex/warm_art_' + k + '.jpg'); t.colorSpace = THREE.SRGBColorSpace;
   return new THREE.MeshStandardMaterial({ map: t, roughness: 0.6, clippingPlanes: [CUT] });
 }
 // a wishbone chair (local: front +z): oak frame, paper-cord seat, the bent back rail and the Y splat
@@ -171,7 +171,7 @@ export function buildPHFitout(units, F, FH, FM) {
       let wa = kb; for (let L = ka; L < kb; L += 0.05) { const [pu, pv] = P(L, w0 + 0.35); if (topAt(pu, pv) - y0 > 2.3) { wa = Math.min(kb, Math.ceil((L - ka) / 0.3) * 0.3 + ka); break; } }
       if (kb - wa > 0.25) {
         const nw = Math.max(1, Math.round((kb - wa) / 0.6)), ww = (kb - wa) / nw;
-        for (let i = 0; i < nw; i++) box(wa + i * ww + 0.002, w0, wa + (i + 1) * ww - 0.002, w0 + 0.35, y0 + 1.45, y0 + 2.25, 'kitchenK');
+        for (let i = 0; i < nw; i++) box(wa + i * ww + 0.002, w0, wa + (i + 1) * ww - 0.002, w0 + 0.35, y0 + 1.45, y0 + 2.25, 'kitchenW');
         box(wa + 0.02, w0 + 0.3, kb - 0.02, w0 + 0.33, y0 + 1.44, y0 + 1.452, 'led');
       }
     } else { const [ka, kb] = T.kitchen, len = kb - ka; at((ka + kb) / 2, 0.31, [0, 1]); const [sx, sz] = X(ka + len * 0.7, 0.31), [hx, hz] = X(ka + len * 0.25, 0.31);
@@ -184,14 +184,14 @@ export function buildPHFitout(units, F, FH, FM) {
     } else { const [L, W] = T.dining; at(L, W, [1, 0]); diningTable(K, { w: 0.8, d: 0.8, round: true, top: 'oakPale' }); at(L, W - 0.62, [0, 1]); chair(K, { fab: 'charcoalF' }); at(L, W + 0.62, [0, -1]); chair(K, { fab: 'charcoalF' }); }
     if (TOP) { const [L, W, w, d] = T.rug; box(L - w / 2, W - d / 2, L + w / 2, W + d / 2, y0, y0 + 0.028, 'shag'); }
     else { const [L, W, w, d] = T.rug; box(L - w / 2 - 0.1, W - d / 2 - 0.1, L + w / 2 + 0.1, W + d / 2 + 0.1, y0, y0 + 0.02, 'jute'); }   // a jute rug (A817 mood board)
-    { const s = T.sofa; at(s.at[0], s.at[1], s.face); sofa(K, { len: s.len, fab: TOP ? 'dove' : u.plot % 2 ? 'boucle' : 'oatmeal', cushions: TOP ? ['linen', 'oatmeal'] : ['charcoalF', 'linenGrey'] });
+    { const s = T.sofa; at(s.at[0], s.at[1], s.face); sofa(K, { len: s.len, fab: 'sand', cushions: ['taupe', 'linenGrey'] });   // the warm beige linen sofa of the Print House CGI (Charlie, 1 Dec)
       piece('sofa', s.at[0], s.at[1], s.face, { len: s.len, ...(TOP ? { fab: 'grey' } : {}) });
       if (T.art3) {   // three black-and-white prints in black frames over the sofa
         // on the party wall's face behind the sofa; frame then print stand out from the wall towards the room (they were the
         // wrong way round, so the frames hid the prints: black squares in the 360s)
         const wf = s.face[1] < 0 ? T.wid - 0.06 / sW : 0.06 / sW;
         T.art3.forEach((L, i) => {
-          box(L - 0.28, wf, L + 0.28, wf + 0.03 * s.face[1], y0 + 1.32, y0 + 2.08, 'blackM');
+          box(L - 0.28, wf, L + 0.28, wf + 0.03 * s.face[1], y0 + 1.32, y0 + 2.08, 'frameW');
           box(L - 0.25, wf + 0.03 * s.face[1], L + 0.25, wf + 0.034 * s.face[1], y0 + 1.35, y0 + 2.05, 'bw' + ((u.plot + i) % 3));
           piece('art', L, wf, s.face, { w: 0.5, h: 0.7, yc: 1.7, bw: (u.plot + i) % 3 });
         });
@@ -205,13 +205,13 @@ export function buildPHFitout(units, F, FH, FM) {
       if (g.L != null) box(g.L + Math.min(a, b2), s0, g.L + Math.max(a, b2), s1, ya, yb, k); else box(s0, g.W + Math.min(a, b2), s1, g.W + Math.max(a, b2), ya, yb, k); };
     for (const g0 of T.gal || []) {
       const g = g0.endW ? { ...g0, W: T.wid - (u.slot === 0 ? 0.36 : 0.06) / sW } : g0;   // the side block: its end wall is 0.36 m thick, the party wall 0.12
-      wallBox(g, g.s0, g.s1, 0, 0.012, y0, y0 + 0.92, 'darkWall'); wallBox(g, g.s0, g.s1, 0, 0.035, y0 + 0.9, y0 + 0.96, 'doorB');
+      wallBox(g, g.s0, g.s1, 0, 0.012, y0, y0 + 0.92, 'darkWall'); wallBox(g, g.s0, g.s1, 0, 0.035, y0 + 0.9, y0 + 0.96, 'rail');
       if (g.frames === false) continue;
       const c = g.c ?? (g.s0 + g.s1) / 2, span = g.s1 - g.s0, k = Math.min(1, (span - 0.2) / 2.2);
       const FR = span > 1.6 ? [[-0.85, 1.66, 0.45, 0.6], [-0.27, 1.76, 0.55, 0.76], [0.33, 1.92, 0.5, 0.4], [0.33, 1.45, 0.5, 0.42], [0.88, 1.7, 0.4, 0.55]] : [[-0.32, 1.7, 0.42, 0.56], [0.24, 1.84, 0.46, 0.36], [0.24, 1.42, 0.46, 0.36]];
       FR.forEach(([dx, yc, w, h], i) => {
         const sc = c + dx * k, top = Math.min(yc + h / 2, ceilAt(g.L ?? sc, g.W ?? sc) - y0 - 0.12), yc2 = top - h / 2;
-        wallBox(g, sc - w / 2, sc + w / 2, 0, 0.03, y0 + yc2 - h / 2, y0 + yc2 + h / 2, 'blackM');
+        wallBox(g, sc - w / 2, sc + w / 2, 0, 0.03, y0 + yc2 - h / 2, y0 + yc2 + h / 2, 'frameW');
         wallBox(g, sc - w / 2 + 0.025, sc + w / 2 - 0.025, 0.03, 0.033, y0 + yc2 - h / 2 + 0.025, y0 + yc2 + h / 2 - 0.025, 'mount');
         wallBox(g, sc - w / 2 + 0.08, sc + w / 2 - 0.08, 0.033, 0.036, y0 + yc2 - h / 2 + 0.08, y0 + yc2 + h / 2 - 0.08, 'bw' + ((u.plot + i) % 3));
       });
@@ -270,7 +270,7 @@ export function buildPHFitout(units, F, FH, FM) {
           box(b.at[0] - 1.35, w0, b.at[0] + 1.35, w1, y0 + 1.2, yc, 'bedWall');
           const fw = (a, c) => [Math.min(hW + f * a, hW + f * c), Math.max(hW + f * a, hW + f * c)];
           const yt = Math.min(y0 + 2.05, yc - 0.12), yb = yt - 0.62;
-          { const [a, c] = fw(0.0, 0.03); box(b.at[0] - 0.45, a, b.at[0] + 0.45, c, yb, yt, 'blackM'); }
+          { const [a, c] = fw(0.0, 0.03); box(b.at[0] - 0.45, a, b.at[0] + 0.45, c, yb, yt, 'frameW'); }
           { const [a, c] = fw(0.03, 0.033); box(b.at[0] - 0.42, a, b.at[0] + 0.42, c, yb + 0.03, yt - 0.03, 'mount'); }
           { const [a, c] = fw(0.033, 0.036); box(b.at[0] - 0.3, a, b.at[0] + 0.3, c, yb + 0.12, yt - 0.12, 'bw' + (u.plot % 3)); }
         } else {
@@ -278,7 +278,7 @@ export function buildPHFitout(units, F, FH, FM) {
           box(l0, b.at[1] - 1.35, l1, b.at[1] + 1.35, y0 + 1.18, yc, 'bedWall');
           const fl = (a, c) => [Math.min(hL + f * a, hL + f * c), Math.max(hL + f * a, hL + f * c)];
           const yt = Math.min(y0 + 2.05, yc - 0.12), yb = yt - 0.62;
-          { const [a, c] = fl(0.0, 0.03); box(a, b.at[1] - 0.45, c, b.at[1] + 0.45, yb, yt, 'blackM'); }
+          { const [a, c] = fl(0.0, 0.03); box(a, b.at[1] - 0.45, c, b.at[1] + 0.45, yb, yt, 'frameW'); }
           { const [a, c] = fl(0.03, 0.033); box(a, b.at[1] - 0.42, c, b.at[1] + 0.42, yb + 0.03, yt - 0.03, 'mount'); }
           { const [a, c] = fl(0.033, 0.036); box(a, b.at[1] - 0.3, c, b.at[1] + 0.3, yb + 0.12, yt - 0.12, 'bw' + (u.plot % 3)); }
         } }

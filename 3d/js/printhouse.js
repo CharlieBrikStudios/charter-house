@@ -8,11 +8,11 @@
 // local z = -v (v runs east into the garden), so the plan coordinates read straight across.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PH_SITE, PH_FH, PH_UNITS, PH_ROOF, PH_PLAN, PH_SIDE, phSide, phTopY } from './ph_data.js?v=1796270000';
-import { roomBox } from './building.js?v=1796270000';
-import { roomMaterial, tex } from './materials.js?v=1796270000';
-import { makeFlora, floraMaterials } from './flora.js?v=1796270000';
-import { groundAtRaw, obb } from './world.js?v=1796270000';
+import { PH_SITE, PH_FH, PH_UNITS, PH_ROOF, PH_PLAN, PH_SIDE, phSide, phTopY } from './ph_data.js?v=1796280000';
+import { roomBox } from './building.js?v=1796280000';
+import { roomMaterial, tex } from './materials.js?v=1796280000';
+import { makeFlora, floraMaterials } from './flora.js?v=1796280000';
+import { groundAtRaw, obb } from './world.js?v=1796280000';
 
 const FH = PH_FH, NF = 5;
 const WS = 0.515, WH = 2.035, WW = 2.372;  // window: bottom above the floor (450 brick + 65 sill), height, width (A817_T_302A)
@@ -369,7 +369,9 @@ export function buildPrintHouse(M, opts = {}) {
       // RL-01..12: twin rooflights, 1.33 x 0.98 m. Where a narrow casement sits too near a hip for the pair (the 2A's wing on the
       // top floor), it gets one single rooflight slid clear of the hip, so its bedroom still has daylight
       // Charlie, 19 Nov: bigger rooflights (the top-floor CGI): 1.6 m wide pairs, 1.48 m up the slope
-      const RT0 = 0.14, RT1 = 1.62, RW = 1.6, RS = 0.8;
+      // Charlie, 1 Dec: bigger again from the street, and at chest height inside ("in the units they're about chest height when you're
+      // inside the unit to be able to look out of them"): 1.9 m pairs starting right at the knee, 1.78 m up the slope
+      const RT0 = 0.08, RT1 = 1.86, RW = 1.9, RS = 0.95;
       // clear of the hips with the frame and the linings inside the roof (Charlie, 19 Nov: a rooflight glitched through the
       // side of the roof at the end of the side block): a pair that would touch a hip slides along, or becomes a single
       const rlo = sq0 * (RT1 + 0.07) / SL + 0.38, rhi = e.len + (sq1 - e.len) * (RT1 + 0.07) / SL - 0.38;
