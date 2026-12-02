@@ -5,8 +5,8 @@
 // between rooms with the room chips.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FLOOR_H as FH } from './data.js?v=1796280000';
-import { plankTexture, boxUV } from './finishes.js?v=1796280000';
+import { FLOOR_H as FH } from './data.js?v=1796290000';
+import { plankTexture, boxUV } from './finishes.js?v=1796290000';
 
 const RES = 0.05;              // occupancy grid resolution (m)
 const EYE = 1.52;              // eye height (a touch low, as interior photographers shoot: rooms read taller)
@@ -125,9 +125,10 @@ export function walkMaterials(tex, base) {
     frame: new THREE.MeshStandardMaterial({ color: '#2a2420', roughness: 0.5 }),
     giltFrame: new THREE.MeshStandardMaterial({ color: '#b48b4a', metalness: 0.9, roughness: 0.32 }),
     art: [
-      new THREE.MeshStandardMaterial({ map: tex(base + 'tex/modern_art_0.jpg'), roughness: 0.8 }),
-      new THREE.MeshStandardMaterial({ map: tex(base + 'tex/modern_art_1.jpg'), roughness: 0.8 }),
-      new THREE.MeshStandardMaterial({ map: tex(base + 'tex/modern_art_2.jpg'), roughness: 0.8 }),
+      // warm, quiet textile prints in place of the loud colour blocks (Charlie, 1 Dec: "improve the artwork... it looks crap in a lot of them")
+      new THREE.MeshStandardMaterial({ map: tex(base + 'tex/warm_art_0.jpg'), roughness: 0.8 }),
+      new THREE.MeshStandardMaterial({ map: tex(base + 'tex/warm_art_1.jpg'), roughness: 0.8 }),
+      new THREE.MeshStandardMaterial({ map: tex(base + 'tex/warm_art_2.jpg'), roughness: 0.8 }),
     ],
     paint: {},
     artCache: {},

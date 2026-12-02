@@ -5,9 +5,9 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CUT, tex } from './materials.js?v=1796280000';
-import { FLOOR_H } from './data.js?v=1796280000';
-import { Forest } from './trees.js?v=1796280000';
+import { CUT, tex } from './materials.js?v=1796290000';
+import { FLOOR_H } from './data.js?v=1796290000';
+import { Forest } from './trees.js?v=1796290000';
 
 const FH = FLOOR_H;
 const DIR = { '+x': [1, 0], '-x': [-1, 0], '+z': [0, 1], '-z': [0, -1] };
@@ -36,7 +36,7 @@ export function furnitureMaterials(base) {
     boucle: new THREE.MeshStandardMaterial({ color: '#ebe4d9', roughness: 1, normalMap: fabricN, normalScale: new THREE.Vector2(0.7, 0.7) }),
     cognac: new THREE.MeshPhysicalMaterial({ color: '#8b4f2c', roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.3 }),
     linen: new THREE.MeshStandardMaterial({ color: '#f1ece4', roughness: 0.95, normalMap: fabricN, normalScale: new THREE.Vector2(0.3, 0.3) }),
-    sand: new THREE.MeshStandardMaterial({ color: '#cdbda8', roughness: 0.96, normalMap: fabricN, normalScale: new THREE.Vector2(0.45, 0.45) }),   // the warm beige linen sofa of the Print House CGI
+    sand: new THREE.MeshStandardMaterial({ color: '#bba78d', roughness: 0.96, normalMap: fabricN, normalScale: new THREE.Vector2(0.45, 0.45) }),   // the warm beige linen sofa of the Print House CGI
     linenGrey: new THREE.MeshStandardMaterial({ color: '#cbc4ba', roughness: 0.95, normalMap: fabricN, normalScale: new THREE.Vector2(0.3, 0.3) }),
     rust: new THREE.MeshStandardMaterial({ color: '#a45f37', roughness: 0.9, normalMap: fabricN, normalScale: new THREE.Vector2(0.5, 0.5) }),
     ink: new THREE.MeshStandardMaterial({ color: '#2a3449', roughness: 0.9, normalMap: fabricN, normalScale: new THREE.Vector2(0.5, 0.5) }),
@@ -418,7 +418,7 @@ const L_1BH = [
   { t: 'bed', x: 10.05, z: 14.64, f: '+z', w: 1.4, fab: 'sage', throwM: 'rust' },
   { t: 'bedside', x: 9.0, z: 13.86, f: '+z' }, { t: 'bedside', x: 11.08, z: 13.86, f: '+z' },
   { t: 'wardrobe', x: 8.07, z: 14.07, f: '+x', len: 0.95 },
-  { t: 'plant', x: 0.8, z: 13.95, big: true },
+  // (no big plant by the Harvey Street window: it blocked the view out, Charlie, 1 Dec, Apt 19)
 ];
 const L_1BC = [
   { t: 'media', x: 11.32, z: 1.47, f: '+x', len: 1.6 },

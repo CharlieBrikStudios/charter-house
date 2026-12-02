@@ -4,10 +4,10 @@
 // Built in the Print House model's plan frame (x = u, z = -v), so the group sits inside the model's transform.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CUT } from './materials.js?v=1796280000';
-import { plankTexture, weaveTexture, tileTexture, finishUV } from './finishes.js?v=1796280000';
-import { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, rug, pot } from './furniture.js?v=1796280000';
-import { phTopY, phSide, PH_SIDE, PH_PLAN } from './ph_data.js?v=1796280000';
+import { CUT } from './materials.js?v=1796290000';
+import { plankTexture, weaveTexture, tileTexture, finishUV } from './finishes.js?v=1796290000';
+import { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, rug, pot } from './furniture.js?v=1796290000';
+import { phTopY, phSide, PH_SIDE, PH_PLAN } from './ph_data.js?v=1796290000';
 
 // which side of each main-block slot its kitchen runs along (kitchens pair back to back across the party walls)
 const KSIDE = { 2: 0, 3: 1, 4: 0, 5: 1, 6: 0, 7: 1 };
@@ -19,7 +19,8 @@ const TYPES = {
     tile: [[5.05, 1.15, 6.45, 3.8], [6.55, 1.15, 7.15, 3.8]], carpet: [[7.25, 0, 10.2, 3.8]],
     bath: { r: [5.05, 1.15, 6.45, 3.8], shower: 'W1' },
     kitchen: [0.5, 4.3], dining: [1.15, 2.2], sofa: { at: [3.4, 3.33], face: [0, -1], len: 2.0, back: 0.45 }, coffee: [3.4, 2.35], rug: [3.4, 2.45, 2.0, 1.7],
-    beds: [{ at: [8.7, 2.77], face: [0, -1], w: 1.5 }], wardrobe: { at: [8.7, 0.32], face: [0, 1], len: 1.4 }, arm: { at: [0.75, 3.15], face: [0.6, -0.8] } },
+    beds: [{ at: [8.7, 2.77], face: [0, -1], w: 1.5 }], wardrobe: { at: [8.7, 0.32], face: [0, 1], len: 1.4 }, arm: { at: [0.75, 3.15], face: [0.6, -0.8] },
+    doors: [{ at: [7.2, 0.12, 7.2, 1.1], hingeA: true, wd: 0.74 }, { at: [5.5, 1.1, 6.3, 1.1] }] },
   // the end two bed, redrawn from the type plan (Charlie, 18 Nov: the corner by the gable is the plant room, not the flat): L is the
   // depth from the street face (v), W runs from the party wall towards the gable (u - 20.592), both at true scale. Living-kitchen
   // along the party wall; bedroom 2 behind the second street window; bedroom 1 in the wing with its narrow window; ensuite and
@@ -33,20 +34,26 @@ const TYPES = {
     bath: { r: [8.55, 2.0, 11.2, 3.85], shower: 'L1' }, bath2: { r: [3.2, 3.95, 5.2, 5.05], shower: 'W0' },
     kitchen: [3.6, 7.7], dining: [6.7, 2.45], sofa: { at: [3.7, 2.0], face: [-1, 0], len: 2.0, back: 0.5 }, coffee: [2.65, 2.0], rug: [2.7, 2.0, 1.9, 2.3],
     beds: [{ at: [1.75, 7.05], face: [0, -1], w: 1.4 }, { at: [4.6, 8.95], face: [0, -1], w: 1.5 }], wardrobe: { at: [3.55, 6.3], face: [1, 0], len: 1.6 },
-    plant: [[6.2, 4.0, 11.5, 7.88, 0.02], [6.5, 4.4, 8.3, 7.5, 1.6], [8.7, 4.4, 9.7, 5.4, 1.4], [9.9, 6.1, 11.2, 7.5, 1.2]] },
+    plant: [[6.2, 4.0, 11.5, 7.88, 0.02], [6.5, 4.4, 8.3, 7.5, 1.6], [8.7, 4.4, 9.7, 5.4, 1.4], [9.9, 6.1, 11.2, 7.5, 1.2]],
+    // door leaves in every opening (Charlie, 1 Dec: "random corridor holes")
+    doors: [{ at: [2.25, 3.9, 3.1, 3.9] }, { at: [5.45, 3.9, 6.05, 3.9] }, { at: [4.25, 5.1, 5.05, 5.1] }, { at: [9.3, 1.95, 10.1, 1.95] }] },
   '1C': { len: 10.2, wid: 5.2, gal: [{ W: 4.84, s0: 0.75, s1: 3.3, f: -1, c: 2.5 }],   // the end wall's inside face (0.36 m thick)
     walls: [[3.35, 3.0, 3.45, 5.2], [4.4, 2.95, 6.2, 3.05], [6.15, 1.8, 6.25, 5.2], [5.35, 1.8, 5.45, 3.0], [5.4, 1.75, 6.2, 1.85], [7.2, 1.75, 9.3, 1.85], [9.25, 1.8, 9.35, 5.2]],
     tile: [[3.45, 3.05, 6.15, 5.2]], carpet: [[6.25, 1.85, 9.25, 5.2]],
     bath: { r: [3.45, 3.05, 6.15, 5.2], shower: 'L1' },
     kitchen: [0.6, 4.2], dining: [1.25, 2.2], sofa: { at: [2.5, 4.7], face: [0, -1], len: 2.0, back: 0.48 }, coffee: [2.5, 3.7], rug: [2.5, 3.7, 1.9, 1.7],
-    beds: [{ at: [7.75, 4.17], face: [0, -1], w: 1.5 }], wardrobe: { at: [8.6, 2.2], face: [0, 1], len: 1.2 },
-    arm: { at: [1.24, 4.11], face: [0.7, -0.7] }, fig: [0.67, 3.48] },   // the armchair and the fig stand clear of the 45° chamfer at the street corner
+    // the bed's head on the inner wall, not on the end wall: its sage wall and print stood outside the narrow casement and blocked
+    // the view out (Charlie, 1 Dec: "blocked windows... no view out the window")
+    beds: [{ at: [8.18, 3.7], face: [-1, 0], w: 1.4 }], wardrobe: { at: [8.6, 2.2], face: [0, 1], len: 1.2 },
+    arm: { at: [1.24, 4.11], face: [0.7, -0.7] }, fig: [0.67, 3.48], doors: [{ at: [3.45, 3.0, 4.4, 3.0] }, { at: [6.2, 1.8, 7.2, 1.8] }] },   // the armchair and the fig stand clear of the 45° chamfer at the street corner
   '1A': { len: 9.6, wid: 4.3, gal: [{ endW: true, s0: 0.5, s1: 4.8, f: -1, c: 3.2 }],   // W set per flat: the end wall (Plot 1 slot) or the party wall
     walls: [[4.85, 0, 4.95, 0.9], [4.85, 1.6, 4.95, 3.05], [4.9, 3.0, 5.3, 3.1], [6.0, 3.0, 6.5, 3.1], [6.45, 0, 6.55, 3.1], [4.9, 0.85, 6.5, 0.95], [6.5, 3.05, 8.6, 3.15]],
     tile: [[4.95, 0.95, 6.45, 3.0]], carpet: [[6.55, 0, 9.6, 3.05]],
     bath: { r: [4.95, 0.95, 6.45, 3.0], shower: 'W1' },
     kitchen: [1.8, 4.7], dining: [0.85, 1.7], sofa: { at: [3.2, 3.85], face: [0, -1], len: 2.0, back: 0.43 }, coffee: [3.2, 2.85], rug: [3.2, 2.9, 1.9, 1.6],
-    beds: [{ at: [8.55, 1.55], face: [-1, 0], w: 1.4 }], wardrobe: { at: [7.2, 2.75], face: [0, -1], len: 1.0 } },
+    // the bed's head on the party (or gable) wall: against the walkway wall its sage wall and print covered the bedroom window
+    beds: [{ at: [8.1, 1.17], face: [0, 1], w: 1.4 }], wardrobe: { at: [7.2, 2.75], face: [0, -1], len: 1.0 },
+    doors: [{ at: [4.9, 0.9, 4.9, 1.6] }, { at: [5.3, 3.05, 6.0, 3.05] }, { at: [8.6, 3.1, 9.5, 3.1] }] },
 };
 
 // the top floor in the mansard, dressed as the Apt 37 CGIs (unit selection pack, 'Top Floor Living room 1A 4th flr'): a
@@ -66,10 +73,10 @@ let MATS = null;
 function mats() {
   if (MATS) return MATS;
   const m = (c, r = 0.6, mt = 0, extra = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: mt, clippingPlanes: [CUT], ...extra });
-  MATS = { panel: m('#cbc1b2', 0.62), tileWall: m('#ffffff', 0.25, 0, { map: tileTexture({ base: '#3d3f42', grout: '#2b2c2e', w: 0.6, h: 0.3, nx: 2, ny: 4, gloss: true }) }), blackM: m('#1d1e20', 0.35, 0.6), wall: m('#e9e2d7', 0.9), cap: m('#2f2925', 0.9), tile: m('#ffffff', 0.35, 0, { map: tileTexture({ base: '#959a9d', grout: '#7c8184' }) }), carpet: m('#ffffff', 1, 0, { map: weaveTexture({ base: '#bdb1a3', size: 0.3, carpet: true }) }), lvt: m('#ffffff', 0.42, 0, { map: plankTexture({ base: '#dcc8aa', seed: 7 }) }), ceramic: m('#ffffff', 0.08), chrome: m('#d8dadd', 0.25, 1),
+  MATS = { panel: m('#cbc1b2', 0.62), tileWall: m('#ffffff', 0.25, 0, { map: tileTexture({ base: '#3d3f42', grout: '#2b2c2e', w: 0.6, h: 0.3, nx: 2, ny: 4, gloss: true }) }), blackM: m('#1d1e20', 0.35, 0.6), wall: m('#e4e0d9', 0.9), cap: m('#2f2925', 0.9), tile: m('#ffffff', 0.35, 0, { map: tileTexture({ base: '#959a9d', grout: '#7c8184' }) }), carpet: m('#ffffff', 1, 0, { map: weaveTexture({ base: '#bdb1a3', size: 0.3, carpet: true }) }), lvt: m('#ffffff', 0.42, 0, { map: plankTexture({ base: '#dcc8aa', seed: 7 }) }), ceramic: m('#ffffff', 0.08), chrome: m('#d8dadd', 0.25, 1),
     glass: new THREE.MeshStandardMaterial({ color: '#cfe6e2', roughness: 0.05, transparent: true, opacity: 0.35, clippingPlanes: [CUT] }), oak: m('#a87b4f', 0.45), tank: m('#d9dcde', 0.5), mirror: m('#e6eaec', 0.05, 1),
     // the top floor (Apt 37 CGIs)
-    feature: m('#d4cabb', 0.9), kitchenK: m('#8d9092', 0.55), kitchenW: m('#d3d4d1', 0.5), rail: m('#bdb4a6', 0.6), frameW: m('#6e5442', 0.5), lvtT: m('#ffffff', 0.45, 0, { map: plankTexture({ base: '#d8c4a6', seed: 7 }) }), sisal: m('#ffffff', 1, 0, { map: weaveTexture({ base: '#a99479', size: 0.3, carpet: true }) }), quartz: m('#2a2b2d', 0.22), shadow: m('#0c0c0d', 0.8), oakP: m('#d8bf9c', 0.5), tvB: m('#060708', 0.08, 0.3),
+    feature: m('#cdc7bd', 0.9), kitchenK: m('#7f8386', 0.55), kitchenW: m('#b9bcbc', 0.5), walnut: m('#5d4434', 0.5), rail: m('#bdb4a6', 0.6), frameW: m('#6e5442', 0.5), lvtT: m('#ffffff', 0.45, 0, { map: plankTexture({ base: '#d8c4a6', seed: 7 }) }), sisal: m('#ffffff', 1, 0, { map: weaveTexture({ base: '#a99479', size: 0.3, carpet: true }) }), quartz: m('#2a2b2d', 0.22), shadow: m('#0c0c0d', 0.8), oakP: m('#d8bf9c', 0.5), tvB: m('#060708', 0.08, 0.3),
     splash: m('#ffffff', 0.18, 0, { map: tileTexture({ base: '#9b9d9d', grout: '#c4c4c1', w: 0.075, h: 0.3, nx: 8, ny: 2, gloss: true }) }),
     shag: m('#ffffff', 1, 0, { map: weaveTexture({ base: '#ece3d3', size: 0.06, carpet: true }) }), doorB: m('#17181a', 0.42), arch: m('#252a28', 0.55),
     led: new THREE.MeshStandardMaterial({ color: '#fff3dc', emissive: new THREE.Color('#ffd9a3'), emissiveIntensity: 1.8, clippingPlanes: [CUT] }),
@@ -78,7 +85,7 @@ function mats() {
     // the Specification & Finishes mood boards (A817): near-black painted wall below a black dado rail, white mounts in black frames,
     // a jute rug, black enamel pendants with filament bulbs
     bedWall: m('#a7af9d', 0.9),   // the deep sage above the bed panelling (Charlie, 19 Nov: the bedrooms want character, not white boxes)
-    darkWall: m('#ddd5c9', 0.9), mount: m('#f2efe8', 0.85), jute: m('#ffffff', 1, 0, { map: weaveTexture({ base: '#b59c76', size: 0.05, carpet: true }) }), enamel: m('#1b1c1e', 0.32, 0.25),
+    darkWall: m('#d5d0c8', 0.9), mount: m('#f2efe8', 0.85), jute: m('#ffffff', 1, 0, { map: weaveTexture({ base: '#b59c76', size: 0.05, carpet: true }) }), enamel: m('#1b1c1e', 0.32, 0.25),
     bulb: new THREE.MeshStandardMaterial({ color: '#fff4e0', emissive: new THREE.Color('#ffc978'), emissiveIntensity: 2.2, clippingPlanes: [CUT] }) };
   return MATS;
 }
@@ -130,6 +137,7 @@ export function buildPHFitout(units, F, FH, FM) {
     };
     const at = (L, W, face) => { const [x, z] = X(L, W); K.at(x, y0, z, D(face[0], face[1])); };
     const piece = (t, L, W, face, o = {}) => { const [x, z] = X(L, W), [fx, fz] = D(face[0], face[1]); pcs.push({ t, x, y: y0, z, fx, fz, plot: u.plot, ...o }); };
+    for (const [cl, cw] of [[0, 0], [T.len, 0], [0, T.wid], [T.len, T.wid]]) piece('corner', cl, cw, [0, 1], { L: cl, W: cw });   // the flat's frame in the model (for placing the photoreal cameras)
     // partitions, floors
     for (const [L0, W0, L1, W1] of T.walls) box(L0, W0, L1, W1, y0, y0 + wallH, 'wall');
     // the 1C's living room has a 45° chamfer at its street corner: its boards stop at that wall (a plain box poked out past it)
@@ -196,7 +204,7 @@ export function buildPHFitout(units, F, FH, FM) {
           piece('art', L, wf, s.face, { w: 0.5, h: 0.7, yc: 1.7, bw: (u.plot + i) % 3 });
         });
       } else if (!(T.gal || []).some(g => g.frames !== false)) piece('art', s.at[0] - s.face[0] * s.back, s.at[1] - s.face[1] * s.back, s.face, { w: 1.1, h: 0.8, yc: 1.55 });
-      const pa = T.fig || { '1B': [4.62, 3.45], '1C': [1.0, 4.8], '1A': [4.55, 3.95] }[u.type]; if (pa) { piece('plant', pa[0], pa[1], [0, 1], { big: true }); if (TOP) { at(pa[0], pa[1], [0, 1]); pot(K, { big: true }); } } }
+      const pa = T.fig || { '1B': [4.62, 3.45], '1C': [1.0, 4.8], '1A': [4.55, 3.95] }[u.type]; if (pa) { piece('plant', pa[0], pa[1], [0, 1], { big: true }); at(pa[0], pa[1], [0, 1]); K.put('potstone', new THREE.CylinderGeometry(0.24, 0.19, 0.42, 24), 0, 0.21, 0); } }   // a stone pot the photoreal renders grow into a real potted plant (every floor, as the CGI's palm)
     // ---- character (Charlie, 19 Nov: "so plain and white... give it more character, make it feel more homely"), from the A817
     // Specification & Finishes mood boards: a near-black wall below a black dado rail with a gallery of black-framed prints above,
     // black enamel pendants with filament bulbs over the table and the bed, black skirting
@@ -227,7 +235,7 @@ export function buildPHFitout(units, F, FH, FM) {
     for (const b of T.beds) pendant(b.at[0], b.at[1], 0.7);
     for (const w of T.walls) box(w[0] - 0.012, w[1] - 0.012, w[2] + 0.012, w[3] + 0.012, y0, y0 + 0.12, 'doorB');   // black skirting on the partitions
     if (T.tv) {   // the long pale-oak TV bench on the feature wall, the TV, a glowing egg lamp
-      const [ta, tb] = T.tv; box(ta, w0 + 0.01, tb, w0 + 0.43, y0 + 0.1, y0 + 0.44, 'oakP'); box(ta + 0.08, w0 + 0.05, tb - 0.08, w0 + 0.39, y0, y0 + 0.1, 'oakP');
+      const [ta, tb] = T.tv; box(ta, w0 + 0.01, tb, w0 + 0.43, y0 + 0.1, y0 + 0.44, 'walnut'); box(ta + 0.08, w0 + 0.05, tb - 0.08, w0 + 0.39, y0, y0 + 0.1, 'walnut');
       const tm = (ta + tb) / 2; box(tm - 0.62, w0 + 0.14, tm + 0.62, w0 + 0.17, y0 + 0.52, y0 + 1.22, 'tvB'); box(tm - 0.15, w0 + 0.1, tm + 0.15, w0 + 0.26, y0 + 0.44, y0 + 0.455, 'blackM'); box(tm - 0.02, w0 + 0.15, tm + 0.02, w0 + 0.17, y0 + 0.44, y0 + 0.53, 'blackM');
       { const [ex, ez] = X(ta + 0.2, w0 + 0.24), eg = new THREE.SphereGeometry(0.12, 20, 14); eg.scale(1, 0.78, 1); eg.translate(ex, y0 + 0.535, ez); add('glow', eg); }   // the egg lamp
     }
@@ -256,6 +264,10 @@ export function buildPHFitout(units, F, FH, FM) {
     { const [L, W] = T.diningR || T.dining; piece('dining', L, W, [1, 0]); }
     // bedrooms
     for (const b of T.beds) {
+      piece('bed', b.at[0], b.at[1], b.face);
+      { // a soft rug half under the foot of the bed (the bedrooms read as bare boxes, Charlie, 1 Dec: "just looks crap")
+        const fL = b.face[0], fW = b.face[1], cL = b.at[0] + fL * 0.75, cW = b.at[1] + fW * 0.75, hw = (b.w + 0.7) / 2, hd = 0.85;
+        if (fW) box(cL - hw, cW - hd, cL + hw, cW + hd, y0 + 0.01, y0 + 0.03, TOP ? 'shag' : 'jute'); else box(cL - hd, cW - hw, cL + hd, cW + hw, y0 + 0.01, y0 + 0.03, TOP ? 'shag' : 'jute'); }
       at(b.at[0], b.at[1], b.face); bed(K, { w: b.w, fab: 'linenGrey', throwM: 'charcoalF', pillow2: 'linen' });
       // the charcoal panelled wall behind the bed (Print House CGI)
       { const hL = b.at[0] - b.face[0] * 1.07, hW = b.at[1] - b.face[1] * 1.07;
@@ -319,6 +331,6 @@ export function buildPHFitout(units, F, FH, FM) {
   const K = KM;
   const grp = new THREE.Group(); grp.name = 'phFit' + F; grp.userData.pieces = pieces;
   for (const [k, list] of Object.entries(G)) { const g = mergeGeometries(finishUV(list, M[k]), false); if (!g) continue; const me = new THREE.Mesh(g, M[k]); me.castShadow = me.receiveShadow = k !== 'glass'; me.name = 'phfit_' + k; grp.add(me); }
-  for (const [k, list] of Object.entries(K.b)) { const g = mergeGeometries(list.map(x => (x.index ? x.toNonIndexed() : x)), false); if (!g || !FM[k]) continue; const me = new THREE.Mesh(g, FM[k]); me.castShadow = me.receiveShadow = true; me.name = 'phfurn_' + k; grp.add(me); }
+  for (const [k, list] of Object.entries(K.b)) { const g = mergeGeometries(list.map(x => (x.index ? x.toNonIndexed() : x)), false), fm = FM[k] || (k === 'potstone' ? FM.stone : null); if (!g || !fm) continue; const me = new THREE.Mesh(g, fm); me.castShadow = me.receiveShadow = true; me.name = 'phfurn_' + k; grp.add(me); }
   return grp;
 }
