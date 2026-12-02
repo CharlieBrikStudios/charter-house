@@ -8,11 +8,11 @@
 // local z = -v (v runs east into the garden), so the plan coordinates read straight across.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PH_SITE, PH_FH, PH_UNITS, PH_ROOF, PH_PLAN, PH_SIDE, phSide, phTopY } from './ph_data.js?v=1796290000';
-import { roomBox } from './building.js?v=1796290000';
-import { roomMaterial, tex } from './materials.js?v=1796290000';
-import { makeFlora, floraMaterials } from './flora.js?v=1796290000';
-import { groundAtRaw, obb } from './world.js?v=1796290000';
+import { PH_SITE, PH_FH, PH_UNITS, PH_ROOF, PH_PLAN, PH_SIDE, phSide, phTopY } from './ph_data.js?v=1796300000';
+import { roomBox } from './building.js?v=1796300000';
+import { roomMaterial, tex } from './materials.js?v=1796300000';
+import { makeFlora, floraMaterials } from './flora.js?v=1796300000';
+import { groundAtRaw, obb } from './world.js?v=1796300000';
 
 const FH = PH_FH, NF = 5;
 const WS = 0.515, WH = 2.035, WW = 2.372;  // window: bottom above the floor (450 brick + 65 sill), height, width (A817_T_302A)
@@ -809,6 +809,12 @@ export function buildPrintHouse(M, opts = {}) {
       const p = h.attributes.position; for (let k = 0; k < p.count; k++) { const lim = phTopY(p.getX(k), -p.getZ(k)) + 0.03; if (p.getY(k) > lim) p.setY(k, Math.max(lim, y + 0.1)); }
       h.computeVertexNormals(); return h;
     };
+    const cutTopS = (a0, b0, a1, b1, ya, yb) => {   // a side-block wall under the mansard, subdivided along its own axes
+      const h = new THREE.BoxGeometry(Math.max(0.01, a1 - a0), yb - ya, Math.max(0.01, b1 - b0), Math.max(1, Math.ceil((a1 - a0) / 0.12)), 1, Math.max(1, Math.ceil((b1 - b0) / 0.12)));
+      h.translate((a0 + a1) / 2, (ya + yb) / 2, -(b0 + b1) / 2); h.applyMatrix4(SIDEM);
+      const p = h.attributes.position; for (let k = 0; k < p.count; k++) { const lim = phTopY(p.getX(k), -p.getZ(k)) + 0.03; if (p.getY(k) > lim) p.setY(k, Math.max(lim, ya + 0.1)); }
+      h.computeVertexNormals(); return h;
+    };
     for (let f = 0; f < NF; f++) {
       const y = f * FH;
       slab.push(polySlab(QM, y - 0.25, y + 0.02), polySlab(QS, y - 0.25, y + 0.02));
@@ -816,7 +822,9 @@ export function buildPrintHouse(M, opts = {}) {
       for (const u of P.PW) list.push(box(u - 0.06, u < P.US ? P.C1 + 0.36 : 0.36, u + 0.06, D - 0.36, y, y + FH - 0.3));      // main block party walls
       const pw = sbox(0.36, S.PW - 0.06, S.S - 0.36, S.PW + 0.06, y, y + FH - 0.3);                                            // between the two 1As
       for (const g of list) walls.push(f === NF - 1 ? cutTop(g, y) : g);
-      walls.push(f === NF - 1 ? cutTop(pw, y) : pw);   // cut under the mansard too: on the top floor it stood up through the slates by Fletcher Street as a pale stub (Charlie, 26 Nov round 9: "these bits are sticking out")
+      // the side block is turned: cutting its wall by its world-axis bounding box made a slab about 2.6 m thick on the top
+      // floor, standing across the Plot 33 and 34 bedrooms (2 Dec). Cut it in its own frame instead.
+      walls.push(f === NF - 1 ? cutTopS(0.36, S.PW - 0.06, S.S - 0.36, S.PW + 0.06, y, y + FH - 0.3) : pw);   // cut under the mansard too: on the top floor it stood up through the slates by Fletcher Street as a pale stub (Charlie, 26 Nov round 9: "these bits are sticking out")
     }
     const sg = mergeGeometries(slab.map(g => g.index ? g.toNonIndexed() : g), false);
     { const p = sg.attributes.position, uv = sg.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 1.6, p.getZ(i) / 1.6); }   // oak boards at a real scale
