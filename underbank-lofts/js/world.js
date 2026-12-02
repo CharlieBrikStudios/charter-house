@@ -3,8 +3,8 @@
 // Terrain heights are estimates relative to Charter House's ground floor (61.77 m AOD).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CG_PAVE, HV_PAVE } from './data.js?v=1796250000';
-import { buildShopfronts } from './shopfronts.js?v=1796250000';
+import { CG_PAVE, HV_PAVE } from './data.js?v=1796260000';
+import { buildShopfronts } from './shopfronts.js?v=1796260000';
 
 // ------------------------------------------------------------------ terrain
 let TER = null, TH = null, TH_RAW = null;
@@ -684,6 +684,10 @@ export function buildWorld(W, M, base, forest, opts = {}) {
   // the little shop at the St Peter's Square end of St Petersgate Bridge is not there: the bridge runs out onto an open walkway into
   // the square (Charlie, 1 Dec: "at the end of the bridge there isn't a building... it's an open walkway into the square")
   W.bld = W.bld.filter(b => b.id !== 662462);
+  // Albion House: 12 flats on the corner plot by Winters, finished in 2026, where the map still has grass (Charlie, 2 Dec: "Yes, add
+  // it"). A plain four-storey brick block with a hipped slate roof until we have its drawings
+  // (only on the Stockport map: 374218 is a shop on the next corner; never on the Hyde map)
+  if (!W.bld.some(b => b.id === 9100001) && W.bld.some(b => b.id === 374218)) W.bld.push({ id: 9100001, p: [[-144.59, 45.41], [-161.37, 48.75], [-164.92, 40.79], [-160.04, 36.1]], h: 12.6, lv: 4, r: 'gable', s: 'flats', n: 'Albion House' });
   const group = new THREE.Group(); group.name = 'world';
   // ---- terrain with OSM ground cover (splat): paving / asphalt / grass / water + baked contact occlusion
   {
@@ -694,7 +698,7 @@ export function buildWorld(W, M, base, forest, opts = {}) {
     const span = (nx - 1) * T.cell;
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, groundAt(x, z) - 0.035); uv.setXY(i, (x - T.x0) / span, (z - T.z0) / span); }
     g.computeVertexNormals();
-    const splat = tex(base + (opts.splat || 'world_splat.png?v=1796250000'), { srgb: false, wrap: false });
+    const splat = tex(base + (opts.splat || 'world_splat.png?v=1796260000'), { srgb: false, wrap: false });
     splat.flipY = true;
     const mat = new THREE.MeshStandardMaterial({ map: M.paving.map, normalMap: M.paving.normalMap, roughness: 0.92, color: '#e6e0d8' });
     mat.onBeforeCompile = (sh) => {

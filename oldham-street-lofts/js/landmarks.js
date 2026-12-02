@@ -5,7 +5,7 @@
 // Built in each landmark's own frame (x = geographic east, z = geographic south) then rotated into site coordinates.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { boxUV } from './building.js?v=1796250000';
+import { boxUV } from './building.js?v=1796260000';
 
 const box = (x0, y0, z0, x1, y1, z1) => { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); return g; };
 
@@ -104,7 +104,7 @@ export function landmarkMaterials(tex, base) {
 }
 
 // ---------------------------------------------------------------- St Mary's Church
-export function buildStMarys(L, grassMat, { x = -75, z = -23, y = 4.2, rot = Math.PI / 4, clip = null, front = null, entry = null } = {}) {
+export function buildStMarys(L, grassMat, { x = -75, z = -23, y = 4.2, rot = Math.PI / 4, clip = null, front = null, entry = null, west = null } = {}) {
   const K = new Kit();
   const H0 = 0;  // church floor level in its frame
   // raised churchyard: grass plinth with a low sandstone retaining wall and coping. On the Churchgate side the wall follows the back
@@ -118,16 +118,36 @@ export function buildStMarys(L, grassMat, { x = -75, z = -23, y = 4.2, rot = Mat
   // entrance steps at the west corner, up from the pavement into the churchyard (Charlie, 19 Nov: "this bit of the wall
   // opens up as an entrance here to get in, with steps"): a 3 m gap in the wall, stone steps between sandstone cheeks,
   // capped piers either side and black handrails. entry.paveY: the pavement's world level at the corner
-  const E = front && entry ? (() => {
+  const E = front && entry && !west ? (() => {   // (replaced by the west entrance below when that is given)
     const a0 = -36, a1 = -33, bF = Math.min(bMax(a0), bMax(a0 + 1.5), bMax(a1)) + 0.7, pv = entry.paveY - y, top = H0 - 0.05;
     if (top - pv < 0.15) return null;   // the yard is not raised here: no steps needed
     const n = Math.ceil((top - pv) / 0.165), r = (top - pv) / n;
     return { a0, a1, bF, pv, n, r, bTop: bF - n * 0.3 };
   })() : null;
+  // and an open way in at the west end, in front of the tower door from the Market Place (Charlie, 1 Dec: "there should be an open
+  // entrance here to the church. Not a wall. Just need to be a little steps into the front of the church"): a 3.2 m gap in the
+  // west face on the tower's axis, stone steps up into the yard between the cut faces of the plinth. west.paveY: the square's level
+  // The way in faces the Market Place in front of the tower, from the tower's axis out to the Churchgate wall at the corner, in
+  // place of the old steps that came up from the Churchgate pavement beside it
+  const WS = front && west ? (() => { const pv = west.paveY - y, top = H0 - 0.05; if (top - pv < 0.12) return { n: 0, pv, r: 0 }; const n = Math.ceil((top - pv) / 0.16); return { n, pv, r: (top - pv) / n }; })() : null;
+  const WLO = -3.4, WHI = WS ? bMax(A0) + 0.7 : 0, westEnd = WS ? A0 + Math.max(1, WS.n) * 0.34 : -1e9;
+  const yard = (a, a1, yTop, bTo) => {   // a slice of the raised yard from the north side to bTo, with the west gap cut out of it
+    if (a < westEnd - 1e-6) { K.add('wall', box(a, -7, -22, a1, yTop, WLO)); if (bTo > WHI + 0.01) K.add('wall', box(a, -7, WHI, a1, yTop, bTo)); }
+    else K.add('wall', box(a, -7, -22, a1, yTop, bTo));
+  };
+  if (WS) {
+    for (let i = 0; i < WS.n; i++) {   // the treads: solid blocks, each a step higher going in, with a nosing
+      const t = WS.pv + (i + 1) * WS.r, a0s = A0 + i * 0.34;
+      K.add('sand', box(a0s, Math.min(WS.pv, t) - 1.2, WLO, westEnd, t - 0.05, WHI));
+      K.add('stone', box(a0s - 0.02, t - 0.05, WLO, westEnd, t, WHI));
+    }
+    // a capped sandstone pier at the north side of the way in
+    K.add('sand', box(A0 - 0.45, WS.pv - 0.3, WLO - 0.84, A0 + 0.4, H0 + 1.0, WLO)); K.add('stone', box(A0 - 0.52, H0 + 1.0, WLO - 0.92, A0 + 0.47, H0 + 1.16, WLO + 0.08));
+  }
   for (let a = A0; a < A1 - 1e-6; a += STEP) {
     const a1 = Math.min(A1, a + STEP), bm = Math.min(bMax(a), bMax(a1));
-    if (front && E && a >= E.a0 - 1e-6 && a1 <= E.a1 + 1e-6) { K.add('wall', box(a, -7, -22, a1, H0 - 0.05, E.bTop)); continue; }   // the yard stops behind the top step
-    if (front) { K.add('wall', box(a, -7, -22, a1, H0 - 0.05, bm + 0.7)); continue; }
+    if (front && E && a >= E.a0 - 1e-6 && a1 <= E.a1 + 1e-6) { yard(a, a1, H0 - 0.05, E.bTop); continue; }   // the yard stops behind the top step
+    if (front) { yard(a, a1, H0 - 0.05, bm + 0.7); continue; }
     K.add('wall', box(a, -7, -22, a1, H0 - 0.05, bm));
     K.add('sand', box(a, -7, bm, a1, H0 + 0.9, bm + 0.7)); K.add('stone', box(a - 0.02, H0 + 0.9, bm - 0.05, a1 + 0.02, H0 + 1.05, bm + 0.78));
   }
@@ -176,7 +196,11 @@ export function buildStMarys(L, grassMat, { x = -75, z = -23, y = 4.2, rot = Mat
     }
   }
   const bEast = bMax(A1), bWest = bMax(A0);
-  for (const [x0, z0, x1, z1] of [[-36, -22.7, 30, -22], [-36.7, -22.7, -36, bWest + 0.7], [30, -22.7, 30.7, bEast + 0.7]]) K.add('sand', box(x0, -7, z0, x1, H0 + 0.9, z1));
+  // the west face of the yard is open across the way in: its wall ran on in front of the steps, so from the Market Place it still
+  // read as one solid wall (Charlie, 1 Dec: "an open entrance here to the church. Not a wall")
+  const westWall = WS ? [[-36.7, -22.7, -36, WLO - 0.84], ...(bWest + 0.7 > WHI + 0.05 ? [[-36.7, WHI, -36, bWest + 0.7]] : [])] : [[-36.7, -22.7, -36, bWest + 0.7]];
+  for (const [x0, z0, x1, z1] of [[-36, -22.7, 30, -22], ...westWall, [30, -22.7, 30.7, bEast + 0.7]]) K.add('sand', box(x0, -7, z0, x1, H0 + 0.9, z1));
+  if (WS) K.add('stone', box(-36.78, H0 + 0.9, -22.8, -35.95, H0 + 1.05, WLO - 0.84));   // coping on the west wall up to the pier
   K.add('stone', box(-36.1, H0 + 0.9, -22.8, 30.1, H0 + 1.05, -22));
   // ---- west tower 7.6 m square, parapet at 26.5 m
   const tw = 3.8, tx0 = -30.2, tx1 = tx0 + 2 * tw, TH = 26.5;
@@ -334,8 +358,14 @@ export function buildMarketHallOSM(L, tex, base, poly, groundAt) {
     return [Math.min(...xs), Math.max(...xs)];
   };
   // 6 Nov, from the drone footage rectified: 3.65 m timber ground storey, glazing to 8.2 m, gables rising ~3.1 m (straight pitched, not vaulted)
-  const bw = 6.2, EAVE = 8.2, APEX = 11.3, GROUND = 3.65;
-  const zN = Math.min(...zsAll) + 0.5, strips = [];
+  // each glass range is two bays wide under one gable (Charlie, 1 Dec: "double the width... not double gable, one point at the
+  // top"): 12.4 m between the eaves, the same apex height, so a lower pitch; the end texture is two photographed bays under one top
+  const bw = 12.4, EAVE = 8.2, APEX = 11.3, GROUND = 3.65;
+  // the ranges start from the south-east corner of the hall, so the first one fills the whole east end facing the Market Place as
+  // one gable (from the far south-west corner, the sloping south side cut the first range short 40 m back: the black gap and the
+  // view inside the hall Charlie saw on 1 Dec)
+  const xMax = Math.max(...poly.map(p => p[0])), se = poly.filter(p => p[0] > xMax - 6).reduce((a, p) => (p[1] < a[1] ? p : a));
+  const zN = se[1] + 0.3, strips = [];
   for (let k = 0; k < 8; k++) {
     const z0 = zN + k * bw, z1 = z0 + bw; if (z1 > Math.max(...zsAll) - 0.2) break;
     const r0 = scan(z0 + 0.3), r1 = scan(z1 - 0.3); if (!r0 || !r1) break;
@@ -354,7 +384,7 @@ export function buildMarketHallOSM(L, tex, base, poly, groundAt) {
   const roofPos = [], roofUv = [];
   const quad = (P, U) => { for (const i of [0, 1, 2, 0, 2, 3]) { roofPos.push(...P[i]); roofUv.push(...U[i]); } };
   // gable ends: the real bays, rectified from the drone footage (a: the entrance with its red doors and lettering, b: a plain bay)
-  const endMat = (n) => new THREE.MeshStandardMaterial({ map: tex(base + `tex/mh_end_${n}.webp`, { wrap: false }), alphaTest: 0.5, roughness: 0.3, metalness: 0.1, side: THREE.DoubleSide, envMapIntensity: 0.8 });
+  const endMat = (n) => new THREE.MeshStandardMaterial({ map: tex(base + `tex/mh_end_w${n}.webp`, { wrap: false }), alphaTest: 0.5, roughness: 0.3, metalness: 0.1, side: THREE.DoubleSide, envMapIntensity: 0.8 });
   const ends = { a: [], b: [] };
   const xEmax = Math.max(...strips.map(s => s.xE)), entrance = new Set(strips.map((s, k) => [k, s.xE]).sort((p, q) => q[1] - p[1]).slice(0, 2).map(p => p[0]));
   strips.forEach((s, k) => {

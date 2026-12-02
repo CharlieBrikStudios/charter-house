@@ -4,9 +4,9 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { boxGeom, boxUV } from './building.js?v=1796250000';
-import { groundAt, letteringTexture } from './world.js?v=1796250000';
-import { makeFlora } from './flora.js?v=1796250000';
+import { boxGeom, boxUV } from './building.js?v=1796260000';
+import { groundAt, letteringTexture } from './world.js?v=1796260000';
+import { makeFlora } from './flora.js?v=1796260000';
 // split a flat shape into a fine even mesh (no edge longer than about L), so it can follow sloping ground: Churchgate climbs
 // past the play park, and a four-corner quad would cut through the slope and the grass under it would vanish into the
 // terrain. Every triangle is cut into the same n x n pattern, so shared edges split at the same points (no cracks).
@@ -74,6 +74,22 @@ function ribbon(curve, { off = 0, width = 6, y = 0.02, t0 = 0, t1 = 1, step = 1.
       idx.push(a, a + 1, a + w, a + 1, a + w + 1, a + w);
     }
   }
+  // a raised pavement gets a face down to the ground round all its edges, each wound to look outwards, so no black lip shows
+  // where its edge stands proud of the road with no kerb in front (Charlie, 1 Dec: "pavement is sticking out with the black lip")
+  if (y >= 0.08) {
+    const vtx = (i, j) => [pos[3 * (i * w + j)], pos[3 * (i * w + j) + 1], pos[3 * (i * w + j) + 2]];
+    const face = (P, Q, ox, oz) => {   // top edge P -> Q, outward (ox, oz)
+      const b = pos.length / 3, gp = groundY(P[0], P[2]) - 0.06, gq = groundY(Q[0], Q[2]) - 0.06;
+      pos.push(...P, Q[0], Q[1], Q[2], Q[0], gq, Q[2], P[0], gp, P[2]); uv.push(0, 0, 1, 0, 1, 0.1, 0, 0.1);
+      const ex = Q[0] - P[0], ez = Q[2] - P[2], nx = -ez, nz = ex;   // the normal of (P, Q, Qdown) for that winding
+      if (nx * ox + nz * oz >= 0) idx.push(b, b + 2, b + 1, b, b + 3, b + 2); else idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    };
+    for (let i = 0; i < n; i++) for (const j of [0, k]) {
+      const P = vtx(i, j), Q = vtx(i + 1, j), m = (j === 0 ? -1 : 1), c = vtx(i, j === 0 ? k : 0);
+      face(P, Q, (P[0] - c[0]) * m * m, (P[2] - c[2]) * m * m);
+    }
+    for (const [i, i2] of [[0, 1], [n, n - 1]]) for (let j = 0; j < k; j++) { const P = vtx(i, j), Q = vtx(i, j + 1), c = vtx(i2, j); face(P, Q, P[0] - c[0], P[2] - c[2]); }
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
@@ -100,6 +116,17 @@ function kerbStrip(outer, inner) {
   outer.forEach(([x, z], i) => { const [xi, zi] = inner[i], gy = groundY(x, z), gi = groundY(xi, zi);
     pos.push(x, gy, z, x, gy + 0.145, z, xi, gi + 0.145, zi);
     if (i < outer.length - 1) { const a = i * 3; tri(a, a + 3, a + 1); tri(a + 1, a + 3, a + 4); tri(a + 1, a + 4, a + 2); tri(a + 2, a + 4, a + 5); } });
+  // end caps (an open kerb end showed as a black notch at the end of a rounded corner, Charlie 1 Dec): the stone's profile closed at
+  // both ends, wound to face out along the kerb
+  const last = (outer.length - 1) * 3, nn = outer.length;
+  { const [xa, za] = outer[0], [xb, zb] = outer[1]; const b = pos.length / 3, gi = groundY(...inner[0]); pos.push(inner[0][0], gi, inner[0][1]);
+    const P = [0, 1, 2, b].map(q => [pos[3 * q], pos[3 * q + 1], pos[3 * q + 2]]), dx = xa - xb, dz = za - zb;
+    const cap = (a, bb, c) => { const u = [P[bb][0] - P[a][0], P[bb][1] - P[a][1], P[bb][2] - P[a][2]], v = [P[c][0] - P[a][0], P[c][1] - P[a][1], P[c][2] - P[a][2]], nx = u[1] * v[2] - u[2] * v[1], nz = u[0] * v[1] - u[1] * v[0]; const ids = [[0, 1, 2, 3][a] === 3 ? b : [0, 1, 2][a], bb === 3 ? b : bb, c === 3 ? b : c]; if (nx * dx + nz * dz >= 0) idx.push(...ids); else idx.push(ids[0], ids[2], ids[1]); };
+    cap(0, 1, 2); cap(0, 2, 3); }
+  { const [xa, za] = outer[nn - 1], [xb, zb] = outer[nn - 2]; const b = pos.length / 3, gi = groundY(...inner[nn - 1]); pos.push(inner[nn - 1][0], gi, inner[nn - 1][1]);
+    const ids = [last, last + 1, last + 2, b], P = ids.map(q => [pos[3 * q], pos[3 * q + 1], pos[3 * q + 2]]), dx = xa - xb, dz = za - zb;
+    const cap = (a, bb, c) => { const u = [P[bb][0] - P[a][0], P[bb][1] - P[a][1], P[bb][2] - P[a][2]], v = [P[c][0] - P[a][0], P[c][1] - P[a][1], P[c][2] - P[a][2]], nx = u[1] * v[2] - u[2] * v[1], nz = u[0] * v[1] - u[1] * v[0]; if (nx * dx + nz * dz >= 0) idx.push(ids[a], ids[bb], ids[c]); else idx.push(ids[a], ids[c], ids[bb]); };
+    cap(0, 1, 2); cap(0, 2, 3); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
   return g;
 }
@@ -347,6 +374,29 @@ export function buildContext(M, forest, { lampHeads = [], festoon = [] } = {}) {
   }
   B.add('paving', ribbon(C, { off: -(CW + 1.3), width: 2.6, y: 0.14, t0: 0.012, t1: tEnd, uvScale: 2.4 }));
   B.add('kerb', kerb(C, -CW, 0.012, tEnd));
+  // the Market Place end of Churchgate: the tarmac finishes in a round turning head, like a cul-de-sac, kerbed all round and paved
+  // round its sides, the paving easing down to the level of the square (Charlie, 1 Dec: "only paved around the end of the tarmac...
+  // like a cul-de-sac circle at the end of tarmac and surrounded by all paved on these side bits"); the old square end of tarmac
+  // stuck out into the square
+  {
+    const p0 = C.getPointAt(0), tg0 = C.getTangentAt(0), R0 = 6.0, cx = p0.x - tg0.x * 1.5, cz = p0.z - tg0.z * 1.5, base = Math.atan2(tg0.z, tg0.x);
+    const aJ = Math.asin(Math.min(0.99, CW / R0)), A = (f) => base + aJ + (Math.PI * 2 - 2 * aJ) * f;   // from the north road edge round the far side to the south one
+    const yardBox = (x, z) => x > p0.x + 0.5 && Math.abs(z - p0.z) > CW + 2.7;   // keep the outer paving off the churchyard and the pavements beside the road
+    { const g = new THREE.CircleGeometry(R0 + 0.02, 72); g.rotateX(-Math.PI / 2); g.translate(cx, 0, cz); const q = g.attributes.position;
+      for (let i = 0; i < q.count; i++) q.setY(i, groundY(q.getX(i), q.getZ(i)) + 0.03);
+      const uv = new Float32Array(q.count * 2); for (let i = 0; i < q.count; i++) { uv[2 * i] = q.getX(i) / 8; uv[2 * i + 1] = q.getZ(i) / 8; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.computeVertexNormals(); B.add('asphalt', g); }
+    const N = 80, outer = [], inner = [];
+    for (let i = 0; i <= N; i++) { const a = A(i / N); outer.push([cx + Math.cos(a) * R0, cz + Math.sin(a) * R0]); inner.push([cx + Math.cos(a) * (R0 + 0.15), cz + Math.sin(a) * (R0 + 0.15)]); }
+    B.add('kerb', kerbStrip(outer, inner));
+    // the paving ring: level at kerb height for 4 m, then down to the square over the last metre
+    const rings = [[R0 + 0.14, 0.14], [R0 + 4.0, 0.14], [R0 + 5.0, 0.02]], pos = [], uv = [], idx = [];
+    for (let i = 0; i <= N; i++) { const a = A(i / N);
+      for (const [r0, yy] of rings) { let r = r0; while (r > R0 + 0.3 && yardBox(cx + Math.cos(a) * r, cz + Math.sin(a) * r)) r -= 0.2; const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; pos.push(x, groundY(x, z) + yy, z); uv.push(x / 2.4, z / 2.4); }
+      if (i < N) for (let j = 0; j < rings.length - 1; j++) { const a0 = i * 3 + j; idx.push(a0, a0 + 3, a0 + 1, a0 + 1, a0 + 3, a0 + 4); } }
+    const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); pg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); pg.setIndex(idx); pg.computeVertexNormals();
+    if (pg.attributes.normal.getY(0) < 0) { for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; } pg.setIndex(idx); pg.computeVertexNormals(); }
+    B.add('paving', pg);
+  }
   const hE = at(H, 33), hSe = at(H, 4.1), hSw = at(H, 3.9);   // each side starts where its rounded corner ends (below)
   B.add('paving', ribbon(H, { off: -(3.2 + 1.25), width: 2.5, y: 0.14, t0: hSe, t1: hE, uvScale: 2.4 }));
   B.add('paving', ribbon(H, { off: (3.2 + 1.25), width: 2.5, y: 0.14, t0: hSw, t1: at(H, 5.9), uvScale: 2.4 }));   // to the back of the Churchgate pavement; the rest is one paved area (below)
@@ -505,7 +555,9 @@ export function buildContext(M, forest, { lampHeads = [], festoon = [] } = {}) {
     // bollards where the pedestrianised Market Place begins: one row across each street that runs either side of the Market
     // Hall, closer to the hall, not across Churchgate in front of St Mary's (Charlie, 23 Nov: "the bollards aren't here...
     // this is pedestrianised, these two streets here")
-    for (const [cx, cz, dx, dz, hw] of [[-151.5, 0.7, -3, 1, 2.6], [-159, -18.4, 1, 0.03, 2.6]]) {
+    // and a third row closing the old cut-through between the buildings and the churchyard grass, south of the Market Place (Charlie,
+    // 1 Dec: "these bollards here need to block this off"; the two rows above stay)
+    for (const [cx, cz, dx, dz, hw] of [[-151.5, 0.7, -3, 1, 2.6], [-159, -18.4, 1, 0.03, 2.6], [-144.8, -23.0, 0, 1, 5.2]]) {
       const L2 = Math.hypot(dx, dz), tx = dx / L2, tz = dz / L2;
       for (let off = -hw + 0.4; off <= hw - 0.39; off += 1.4) {
         const x = cx - tz * off, z = cz + tx * off, gy = groundY(x, z);
@@ -900,6 +952,21 @@ export function buildContext(M, forest, { lampHeads = [], festoon = [] } = {}) {
       const e = pts[pts.length - 1]; pts.push(V(e.x, T3.g0 + 0.6, e.z - 1.5), V(e.x, T3.g0 + 0.55, e.z - 2.8));
       tubeSlide(pts, 220);
     }
+    // each slide starts from a short grated landing off its tower's deck, with mesh sides, so it is reached from the tower (Charlie,
+    // 1 Dec: "that slide is just floating with no access, this needs to be connected to this piece of the playground"); the slide
+    // tops stood a little way off the towers and the spiral a metre out in the air
+    const landing = (T, deck, sx, sz) => {
+      const dx = sx - T.cx, dz = sz - T.cz, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, px = -uz, pz = ux, y = T.g0 + deck;
+      const s0 = T.rad(deck) * 0.9, s1 = L + 0.3, P = (s, o, yy = y) => V(T.cx + ux * s + px * o, yy, T.cz + uz * s + pz * o);
+      const d = new THREE.BoxGeometry(s1 - s0, 0.08, 1.1); d.rotateY(Math.atan2(-uz, ux)); const m = P((s0 + s1) / 2, 0, y - 0.05); d.translate(m.x, m.y, m.z); B.add(grate, d);
+      for (const o of [-0.57, 0.57]) {
+        bar(P(s0, o, y + 1.0), P(s1 - 0.35, o, y + 1.0), 0.06, 0.06, pale); bar(P(s1 - 0.35, o, y + 1.0), P(s1 - 0.35, o, y), 0.06, 0.06, pale);
+        for (let s = s0 + 0.1; s < s1 - 0.4; s += 0.1) bar(P(s, o, y + 0.02), P(s, o, y + 0.98), 0.012, 0.012, dark);
+        const foot = P(s1 - 0.35, o * 1.6, 0); foot.y = groundY(foot.x, foot.z); tube(P(s1 - 0.35, o * 0.5, y - 0.08), foot, 0.06, pale, 10);   // a leg under it
+      }
+    };
+    landing(T0, 6.2, 14.3, -28.9); landing(T0, 4.0, 16.1, -27.1); landing(T2, 4.0, 9.5, -39.0); landing(T1, 6.0, 27.0, -23.9);
+    { const R = T3.rad(3) + 1.0; landing(T3, 6.0, T3.cx + Math.cos(Math.PI / 2) * R, T3.cz + Math.sin(Math.PI / 2) * R); }
     // the long sinuous concrete seat down the west side
     sweep(new THREE.CatmullRomCurve3([[2.7, -16.6], [3.5, -21.5], [2.9, -26.5], [3.6, -31.5], [2.8, -36.5], [3.4, -41.2]].map(([x, z]) => V(x, groundY(x, z) + 0.05, z))), [[-0.32, 0], [0.32, 0], [0.32, 0.46], [-0.32, 0.46], [-0.32, 0]], 140, concrete);
     // flush trampolines, the inclusive roundabout, the basket swing on its red arch

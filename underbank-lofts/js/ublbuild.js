@@ -9,10 +9,10 @@
 // Heights in metres above the converted building's lower ground floor (+52.00 m AOD).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { UBL_SITE, UBL_UNITS, UBL_LEVELS, UBL_EXT_LEVELS } from './ubl_data.js?v=1796250000';
-import { roomBox } from './building.js?v=1796250000';
-import { roomMaterial } from './materials.js?v=1796250000';
-import { insetPoly } from './world.js?v=1796250000';
+import { UBL_SITE, UBL_UNITS, UBL_LEVELS, UBL_EXT_LEVELS } from './ubl_data.js?v=1796260000';
+import { roomBox } from './building.js?v=1796260000';
+import { roomMaterial } from './materials.js?v=1796260000';
+import { insetPoly } from './world.js?v=1796260000';
 
 const NF = 5;
 // the main roof's Velux rooflights as built: [u, v, downhill u, downhill v] in the plan frame (ublfit.js opens the ceilings under them)
@@ -333,7 +333,18 @@ export function buildUBL(M, opts = {}) {
         put('veluxFrame', W + 2 * fw, 0.09, fw, 0.05, 0, L / 2 + fw / 2); put('veluxFrame', W + 2 * fw, 0.09, fw, 0.05, 0, -L / 2 - fw / 2);
         put('veluxFrame', fw, 0.09, L, 0.05, W / 2 + fw / 2, 0); put('veluxFrame', fw, 0.09, L, 0.05, -W / 2 - fw / 2, 0);
         put('veluxFlash', W + 0.3, 0.02, 0.22, 0.012, 0, -L / 2 - fw - 0.1);   // lead apron under the bottom edge
-        put('rooflight', W, 0.03, L, 0.07);                                    // the glass, a little below the frame top
+        // built as the Print House rooflights (Charlie, 2 Dec: "the windows still need to be improved on the Veluxes... check the
+        // Print House ones for reference"): a twin pair split by a dark mullion, the same glossy glass as every window, and white
+        // sashes and a pale lining seen through it, so each reads as a real window and not a dark square
+        put('rlBack', W, 0.02, L, 0.025);                                      // the pale lining under the glass
+        for (const sg of [-1, 1]) {
+          put('frame', W, 0.03, 0.075, 0.05, 0, sg * (L / 2 - 0.0375));        // white sash head and foot
+          put('frame', 0.075, 0.03, L, 0.05, sg * (W / 2 - 0.0375), 0);        // white sash sides
+          put('frame', W / 2 - 0.06, 0.03, 0.05, 0.05, sg * (W / 4 + 0.015), L / 2 - 0.34);   // the vent bar near the head of each pane
+        }
+        put('frame', 0.15, 0.03, L, 0.05, 0, 0);                               // white sash mullion
+        put('veluxFrame', 0.09, 0.09, L, 0.05, 0, 0);                          // dark aluminium mullion between the pair
+        put('glass', W, 0.012, L, 0.072);                                      // the glass, a little below the frame top
         put('veluxFlash', W + 0.26, 0.05, 0.12, 0.06, 0, L / 2 + fw + 0.05);   // the top cover over the head of the frame
         if (record) UBL_VELUX.push([P.x, P.z, dn.x, dn.z]);   // centre (u, v) and the downhill way in plan, for the rooms under them
       }
@@ -490,7 +501,7 @@ export function buildUBL(M, opts = {}) {
     // from the garden wall's pavement to the far corner, dropped to meet the old pavement at the garden end
     {
       const P0 = [-2.54, -9.47], P1 = [4.86, -11.8], Lf = Math.hypot(P1[0] - P0[0], P1[1] - P0[1]), d = [(P1[0] - P0[0]) / Lf, (P1[1] - P0[1]) / Lf], n = [d[1], -d[0]];
-      const ang = Math.atan2(-d[1], d[0]), gl = (u, v) => groundAt(...tw(u, v)) - y0, s0 = -0.8, s1 = Lf + 1.2, W = 2.0, step = 0.5;
+      const ang = Math.atan2(-d[1], d[0]), gl = (u, v) => groundAt(...tw(u, v)) - y0, s0 = -0.8, s1 = Lf + 4.9, W = 2.0, step = 0.5;   // on past the corner, across the lane mouth, to the next pavement (Charlie, 2 Dec: "that pavement should run in line with the wall")
       for (let s = s0; s < s1 - 1e-3; s += step) {
         const sa = s, sb = Math.min(s1, s + step), sm = (sa + sb) / 2, rise = 0.11 * Math.min(1, Math.max(0.15, (sm - s0) / 1.4));
         const cu = P0[0] + d[0] * sm, cv = P0[1] + d[1] * sm, g0 = gl(cu + n[0] * W / 2, cv + n[1] * W / 2);
@@ -518,6 +529,7 @@ export function buildUBL(M, opts = {}) {
     frame: std({ color: '#ede9e1', roughness: 0.5 }), door: std({ color: '#1f2224', roughness: 0.4 }),
     glass: M.glass || new THREE.MeshPhysicalMaterial({ color: '#242c33', roughness: 0.05, metalness: 0.1, envMapIntensity: 1.3, transparent: true, opacity: 0.5, clearcoat: 1, clippingPlanes: clip }),   // the Charter House and Print House glass: glossy, the street mirrored in it (Charlie, 1 Dec: "put a shine on these windows so you're not seeing straight in")
     slate: M.slate || M.cSlate, roofLead: std({ map: leadTexture(), color: '#ffffff', roughness: 0.55, metalness: 0.12 }),   // milled lead with wood-cored rolls every 0.6 m (it was a flat grey: "improve this little roof texture", Charlie, 1 Dec)
+    rlBack: std({ color: '#dcd6cc', roughness: 0.85 }),   // the lining seen through a rooflight's glass
     rooflight: new THREE.MeshStandardMaterial({ color: '#2a3036', roughness: 0.2, metalness: 0, clippingPlanes: clip }),   // dark glass with only the soft dielectric sheen (the scene's sky map ignores envMapIntensity, so any metalness mirrored it as a flat blue square)
     veluxFlash: std({ color: '#5d6267', roughness: 0.7, metalness: 0.2 }),   // dark grey glass: the clear-coated pane mirrored the sky as bright blue squares
     veluxFrame: std({ color: '#5a6067', roughness: 0.42, metalness: 0.5 }),   // grey aluminium, reads against the slate

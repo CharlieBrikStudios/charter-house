@@ -8,11 +8,11 @@
 // local z = -v (v runs east into the garden), so the plan coordinates read straight across.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PH_SITE, PH_FH, PH_UNITS, PH_ROOF, PH_PLAN, PH_SIDE, phSide, phTopY } from './ph_data.js?v=1796250000';
-import { roomBox } from './building.js?v=1796250000';
-import { roomMaterial, tex } from './materials.js?v=1796250000';
-import { makeFlora, floraMaterials } from './flora.js?v=1796250000';
-import { groundAtRaw, obb } from './world.js?v=1796250000';
+import { PH_SITE, PH_FH, PH_UNITS, PH_ROOF, PH_PLAN, PH_SIDE, phSide, phTopY } from './ph_data.js?v=1796260000';
+import { roomBox } from './building.js?v=1796260000';
+import { roomMaterial, tex } from './materials.js?v=1796260000';
+import { makeFlora, floraMaterials } from './flora.js?v=1796260000';
+import { groundAtRaw, obb } from './world.js?v=1796260000';
 
 const FH = PH_FH, NF = 5;
 const WS = 0.515, WH = 2.035, WW = 2.372;  // window: bottom above the floor (450 brick + 65 sill), height, width (A817_T_302A)
@@ -300,9 +300,11 @@ export function buildPrintHouse(M, opts = {}) {
     if (e.len > 1.2) skin(e, holes, 0, R.KNEE - 0.16);
     { // precast stone band, broken at any window it would cross: it ran across the glass of the taller windows (Charlie, 27 Nov
       // round 10: "there's this white band line going through all the windows... white bar, get rid of that")
-      const cut = (ops.get(e) || []).filter(o => o.y0 < TF + 0.525 && o.y1 > TF + 0.45).map(o => [o.a - 0.06, o.b + 0.06]).sort((x, y) => x[0] - y[0]);
-      let s0b = -0.03; for (const [ca, cb] of cut) { if (ca > s0b + 0.05) ebox(e, s0b, ca, -0.02, 0.045, TF + 0.45, TF + 0.525, 'sill'); s0b = Math.max(s0b, cb); }
-      if (e.len + 0.03 > s0b + 0.05) ebox(e, s0b, e.len + 0.03, -0.02, 0.045, TF + 0.45, TF + 0.525, 'sill'); }
+      // 150 mm deep, 60 mm proud: at 75 mm it was thinner than a pixel from the street and broke into white dashes that jittered and
+      // flashed as the view moved (Charlie, 1 Dec: "these floors still splashing... as you move around... jitter and flash")
+      const cut = (ops.get(e) || []).filter(o => o.y0 < TF + 0.6 && o.y1 > TF + 0.45).map(o => [o.a - 0.06, o.b + 0.06]).sort((x, y) => x[0] - y[0]);
+      let s0b = -0.03; for (const [ca, cb] of cut) { if (ca > s0b + 0.05) ebox(e, s0b, ca, -0.02, 0.06, TF + 0.45, TF + 0.6, 'sill'); s0b = Math.max(s0b, cb); }
+      if (e.len + 0.03 > s0b + 0.05) ebox(e, s0b, e.len + 0.03, -0.02, 0.06, TF + 0.45, TF + 0.6, 'sill'); }
     ebox(e, -0.03, e.len + 0.03, -0.02, 0.07, R.KNEE - 0.16, R.KNEE - 0.07, 'brick');   // projecting brick course
     if (bays.length > 1) {
       const piers = [bays[0][0] - 0.276, ...bays.slice(1).map((q, i) => (bays[i][1] + q[0]) / 2), bays[bays.length - 1][1] + 0.276].filter(x => x > 0.15 && x < e.len - 0.15);
@@ -337,7 +339,14 @@ export function buildPrintHouse(M, opts = {}) {
       for (let x = gx0; x < gx1; x += G) for (let z = gz0; z < gz1; z += G) {
         const C = clipBox(Q, x, z, x + G, z + G); if (C.length < 3) continue;
         let tris; try { tris = THREE.ShapeUtils.triangulateShape(C.map(([u, v]) => V2(u, v)), []); } catch (e2) { continue; }
-        for (const t of tris) for (const k of t) { const q = C[k], y = hAt(q); pos.push(q[0], y, -q[1]); uvs.push(q[0] / 2.6, q[1] / 2.6); }
+        // slate courses run parallel to the nearest eave (plan UVs laid them across the hips and down some slopes, so the roof read as
+        // lines, not slates: Charlie, 1 Dec, "looks like it's all lined instead of tiles")
+        for (const t of tris) {
+          const cq = [(C[t[0]][0] + C[t[1]][0] + C[t[2]][0]) / 3, (C[t[0]][1] + C[t[1]][1] + C[t[2]][1]) / 3];
+          let ei = 0, bd = 1e9; for (let i = 0; i < Q.length; i++) { const dd = segD(cq, Q[i], Q[(i + 1) % Q.length]); if (dd < bd) { bd = dd; ei = i; } }
+          const ea = Q[ei], eb = Q[(ei + 1) % Q.length], el = Math.hypot(eb[0] - ea[0], eb[1] - ea[1]) || 1, ex = (eb[0] - ea[0]) / el, ez = (eb[1] - ea[1]) / el;
+          for (const k of t) { const q = C[k], y = hAt(q); pos.push(q[0], y, -q[1]); uvs.push(((q[0] - ea[0]) * ex + (q[1] - ea[1]) * ez) / 2.6, Math.abs(-(q[0] - ea[0]) * ez + (q[1] - ea[1]) * ex) / Math.cos(10 * Math.PI / 180) / 2.6); }
+        }
       }
       const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); pg.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); pg.computeVertexNormals();
       { const nn = pg.attributes.normal; let up = 0; for (let k = 0; k < nn.count; k++) up += nn.getY(k); if (up < 0) { const ar = pg.attributes.position.array; for (let k = 0; k < ar.length; k += 9) for (let c = 0; c < 3; c++) { const t = ar[k + 3 + c]; ar[k + 3 + c] = ar[k + 6 + c]; ar[k + 6 + c] = t; } const ua = pg.attributes.uv.array; for (let k = 0; k < ua.length; k += 6) for (let c = 0; c < 2; c++) { const t = ua[k + 2 + c]; ua[k + 2 + c] = ua[k + 4 + c]; ua[k + 4 + c] = t; } pg.computeVertexNormals(); } }

@@ -5,7 +5,7 @@
 // ground (1 m LiDAR). Anything that would fall inside the Print House's walled plot, Seaton House or its forecourt is left out.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { makeFlora } from './flora.js?v=1796250000';
+import { makeFlora } from './flora.js?v=1796260000';
 
 const inPoly = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
 
@@ -52,14 +52,32 @@ export function buildPHStreets(M, roads, groundAt, { centre, radius = 85, keepOu
       });
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
       if (g.attributes.normal.getY(0) < 0) { const ix = g.index; for (let q = 0; q < ix.count; q += 3) { const t = ix.getX(q + 1); ix.setX(q + 1, ix.getX(q + 2)); ix.setX(q + 2, t); } g.computeVertexNormals(); }
-      add(k, g); run = [];
+      add(k, g);
+      // a raised strip (the pavements) gets a face down to the ground round its edges, wound to look outwards, so its edge never shows
+      // as a black lip over the road where no kerb runs in front of it (Charlie, 1 Dec: "the pavement is still messed up here")
+      if (lift >= 0.06) {
+        const V = (i, c) => [pos[3 * (i * rw + c)], pos[3 * (i * rw + c) + 1], pos[3 * (i * rw + c) + 2]], sp = [], si = [];
+        const face = (P, Q, ox, oz) => { const b = sp.length / 3, gp = groundAt(P[0], P[2]) - 0.05, gq = groundAt(Q[0], Q[2]) - 0.05; sp.push(...P, ...Q, Q[0], gq, Q[2], P[0], gp, P[2]);
+          const ex = Q[0] - P[0], ez = Q[2] - P[2]; if (ez * ox - ex * oz >= 0) si.push(b, b + 1, b + 2, b, b + 2, b + 3); else si.push(b, b + 2, b + 1, b, b + 3, b + 2); };
+        const L = run.length - 1;
+        for (let i = 0; i < L; i++) for (const c of [0, nc]) { const P = V(i, c), Q = V(i + 1, c), O = V(i, nc - c); face(P, Q, P[0] - O[0], P[2] - O[2]); }
+        for (const [i, i2] of [[0, 1], [L, L - 1]]) for (let c = 0; c < nc; c++) { const P = V(i, c), Q = V(i, c + 1), O = V(i2, c); face(P, Q, P[0] - O[0], P[2] - O[2]); }
+        const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(sp.length / 3 * 2), 2)); sg.setIndex(si); sg.computeVertexNormals(); add(k, sg);
+      }
+      run = [];
     };
     for (const p of S) { const x = p.x - p.tz * off, z = p.z + p.tx * off; if (test && (blocked(x, z) || inBld(x, z))) flush(); else run.push(p); }
     flush();
   };
   const kerb = (S, off, side, me, pad = 0.1, force = false) => {   // a granite kerb: its face towards the road and a 0.15 m top
     const pos = [], idx = [], back = []; let n = 0;
-    const flush = () => { if (n >= 2) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos.splice(0), 3)); g.setIndex(idx.splice(0)); g.computeVertexNormals(); add('kerb', g);
+    const flush = () => { if (n >= 2) {
+      // end caps: the open end of a kerb run showed as a black notch (Charlie, 1 Dec); its profile closed, facing out along the run
+      for (const [e, e2] of [[0, 1], [n - 1, n - 2]]) { const b = pos.length / 3, P = (q) => [pos[3 * q], pos[3 * q + 1], pos[3 * q + 2]], o0 = P(e * 3), o1 = P(e2 * 3), ib = P(e * 3 + 2);
+        pos.push(ib[0], o0[1], ib[2]); const ids = [e * 3, e * 3 + 1, e * 3 + 2, b], Pt = ids.map(P), dx = o0[0] - o1[0], dz = o0[2] - o1[2];
+        for (const [a, bb, c] of [[0, 1, 2], [0, 2, 3]]) { const u = [Pt[bb][0] - Pt[a][0], Pt[bb][1] - Pt[a][1], Pt[bb][2] - Pt[a][2]], v = [Pt[c][0] - Pt[a][0], Pt[c][1] - Pt[a][1], Pt[c][2] - Pt[a][2]], nx = u[1] * v[2] - u[2] * v[1], nz = u[0] * v[1] - u[1] * v[0];
+          if (nx * dx + nz * dz >= 0) idx.push(ids[a], ids[bb], ids[c]); else idx.push(ids[a], ids[c], ids[bb]); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos.splice(0), 3)); g.setIndex(idx.splice(0)); g.computeVertexNormals(); add('kerb', g);
       if (!force) kerbBacks.push({ name: me && me.r ? me.r.n || '' : '', pts: back.slice() }); } pos.length = 0; idx.length = 0; back.length = 0; n = 0; };
     for (const p of S) {
       const x = p.x - p.tz * off, z = p.z + p.tx * off, x2 = p.x - p.tz * (off + side * 0.15), z2 = p.z + p.tx * (off + side * 0.15);
