@@ -4,10 +4,10 @@
 // Built in the sheet frame (local x = s along Syddall Street, z = t back from the frontage), inside the model's transform.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CUT } from './materials.js?v=1796240000';
-import { plankTexture, weaveTexture, tileTexture, finishUV } from './finishes.js?v=1796240000';
-import { Kit, sofa, armchair, bed, bedside, kitchen, chair, diningTable, coffeeTable, rug } from './furniture.js?v=1796240000';
-import { OSL_KEAST } from './osl_data.js?v=1796240000';
+import { CUT } from './materials.js?v=1796250000';
+import { plankTexture, weaveTexture, tileTexture, finishUV } from './finishes.js?v=1796250000';
+import { Kit, sofa, armchair, bed, bedside, kitchen, chair, diningTable, coffeeTable, rug } from './furniture.js?v=1796250000';
+import { OSL_KEAST } from './osl_data.js?v=1796250000';
 
 let MATS = null;
 function mats() {
@@ -43,9 +43,9 @@ const C1 = { walls: [[57.374, 12.28, 57.48, 12.474], [57.374, 13.074, 57.48, 15.
     [59.005, 13.603, 59.12, 15.95], [59.799, 13.03, 59.932, 13.515], [60.593, 12.941, 63.0, 13.03],
     [61.0, 12.06, 61.08, 12.19], [61.0, 12.8, 61.08, 12.941], [61.83, 12.06, 61.91, 12.941]],
   tile: [[57.48, 13.603, 59.005, 15.95]], carpet: [[59.12, 13.603, 63.0, 15.95], [59.932, 13.03, 63.0, 13.603]],
-  lvt: [[53.3, 12.28, 57.374, 15.95], [57.48, 12.28, 59.799, 13.515], [59.005, 12.042, 59.887, 12.28], [59.799, 12.06, 63.0, 12.941]],
-  bath: { r: [57.48, 13.603, 59.005, 15.95], shower: 'T1W' }, kitchen: { s: [53.3, 56.132], t: 12.58, face: [0, 1], sinkF: 0.82, hobF: 0.45 },
-  sofa: { at: [55.5, 14.57], face: [1, 0], len: 1.7 }, coffee: [56.29, 14.6], dining: [54.3, 14.0],
+  lvt: [[52.744, 12.28, 57.374, 15.95], [57.48, 12.28, 59.799, 13.515], [59.005, 12.042, 59.887, 12.28], [59.799, 12.06, 63.0, 12.941]],
+  bath: { r: [57.48, 13.603, 59.005, 15.95], shower: 'T1W' }, kitchen: { s: [52.744, 55.962], t: 12.58, face: [0, 1], sinkF: 0.82, hobF: 0.45 },
+  sofa: { at: [55.244, 14.57], face: [1, 0], len: 1.7 }, coffee: [56.142, 14.6], dining: [53.88, 14.0],
   beds: [{ at: [61.56, 15.0], face: [0, -1], w: 1.4 }] };
 // the 1D (plot 24, top floor): as the 1C, but the corner room over the plant room is the flat's own: a utility room and a bedroom alcove
 // with the wardrobe, lit by the corner window; the hall and bathroom sit further east (A830_C_212G)
@@ -53,9 +53,9 @@ const D1 = { walls: [[58.238, 12.28, 58.362, 12.474], [58.238, 13.074, 58.362, 1
     [58.362, 13.497, 58.609, 13.585], [59.402, 13.497, 59.87, 13.585], [59.993, 12.236, 61.299, 12.324], [61.299, 10.56, 61.413, 11.398]],
   tall: [[61.45, 10.6, 62.67, 11.13]],
   tile: [[58.362, 13.585, 59.87, 15.95], [60.39, 10.56, 61.299, 12.236]], carpet: [[59.993, 12.324, 63.0, 15.95], [61.413, 10.56, 63.0, 12.324]],
-  lvt: [[53.3, 12.28, 58.238, 15.95], [58.362, 12.28, 59.87, 13.497], [59.005, 12.042, 59.887, 12.28]],
-  bath: { r: [58.362, 13.585, 59.87, 15.95], shower: 'T1W' }, kitchen: { s: [53.3, 56.132], t: 12.58, face: [0, 1], sinkF: 0.82, hobF: 0.45 },
-  sofa: { at: [56.04, 14.57], face: [1, 0], len: 1.8 }, coffee: [56.9, 14.6], dining: [54.4, 14.2],
+  lvt: [[52.744, 12.28, 58.238, 15.95], [58.362, 12.28, 59.87, 13.497], [59.005, 12.042, 59.887, 12.28]],
+  bath: { r: [58.362, 13.585, 59.87, 15.95], shower: 'T1W' }, kitchen: { s: [52.744, 55.962], t: 12.58, face: [0, 1], sinkF: 0.82, hobF: 0.45 },
+  sofa: { at: [55.858, 14.57], face: [1, 0], len: 1.8 }, coffee: [56.835, 14.6], dining: [53.994, 14.2],
   beds: [{ at: [61.65, 15.0], face: [0, -1], w: 1.4 }] };
 
 export function buildOSLFitout(units, F, FH, FM, houseFloors = [0, 0, 0]) {

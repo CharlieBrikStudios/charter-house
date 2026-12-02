@@ -7,22 +7,23 @@
 // which is the engine's plan frame with u = s, v = -t.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { OSL_SITE, OSL_FH, OSL_UNITS, OSL_KEAST } from './osl_data.js?v=1796240000';
-import { roomBox } from './building.js?v=1796240000';
-import { roomMaterial } from './materials.js?v=1796240000';
-import { insetPoly, polyArea } from './world.js?v=1796240000';
-import { makeFlora } from './flora.js?v=1796240000';
+import { OSL_SITE, OSL_FH, OSL_UNITS, OSL_KEAST } from './osl_data.js?v=1796250000';
+import { roomBox } from './building.js?v=1796250000';
+import { roomMaterial } from './materials.js?v=1796250000';
+import { insetPoly, polyArea } from './world.js?v=1796250000';
+import { makeFlora } from './flora.js?v=1796250000';
 
 const FH = OSL_FH, NF = 3;
 const HW = 4.137, HD = 11.17;                   // house plot width and depth
 const B0 = 37.23, B1 = 63.23, FR = 7.96;        // the block: front range s B0..B1, depth FR
 const WS = 52.98, WT = 16.17;                   // the Oldham Street wing: s WS..B1, t 0..WT
+const WP = 52.329, WJ = 11.90;                  // construction GA: the corner flats (12, 18, 24) are 10.9 m outside (11,015 overall) and step out west of the core from t WJ
 const CH0 = 61.4, CHT = 1.93;                   // the chamfered corner
 const WK = 1.52;                                // walkway depth
 const EAV = 3 * FH + 0.2;                       // top of the brickwork
 const BAYS = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(k => 38.88 + k * 2.574);
 const EBAYS = [4.372, 6.733, 9.096, 11.454, 13.814];   // Oldham Street windows: centres off the construction GA plans (A830_C_210L/211H/212G), 1.36 m wide
-export const OSL_OUTLINE = [[B0, 0], [CH0, 0], [B1, CHT], [B1, WT], [WS, WT], [WS, FR], [B0, FR]];
+export const OSL_OUTLINE = [[B0, 0], [CH0, 0], [B1, CHT], [B1, WT], [WP, WT], [WP, WJ], [WS, WJ], [WS, FR], [B0, FR]];
 
 function signTexture(text, vertical) {
   const c = document.createElement('canvas'); c.width = vertical ? 256 : 2048; c.height = vertical ? 2048 : 256;
@@ -156,8 +157,10 @@ export function buildOSL(M, opts = {}) {
   // Oldham Street (east)
   facade([B1, CHT], [B1, WT], [1, 0], op.east.map(o => ({ ...o, a: o.a - CHT, b: o.b - CHT })), EAV);
   // south gable of the wing (party side to the decorating centre) and the wing's garden side
-  facade([B1, WT], [WS, WT], [0, 1], [], EAV);
-  facade([WS, WT], [WS, FR], [-1, 0], op.wingW.map(o => ({ ...o, a: WT - o.b, b: WT - o.a })), EAV);
+  facade([B1, WT], [WP, WT], [0, 1], [], EAV);
+  facade([WP, WT], [WP, WJ], [-1, 0], op.wingW.filter(o => o.a >= WJ).map(o => ({ ...o, a: WT - o.b, b: WT - o.a })), EAV);   // the corner flats' garden side
+  facade([WP, WJ], [WS, WJ], [0, -1], [], EAV);   // the short return where the flats step out past the stair core
+  facade([WS, WJ], [WS, FR], [-1, 0], op.wingW.filter(o => o.b <= WJ).map(o => ({ ...o, a: WJ - o.b, b: WJ - o.a })), EAV);
   // rear of the front range over the courtyard: brick from the first floor up, the walkway doors and windows
   facade([WS, FR], [B0, FR], [0, 1], op.rear.map(o => ({ ...o, a: WS - o.b, b: WS - o.a })), EAV, 'brick', FH - 0.3);
   // west end of the block, above the houses' roofs
@@ -184,7 +187,8 @@ export function buildOSL(M, opts = {}) {
   ring(OUT, -0.4, 0.42, 0.03, 'plinth');
   // the low hipped roof in grey tiles (the CGI's shallow pitch), up to a short flat ridge platform
   {
-    const eave = OUT.map(([s, t]) => [s, t]);
+    // the roof runs straight along the garden side at the corner flats' wider face (the 0.65 m step would fold the hips)
+    const eave = OUT.filter(([s, t]) => !(t === WJ)).map(([s, t]) => [s === WS && t === FR ? WP : s, t]);
     // grow the outline by the eaves overhang (clockwise ring: offset outward = negative inset)
     const grown = insetPoly(eave.map(([s, t]) => [s, -t]).reverse(), -0.32);
     const base = grown ? grown.map(([s, mt]) => [s, -mt]).reverse() : eave;
@@ -225,15 +229,15 @@ export function buildOSL(M, opts = {}) {
   // ---- the courtyard: parking aisle, bins, bikes, the residents' garden
   add('asphalt', box(42.3, FR, 48.2, 16.3, -0.02, 0.0));
   add('pavers', box(B0 + 0.3, FR, 42.3, 16.3, -0.015, 0.005)); add('pavers', box(48.2, FR, WS, 11.2, -0.015, 0.005));
-  { const top = Math.max(0.04, ...[[48.6, 11.3], [WS - 0.1, 11.3], [48.6, 16.1], [WS - 0.1, 16.1]].map(([a, b]) => gl(a, b) + 0.05));
-    add('lawn', box(48.6, 11.3, WS - 0.1, 16.1, -0.3, top));
+  { const top = Math.max(0.04, ...[[48.6, 11.3], [WP - 0.1, 11.3], [48.6, 16.1], [WP - 0.1, 16.1]].map(([a, b]) => gl(a, b) + 0.05));
+    add('lawn', box(48.6, 11.3, WP - 0.1, 16.1, -0.3, top));
     // flower beds along the planter edges and round the lawn, so the residents' garden reads green (Charlie, 19 Nov)
     const FL = makeFlora((k, g) => add(k, g), 5150);
-    FL.bed(48.8, 11.45, WS - 0.3, 12.0, top - 0.02, 1.2); FL.bed(48.75, 12.0, 49.3, 16.0, top - 0.02, 1.2); FL.bed(48.8, 15.5, WS - 0.3, 16.0, top - 0.02, 1.0);
-    for (let i = 0; i < 14; i++) FL.leafBlob(49.5 + FL.R() * (WS - 50.2), top + 0.2, 12.1 + FL.R() * 3.6, 0.22 + FL.R() * 0.18, FL.R() < 0.5 ? 'flLeaf' : 'flLeafDark');
-    for (let i = 0; i < 10; i++) FL.clump(49.6 + FL.R() * (WS - 50.4), top, 12.3 + FL.R() * 3.4, 0.14 + FL.R() * 0.06, 5 + Math.floor(FL.R() * 4)); }
+    FL.bed(48.8, 11.45, WP - 0.3, 12.0, top - 0.02, 1.2); FL.bed(48.75, 12.0, 49.3, 16.0, top - 0.02, 1.2); FL.bed(48.8, 15.5, WP - 0.3, 16.0, top - 0.02, 1.0);
+    for (let i = 0; i < 14; i++) FL.leafBlob(49.5 + FL.R() * (WP - 50.2), top + 0.2, 12.1 + FL.R() * 3.6, 0.22 + FL.R() * 0.18, FL.R() < 0.5 ? 'flLeaf' : 'flLeafDark');
+    for (let i = 0; i < 10; i++) FL.clump(49.6 + FL.R() * (WP - 50.4), top, 12.3 + FL.R() * 3.4, 0.14 + FL.R() * 0.06, 5 + Math.floor(FL.R() * 4)); }
   add('planter', box(48.5, 11.2, WS, 11.35, 0, 0.45)); add('planter', box(48.5, 11.2, 48.65, 16.2, 0, 0.45));
-  for (const [s, t] of [[49.6, 12.6], [51.6, 14.4]]) add('bench', box(s - 0.8, t - 0.22, s + 0.8, t + 0.22, 0.42, 0.48));
+  for (const [s, t] of [[49.6, 12.6], [51.1, 14.4]]) add('bench', box(s - 0.8, t - 0.22, s + 0.8, t + 0.22, 0.42, 0.48));
   for (let s = 48.9; s < 52.6; s += 0.75) { add('steel', box(s - 0.03, 9.9, s + 0.03, 10.75, 0, 0.82)); }   // Sheffield stands, one per apartment
   add('brickLow', box(B0 + 0.3, 8.6, 41.9, 8.8, 0, 1.6)); add('brickLow', box(41.7, 8.6, 41.9, 15.6, 0, 1.6));     // bin store walls
   for (let i = 0; i < 6; i++) { const s = 38.2 + (i % 3) * 1.25, t = 9.6 + Math.floor(i / 3) * 2.6; add('bin', box(s - 0.6, t - 0.5, s + 0.6, t + 0.5, 0, 1.3)); }
@@ -366,7 +370,7 @@ export function buildOSL(M, opts = {}) {
     for (let f = 0; f < NF; f++) {
       const y = f * FH;
       const ip = insetPoly(poly, 0.3) || poly, shp = new THREE.Shape(ip.map(([s, t]) => new THREE.Vector2(s, -t)));
-      if (f === 0) { slab.push(box(WS + 0.3, 0.3, B1 - 0.3, WT - 0.3, y - 0.25, y + 0.02)); }
+      if (f === 0) { slab.push(box(WS + 0.3, 0.3, B1 - 0.3, WT - 0.3, y - 0.25, y + 0.02), box(WP + 0.3, WJ + 0.3, WS + 0.31, WT - 0.3, y - 0.25, y + 0.02)); }
       else { const g = new THREE.ExtrudeGeometry(shp, { depth: 0.27, bevelEnabled: false }); g.rotateX(-Math.PI / 2); g.translate(0, y - 0.25, 0); slab.push(g); }
       for (const u of OSL_UNITS.filter(q => q.floor === f && !q.house)) {
         const [a, b, c, d] = u.fp, t0 = -d, t1 = -b;
@@ -394,7 +398,7 @@ export function buildOSL(M, opts = {}) {
         // door to Oldham Street), the plant room (first floor) and plot 24's utility and bedroom alcove (second floor)
         const W = (a, b, c, d) => walls.push(box(a, b, c, d, y, y + FH - 0.3).toNonIndexed());
         W(WS, 9.35, 58.55, 9.47);            // stair and landing, north
-        W(WS, 12.042, 59.005, 12.28);        // stair and landing, south (the 1C/1D living and hall behind)
+        W(WP, 12.042, 59.005, 12.28);        // stair and landing, south (the 1C/1D kitchen, living and hall behind)
         W(58.55, 11.795, 59.0, 12.042);      // lobby south wall, west of the flat door (door s 59.0–59.887)
         W(59.887, 11.795, 60.39, f === 2 ? 12.28 : 12.06);
         W(58.55, 10.287, B1 - 0.3, 10.56);   // the 1B's bathroom and utility, south
@@ -424,7 +428,7 @@ export function buildOSL(M, opts = {}) {
   }
   for (let f = 0; f < NF; f++) {
     const y = f * FH;
-    const a = new THREE.Mesh(box(B0 - 0.3, -0.3, B1 + 0.3, FR + 0.3, y, y + FH), invis), b = new THREE.Mesh(box(WS - 0.3, FR, B1 + 0.3, WT + 0.3, y, y + FH), invis);
+    const a = new THREE.Mesh(box(B0 - 0.3, -0.3, B1 + 0.3, FR + 0.3, y, y + FH), invis), b = new THREE.Mesh(box(WP - 0.3, FR, B1 + 0.3, WT + 0.3, y, y + FH), invis);
     for (const m of [a, b]) { m.userData.floor = f; pick.add(m); floorHit[f].push(m); }
     if (f === 0) { const h = new THREE.Mesh(box(-0.9, -0.3, B0, HD + 0.3, 0, 9.8), invis); h.userData.floor = 0; pick.add(h); floorHit[0].push(h); }
   }
