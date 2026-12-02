@@ -1,12 +1,13 @@
 // Oldham Street Lofts fitted out on the cut-away floors: partitions, shower rooms, kitchens, beds and living rooms for
-// the 1A, 1B and 1C apartments and the townhouses' ground floors, read off the Ollier Smurthwaite GA plans (A830_P_200–202).
+// the 1A, 1B, 1C and 1D apartments and the townhouses' ground floors, read off the Ollier Smurthwaite GA plans (A830_P_200–202);
+// the 1B, 1C (plots 12, 18) and 1D (plot 24) are from the construction GA plans A830_C_210L / 211H / 212G (Dec 2026).
 // Built in the sheet frame (local x = s along Syddall Street, z = t back from the frontage), inside the model's transform.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CUT } from './materials.js?v=1796140000';
-import { plankTexture, weaveTexture, tileTexture, finishUV } from './finishes.js?v=1796140000';
-import { Kit, sofa, armchair, bed, bedside, kitchen, chair, diningTable, coffeeTable, rug } from './furniture.js?v=1796140000';
-import { OSL_KEAST } from './osl_data.js?v=1796140000';
+import { CUT } from './materials.js?v=1796230000';
+import { plankTexture, weaveTexture, tileTexture, finishUV } from './finishes.js?v=1796230000';
+import { Kit, sofa, armchair, bed, bedside, kitchen, chair, diningTable, coffeeTable, rug } from './furniture.js?v=1796230000';
+import { OSL_KEAST } from './osl_data.js?v=1796230000';
 
 let MATS = null;
 function mats() {
@@ -32,14 +33,30 @@ const H3 = {   // the townhouse ground floor: kitchen and dining to the front, s
   sofa: { at: [8.6, 0.5], face: [0, 1], len: 2.0, back: 0.48 }, coffee: [8.6, 1.6], rug: [8.6, 1.75, 2.1, 1.7], arm: { at: [9.8, 3.25], face: [-0.6, -0.8] },
 };
 // the 1B (corner) and 1C (Oldham Street wing) sit in the same place on every floor: absolute sheet coordinates
-const B1 = { walls: [[59.6, 4.85, 63.0, 4.95], [59.55, 5.95, 59.65, 8.2], [59.6, 8.2, 63.0, 8.3], [59.55, 8.95, 59.65, 9.95]],
-  tile: [[59.65, 8.3, 62.95, 9.95]], carpet: [[59.65, 4.95, 62.95, 8.2]], lvt: [[58.7, 0.2, 63.0, 4.85], [58.7, 4.85, 59.55, 9.95]],
-  bath: { r: [59.65, 8.3, 62.95, 9.95], shower: 'S1' }, kitchen: { s: [59.75, 62.85], t: 4.55, face: [0, -1] }, sofa: { at: [59.8, 2.1], face: [0, 1], len: 1.7 }, coffee: [59.8, 3.15], dining: [61.95, 2.6],
+const B1 = { walls: [[59.6, 5.076, 63.0, 5.176], [59.55, 5.95, 59.65, 8.30], [59.6, 8.30, 63.0, 8.40], [59.55, 8.95, 59.65, 10.287]],
+  tile: [[59.65, 8.40, 62.95, 10.287]], carpet: [[59.65, 5.176, 62.95, 8.30]], lvt: [[58.7, 0.2, 63.0, 5.076], [58.7, 5.076, 59.55, 10.287]],
+  bath: { r: [59.65, 8.40, 62.95, 10.287], shower: 'S1' }, kitchen: { s: [59.75, 62.85], t: 4.776, face: [0, -1] }, sofa: { at: [59.8, 2.1], face: [0, 1], len: 1.7 }, coffee: [59.8, 3.15], dining: [61.95, 2.6],
   beds: [{ at: [61.35, 7.15], face: [0, -1], w: 1.4 }] };
-const C1 = { walls: [[57.6, 13.9, 57.7, 15.95], [57.7, 13.05, 58.2, 13.15], [59.0, 13.05, 60.6, 13.15], [61.5, 13.05, 63.0, 13.15], [59.2, 13.15, 59.3, 15.95]],
-  tile: [[57.7, 13.15, 59.2, 15.95]], carpet: [[59.3, 13.15, 62.95, 15.95]], lvt: [[53.3, 12.1, 57.6, 15.95], [57.6, 12.1, 63.0, 13.05]],
-  bath: { r: [57.7, 13.15, 59.2, 15.95], shower: 'T1' }, kitchen: { t: [13.4, 15.6], s: 57.3, face: [-1, 0] }, sofa: { at: [55.9, 13.4], face: [-1, 0], len: 1.9 }, coffee: [54.75, 13.4], dining: [54.9, 15.3],
-  beds: [{ at: [61.15, 14.9], face: [0, -1], w: 1.4 }] };
+// the 1C (plots 12, 18): kitchen along the core wall, living-dining to the garden, hall and bathroom in the middle, a corridor with the
+// utility cupboard under the post/plant room, bedroom to Oldham Street (A830_C_210L / 211H)
+const C1 = { walls: [[57.374, 12.28, 57.48, 12.474], [57.374, 13.074, 57.48, 15.95], [57.48, 13.515, 58.256, 13.603], [58.961, 13.515, 59.799, 13.603],
+    [59.005, 13.603, 59.12, 15.95], [59.799, 13.03, 59.932, 13.515], [60.593, 12.941, 63.0, 13.03],
+    [61.0, 12.06, 61.08, 12.19], [61.0, 12.8, 61.08, 12.941], [61.83, 12.06, 61.91, 12.941]],
+  tile: [[57.48, 13.603, 59.005, 15.95]], carpet: [[59.12, 13.603, 63.0, 15.95], [59.932, 13.03, 63.0, 13.603]],
+  lvt: [[53.3, 12.28, 57.374, 15.95], [57.48, 12.28, 59.799, 13.515], [59.005, 12.042, 59.887, 12.28], [59.799, 12.06, 63.0, 12.941]],
+  bath: { r: [57.48, 13.603, 59.005, 15.95], shower: 'T1W' }, kitchen: { s: [53.3, 56.132], t: 12.58, face: [0, 1], sinkF: 0.82, hobF: 0.45 },
+  sofa: { at: [55.5, 14.57], face: [1, 0], len: 1.7 }, coffee: [56.29, 14.6], dining: [54.3, 14.0],
+  beds: [{ at: [61.56, 15.0], face: [0, -1], w: 1.4 }] };
+// the 1D (plot 24, top floor): as the 1C, but the corner room over the plant room is the flat's own: a utility room and a bedroom alcove
+// with the wardrobe, lit by the corner window; the hall and bathroom sit further east (A830_C_212G)
+const D1 = { walls: [[58.238, 12.28, 58.362, 12.474], [58.238, 13.074, 58.362, 15.95], [59.87, 12.28, 59.993, 12.474], [59.87, 13.074, 59.993, 15.95],
+    [58.362, 13.497, 58.609, 13.585], [59.402, 13.497, 59.87, 13.585], [59.993, 12.236, 61.299, 12.324], [61.299, 10.56, 61.413, 11.398]],
+  tall: [[61.45, 10.6, 62.67, 11.13]],
+  tile: [[58.362, 13.585, 59.87, 15.95], [60.39, 10.56, 61.299, 12.236]], carpet: [[59.993, 12.324, 63.0, 15.95], [61.413, 10.56, 63.0, 12.324]],
+  lvt: [[53.3, 12.28, 58.238, 15.95], [58.362, 12.28, 59.87, 13.497], [59.005, 12.042, 59.887, 12.28]],
+  bath: { r: [58.362, 13.585, 59.87, 15.95], shower: 'T1W' }, kitchen: { s: [53.3, 56.132], t: 12.58, face: [0, 1], sinkF: 0.82, hobF: 0.45 },
+  sofa: { at: [56.04, 14.57], face: [1, 0], len: 1.8 }, coffee: [56.9, 14.6], dining: [54.4, 14.2],
+  beds: [{ at: [61.65, 15.0], face: [0, -1], w: 1.4 }] };
 
 export function buildOSLFitout(units, F, FH, FM, houseFloors = [0, 0, 0]) {
   const M = mats();
@@ -62,7 +79,7 @@ export function buildOSLFitout(units, F, FH, FM, houseFloors = [0, 0, 0]) {
     };
     const at = (L, W, face) => { const [x, z] = X(L, W); K.at(x, y0, z, Dd(face[0], face[1])); };
     const piece = (t, L, W, face, o = {}) => { const [x, z] = X(L, W), [fx, fz] = Dd(face[0], face[1]); pieces.push({ t, x, y: y0, z, fx, fz, plot: u.plot, ...o }); };
-    const T = u.house ? H3 : u.type === '1A' ? A1 : u.type === '1B' ? B1 : C1;
+    const T = u.house ? H3 : u.type === '1A' ? A1 : u.type === '1B' ? B1 : u.type === '1D' ? D1 : C1;
     for (const [a, b, c, d] of T.walls) box(a, b, c, d, y0, y0 + wallH, 'wall');
     for (const [a, b, c, d] of T.tall || []) box(a, b, c, d, y0, y0 + 2.3, 'wall');
     for (const r of T.lvt || []) box(r[0], r[1], r[2], r[3], y0, y0 + 0.008, 'lvt');
@@ -73,7 +90,7 @@ export function buildOSLFitout(units, F, FH, FM, houseFloors = [0, 0, 0]) {
       const [ka, kb] = T.kitchen, len = kb - ka; at((ka + kb) / 2, 0.31, [0, 1]); const [sx, sz] = X(ka + len * 0.7, 0.31), [hx, hz] = X(ka + len * 0.25, 0.31);
       kitchen(K, { len, col, sink: K.localX(sx, sz), hob: K.localX(hx, hz) });
     } else if (T.kitchen.s && Array.isArray(T.kitchen.s)) {   // a run along t = const (1B)
-      const [a, b] = T.kitchen.s, len = b - a; K.at((a + b) / 2, y0, T.kitchen.t, T.kitchen.face); kitchen(K, { len, col, sink: K.localX(a + len * 0.3, T.kitchen.t), hob: K.localX(a + len * 0.75, T.kitchen.t) });
+      const [a, b] = T.kitchen.s, len = b - a; K.at((a + b) / 2, y0, T.kitchen.t, T.kitchen.face); kitchen(K, { len, col, sink: K.localX(a + len * (T.kitchen.sinkF ?? 0.3), T.kitchen.t), hob: K.localX(a + len * (T.kitchen.hobF ?? 0.75), T.kitchen.t) });
     } else {   // a run along s = const (1C)
       const [a, b] = T.kitchen.t, len = b - a; K.at(T.kitchen.s, y0, (a + b) / 2, T.kitchen.face); kitchen(K, { len, col, sink: K.localX(T.kitchen.s, a + len * 0.3), hob: K.localX(T.kitchen.s, a + len * 0.75) });
     }
@@ -108,6 +125,11 @@ export function buildOSLFitout(units, F, FH, FM, houseFloors = [0, 0, 0]) {
         const m = (a0 + a1 - 0.9) / 2;
         box(m - 0.62, b1 - 0.45, m - 0.06, b1, y0 + 0.45, y0 + 0.82, 'oak'); box(m - 0.58, b1 - 0.4, m - 0.1, b1 - 0.04, y0 + 0.82, y0 + 0.9, 'ceramic'); box(m - 0.6, b1 - 0.02, m - 0.08, b1, y0 + 1.1, y0 + 1.8, 'mirror');
         box(m + 0.12, b1 - 0.55, m + 0.48, b1, y0 + 0.3, y0 + 0.42, 'ceramic'); box(m + 0.08, b1 - 0.15, m + 0.52, b1, y0 + 0.42, y0 + 1.05, 'ceramic');
+      } else if (sh === 'T1W') {   // absolute: a bath across the high-t end, basin and WC on the a0 wall (construction GA)
+        box(a0, b1 - 0.72, a1, b1, y0, y0 + 0.55, 'ceramic'); box(a0 + 0.05, b1 - 0.73, a0 + (a1 - a0) * 0.55, b1 - 0.72, y0 + 0.55, y0 + 2.0, 'glass');
+        const m = (b0 + b1 - 0.72) / 2;
+        box(a0, m - 0.62, a0 + 0.45, m - 0.06, y0 + 0.45, y0 + 0.82, 'oak'); box(a0 + 0.04, m - 0.58, a0 + 0.4, m - 0.1, y0 + 0.82, y0 + 0.9, 'ceramic'); box(a0, m - 0.6, a0 + 0.02, m - 0.08, y0 + 1.1, y0 + 1.8, 'mirror');
+        box(a0, m + 0.12, a0 + 0.55, m + 0.48, y0 + 0.3, y0 + 0.42, 'ceramic'); box(a0, m + 0.08, a0 + 0.15, m + 0.52, y0 + 0.42, y0 + 1.05, 'ceramic');
       } else {   // 'T1': shower at the high-t end
         box(a0, b1 - 0.9, a1, b1, y0, y0 + 0.04, 'ceramic'); box(a0 + 0.05, b1 - 0.91, a0 + (a1 - a0) * 0.6, b1 - 0.9, y0 + 0.04, y0 + 2.0, 'glass');
         const m = (b0 + b1 - 0.9) / 2;

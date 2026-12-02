@@ -7,11 +7,11 @@
 // which is the engine's plan frame with u = s, v = -t.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { OSL_SITE, OSL_FH, OSL_UNITS, OSL_KEAST } from './osl_data.js?v=1796140000';
-import { roomBox } from './building.js?v=1796140000';
-import { roomMaterial } from './materials.js?v=1796140000';
-import { insetPoly, polyArea } from './world.js?v=1796140000';
-import { makeFlora } from './flora.js?v=1796140000';
+import { OSL_SITE, OSL_FH, OSL_UNITS, OSL_KEAST } from './osl_data.js?v=1796230000';
+import { roomBox } from './building.js?v=1796230000';
+import { roomMaterial } from './materials.js?v=1796230000';
+import { insetPoly, polyArea } from './world.js?v=1796230000';
+import { makeFlora } from './flora.js?v=1796230000';
 
 const FH = OSL_FH, NF = 3;
 const HW = 4.137, HD = 11.17;                   // house plot width and depth
@@ -21,7 +21,7 @@ const CH0 = 61.4, CHT = 1.93;                   // the chamfered corner
 const WK = 1.52;                                // walkway depth
 const EAV = 3 * FH + 0.2;                       // top of the brickwork
 const BAYS = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(k => 38.88 + k * 2.574);
-const EBAYS = [0, 1, 2, 3, 4].map(k => 3.89 + k * 2.58);
+const EBAYS = [4.372, 6.733, 9.096, 11.454, 13.814];   // Oldham Street windows: centres off the construction GA plans (A830_C_210L/211H/212G), 1.36 m wide
 export const OSL_OUTLINE = [[B0, 0], [CH0, 0], [B1, CHT], [B1, WT], [WS, WT], [WS, FR], [B0, FR]];
 
 function signTexture(text, vertical) {
@@ -133,12 +133,12 @@ export function buildOSL(M, opts = {}) {
       op.front.push({ a: s - 0.76, b: s + 0.76, y0: y + 0.6, y1: y + 2.4, plot: u ? u.plot : null, floor: f, id: 'F' + k, grid: [4, 4] });
     });
     EBAYS.forEach((t, k) => {
-      const u = unitAt(f, B1 - 1, t);
-      if (f === 0 && k === 3) { op.east.push({ a: t - 0.6, b: t + 0.6, y0: y + 0.02, y1: y + 2.45, kind: 'door', plot: 'lobby', mat: 'door', head: 'band' }); return; }
-      op.east.push({ a: t - 0.76, b: t + 0.76, y0: y + 0.6, y1: y + 2.4, plot: u ? u.plot : null, floor: f, id: 'E' + k, grid: [4, 4] });
+      const u = unitAt(f, B1 - 1, f === 2 && k === 3 ? 12.3 : t);   // the corner room behind E3 is plot 24's on the top floor (post and plant rooms below)
+      if (f === 0 && k === 3) { op.east.push({ a: 10.78, b: 11.69, y0: y + 0.02, y1: y + 2.45, kind: 'door', plot: 'lobby', mat: 'door', head: 'band' }); return; }
+      op.east.push({ a: t - 0.68, b: t + 0.68, y0: y + 0.6, y1: y + 2.4, plot: u ? u.plot : null, floor: f, id: 'E' + k, grid: [4, 4] });
     });
-    // the 1C living rooms look west over the residents' garden
-    for (const [ta, tb] of [[12.55, 13.85], [14.45, 15.75]]) { const u = unitAt(f, WS + 1, (ta + tb) / 2); op.wingW.push({ a: ta, b: tb, y0: y + 0.6, y1: y + 2.4, plot: u ? u.plot : null, floor: f, id: 'W' + ta, grid: [3, 4] }); }
+    // the 1C/1D living rooms look west over the residents' garden through one window (construction GA)
+    for (const [ta, tb] of [[13.358, 14.718]]) { const u = unitAt(f, WS + 1, (ta + tb) / 2); op.wingW.push({ a: ta, b: tb, y0: y + 0.6, y1: y + 2.4, plot: u ? u.plot : null, floor: f, id: 'W' + ta, grid: [3, 4] }); }
     if (f > 0) op.wingW.push({ a: 8.15, b: 9.2, y0: y + 0.02, y1: y + 2.3, kind: 'door', light: false });   // walkway into the stair core
     else op.wingW.push({ a: 9.9, b: 10.9, y0: y + 0.02, y1: y + 2.3, kind: 'door', light: false });          // courtyard door to the bikes and the stair
     // 1A front doors and bedroom windows on the walkway (rear of the front range); ground floor is the open undercroft
@@ -380,15 +380,30 @@ export function buildOSL(M, opts = {}) {
           }
           return false;
         };
-        if (!onPer(a, t0, c, t0)) list.push(box(a, t0, c, t0 + 0.12, y, y + FH - 0.3));
-        if (!onPer(a, t1, c, t1)) list.push(box(a, t1 - 0.12, c, t1, y, y + FH - 0.3));
+        const gaN = u.type === '1C' || u.type === '1D', gaS = u.type === '1B';   // these edges come from the construction GA (the stair core below), not the footprint
+        if (!gaN && !onPer(a, t0, c, t0)) list.push(box(a, t0, c, t0 + 0.12, y, y + FH - 0.3));
+        if (!gaS && !onPer(a, t1, c, t1)) list.push(box(a, t1 - 0.12, c, t1, y, y + FH - 0.3));
         if (!onPer(a, t0, a, t1)) list.push(box(a, t0 + 0.3, a + 0.12, t1 - 0.3, y, y + FH - 0.3));
         if (!onPer(c, t0, c, t1)) list.push(box(c - 0.12, t0 + 0.3, c, t1 - 0.3, y, y + FH - 0.3));
         for (const g of list) walls.push(g.index ? g.toNonIndexed() : g);
       }
       // the stair core: walls, flights
       if (f >= 0) {
-        walls.push(box(WS, 9.35, 57.0, 9.47, y, y + FH - 0.3).toNonIndexed(), box(WS, 11.8, B1 - 0.3, 11.92, y, y + FH - 0.3).toNonIndexed(), box(56.9, 9.35, 57.02, 11.85, y, y + FH - 0.3).toNonIndexed());
+        // construction GA (A830_C_210L / 211H / 212G): the stair opens onto a landing; off the landing, the 1B's front door (north) and a
+        // small lobby (east) with the 1C/1D front door in its south wall. East of the lobby: the post room (ground, one room with the lobby,
+        // door to Oldham Street), the plant room (first floor) and plot 24's utility and bedroom alcove (second floor)
+        const W = (a, b, c, d) => walls.push(box(a, b, c, d, y, y + FH - 0.3).toNonIndexed());
+        W(WS, 9.35, 58.55, 9.47);            // stair and landing, north
+        W(WS, 12.042, 59.005, 12.28);        // stair and landing, south (the 1C/1D living and hall behind)
+        W(58.55, 11.795, 59.0, 12.042);      // lobby south wall, west of the flat door (door s 59.0–59.887)
+        W(59.887, 11.795, 60.39, f === 2 ? 12.28 : 12.06);
+        W(58.55, 10.287, B1 - 0.3, 10.56);   // the 1B's bathroom and utility, south
+        W(58.55, 10.56, 58.79, 10.93); W(58.55, 11.69, 58.79, 11.795);   // lobby west wall, door from the landing
+        if (f === 1) { W(60.108, 10.56, 60.39, 10.9); W(60.108, 11.65, 60.39, 11.795); }   // plant room west wall, door from the lobby
+        if (f === 2) W(60.108, 10.56, 60.39, 11.795);                                         // plot 24's utility, west wall (no door: it opens off the bedroom)
+        if (f < 2) W(60.39, 11.795, B1 - 0.3, 12.06);   // post / plant room, south
+        // first floor: the plant room is lined across the inside of window W-A-1.13, so the partition meets solid wall, not glass (211H)
+        if (f === 1) walls.push(box(B1 - 0.42, 10.56, B1 - 0.3, 12.06, y, y + FH - 0.3).toNonIndexed());
         for (let k = 0; k < 9; k++) slab.push(box(53.6 + k * 0.29, 9.5, 53.9 + k * 0.29, 10.6, y, y + 0.17 * (k + 1)).toNonIndexed(), box(53.6 + k * 0.29, 10.65, 53.9 + k * 0.29, 11.75, y, y + FH - 0.17 * (k + 1)).toNonIndexed());
       }
     }
