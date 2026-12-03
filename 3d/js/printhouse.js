@@ -8,11 +8,11 @@
 // local z = -v (v runs east into the garden), so the plan coordinates read straight across.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PH_SITE, PH_FH, PH_UNITS, PH_ROOF, PH_PLAN, PH_SIDE, phSide, phTopY } from './ph_data.js?v=1796320000';
-import { roomBox } from './building.js?v=1796320000';
-import { roomMaterial, tex } from './materials.js?v=1796320000';
-import { makeFlora, floraMaterials } from './flora.js?v=1796320000';
-import { groundAtRaw, obb } from './world.js?v=1796320000';
+import { PH_SITE, PH_FH, PH_UNITS, PH_ROOF, PH_PLAN, PH_SIDE, phSide, phTopY } from './ph_data.js?v=1796330000';
+import { roomBox } from './building.js?v=1796330000';
+import { roomMaterial, tex } from './materials.js?v=1796330000';
+import { makeFlora, floraMaterials } from './flora.js?v=1796330000';
+import { groundAtRaw, obb } from './world.js?v=1796330000';
 
 const FH = PH_FH, NF = 5;
 const WS = 0.515, WH = 2.035, WW = 2.372;  // window: bottom above the floor (450 brick + 65 sill), height, width (A817_T_302A)
@@ -820,12 +820,16 @@ export function buildPrintHouse(M, opts = {}) {
       const y = f * FH;
       slab.push(polySlab(QM, y - 0.25, y + 0.02), polySlab(QS, y - 0.25, y + 0.02));
       const list = [];
-      for (const u of P.PW) list.push(box(u - 0.06, u < P.US ? P.C1 + 0.36 : 0.36, u + 0.06, D - 0.36, y, y + FH - 0.3));      // main block party walls
-      const pw = sbox(0.36, S.PW - 0.06, S.S - 0.36, S.PW + 0.06, y, y + FH - 0.3);                                            // between the two 1As
+      // up into the slab over them (its underside is 0.25 m below the next floor), and on the top floor up to the flat ceiling and the
+      // slope: they stopped 50 mm short of the slab and 135 mm short of the top-floor ceiling, a dark gap along the top of every party
+      // wall (Charlie, 3 Dec round 17: "check for these gaps at top of walls")
+      const yw = f === NF - 1 ? PH_ROOF.CEIL + 0.03 : y + FH - 0.23;
+      for (const u of P.PW) list.push(box(u - 0.06, u < P.US ? P.C1 + 0.36 : 0.36, u + 0.06, D - 0.36, y, yw));      // main block party walls
+      const pw = sbox(0.36, S.PW - 0.06, S.S - 0.36, S.PW + 0.06, y, yw);                                            // between the two 1As
       for (const g of list) walls.push(f === NF - 1 ? cutTop(g, y) : g);
       // the side block is turned: cutting its wall by its world-axis bounding box made a slab about 2.6 m thick on the top
       // floor, standing across the Plot 33 and 34 bedrooms (2 Dec). Cut it in its own frame instead.
-      walls.push(f === NF - 1 ? cutTopS(0.36, S.PW - 0.06, S.S - 0.36, S.PW + 0.06, y, y + FH - 0.3) : pw);   // cut under the mansard too: on the top floor it stood up through the slates by Fletcher Street as a pale stub (Charlie, 26 Nov round 9: "these bits are sticking out")
+      walls.push(f === NF - 1 ? cutTopS(0.36, S.PW - 0.06, S.S - 0.36, S.PW + 0.06, y, yw) : pw);   // cut under the mansard too: on the top floor it stood up through the slates by Fletcher Street as a pale stub (Charlie, 26 Nov round 9: "these bits are sticking out")
     }
     const sg = mergeGeometries(slab.map(g => g.index ? g.toNonIndexed() : g), false);
     { const p = sg.attributes.position, uv = sg.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 1.6, p.getZ(i) / 1.6); }   // oak boards at a real scale

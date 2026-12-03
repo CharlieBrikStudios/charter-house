@@ -149,7 +149,7 @@ var U={};['A','B','k','oa','ob','f','r','u','t'].forEach(function(nm){U[nm]=gl.g
 gl.uniform1i(U.A,0);gl.uniform1i(U.B,1);
 var TEX={},IMGS={};
 var K8=(gl.getParameter(gl.MAX_TEXTURE_SIZE)>=8192)&&Math.min(screen.width,screen.height)>=700;
-var IV='?v=1796320000';function SRC(p){return (K8&&p.k8?'img/8k/':'img/')+p.img+'.jpg'+IV;}
+var IV='?v=1796330000';function SRC(p){return (K8&&p.k8?'img/8k/':'img/')+p.img+'.jpg'+IV;}
 function loadTex(id,cb){if(TEX[id]){cb&&cb(TEX[id]);return;}
   var im=IMGS[id]||new Image();IMGS[id]=im;
   var done=function(){if(TEX[id]){cb&&cb(TEX[id]);return;}var tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx);
