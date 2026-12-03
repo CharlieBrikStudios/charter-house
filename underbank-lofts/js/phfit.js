@@ -4,10 +4,10 @@
 // Built in the Print House model's plan frame (x = u, z = -v), so the group sits inside the model's transform.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CUT } from './materials.js?v=1796300000';
-import { plankTexture, weaveTexture, tileTexture, finishUV } from './finishes.js?v=1796300000';
-import { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, rug, pot } from './furniture.js?v=1796300000';
-import { phTopY, phSide, PH_SIDE, PH_PLAN } from './ph_data.js?v=1796300000';
+import { CUT } from './materials.js?v=1796310000';
+import { plankTexture, weaveTexture, tileTexture, finishUV } from './finishes.js?v=1796310000';
+import { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, rug, pot, media } from './furniture.js?v=1796310000';
+import { phTopY, phSide, PH_SIDE, PH_PLAN } from './ph_data.js?v=1796310000';
 
 // which side of each main-block slot its kitchen runs along (kitchens pair back to back across the party walls)
 const KSIDE = { 2: 0, 3: 1, 4: 0, 5: 1, 6: 0, 7: 1 };
@@ -30,7 +30,7 @@ const TYPES = {
     walls: [[0.35, 3.85, 2.25, 3.95], [3.1, 3.85, 5.45, 3.95], [6.05, 3.85, 11.4, 3.95], [3.1, 3.95, 3.2, 7.92],
       [3.2, 5.05, 4.25, 5.15], [5.05, 5.05, 5.3, 5.15], [5.2, 3.95, 5.3, 5.15], [6.05, 3.95, 6.15, 9.95],
       [8.45, 2.0, 8.55, 3.85], [8.55, 1.9, 9.3, 2.0], [10.1, 1.9, 11.4, 2.0]],
-    tile: [[8.55, 2.0, 11.2, 3.85], [3.2, 3.95, 5.2, 5.05]], carpet: [[0.35, 3.95, 3.1, 7.8], [3.2, 5.15, 6.05, 9.85], [2.7, 7.95, 3.2, 9.85]],
+    tile: [[8.55, 2.0, 11.2, 3.85], [3.2, 3.95, 5.2, 5.05]], carpet: [[0.35, 3.95, 3.1, 7.63], [3.2, 5.15, 6.05, 9.64], [2.7, 7.95, 3.2, 9.64]],   // to the walls' real inside faces (60 mm under them): the beds stand against them
     bath: { r: [8.55, 2.0, 11.2, 3.85], shower: 'L1' }, bath2: { r: [3.2, 3.95, 5.2, 5.05], shower: 'W0' },
     kitchen: [3.6, 7.7], dining: [6.7, 2.45], sofa: { at: [3.7, 2.0], face: [-1, 0], len: 2.0, back: 0.5 }, coffee: [2.65, 2.0], rug: [2.7, 2.0, 1.9, 2.3],
     beds: [{ at: [1.75, 7.05], face: [0, -1], w: 1.4 }, { at: [4.6, 8.95], face: [0, -1], w: 1.5 }], wardrobe: { at: [3.55, 6.3], face: [1, 0], len: 1.6 },
@@ -73,7 +73,7 @@ let MATS = null;
 function mats() {
   if (MATS) return MATS;
   const m = (c, r = 0.6, mt = 0, extra = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: mt, clippingPlanes: [CUT], ...extra });
-  MATS = { panel: m('#cbc1b2', 0.62), tileWall: m('#ffffff', 0.25, 0, { map: tileTexture({ base: '#3d3f42', grout: '#2b2c2e', w: 0.6, h: 0.3, nx: 2, ny: 4, gloss: true }) }), blackM: m('#1d1e20', 0.35, 0.6), wall: m('#e4e0d9', 0.9), cap: m('#2f2925', 0.9), tile: m('#ffffff', 0.35, 0, { map: tileTexture({ base: '#959a9d', grout: '#7c8184' }) }), carpet: m('#ffffff', 1, 0, { map: weaveTexture({ base: '#bdb1a3', size: 0.3, carpet: true }) }), lvt: m('#ffffff', 0.42, 0, { map: plankTexture({ base: '#dcc8aa', seed: 7 }) }), ceramic: m('#ffffff', 0.08), chrome: m('#d8dadd', 0.25, 1),
+  MATS = { panel: m('#cbc1b2', 0.62), tileWall: m('#ffffff', 0.25, 0, { map: tileTexture({ base: '#3d3f42', grout: '#2b2c2e', w: 0.6, h: 0.3, nx: 2, ny: 4, gloss: true }) }), blackM: m('#1d1e20', 0.35, 0.6), wall: m('#ebe6de', 0.9), cap: m('#2f2925', 0.9), tile: m('#ffffff', 0.35, 0, { map: tileTexture({ base: '#959a9d', grout: '#7c8184' }) }), carpet: m('#ffffff', 1, 0, { map: weaveTexture({ base: '#bdb1a3', size: 0.3, carpet: true }) }), lvt: m('#ffffff', 0.42, 0, { map: plankTexture({ base: '#dcc8aa', seed: 7 }) }), ceramic: m('#ffffff', 0.08), chrome: m('#d8dadd', 0.25, 1),
     glass: new THREE.MeshStandardMaterial({ color: '#cfe6e2', roughness: 0.05, transparent: true, opacity: 0.35, clippingPlanes: [CUT] }), oak: m('#a87b4f', 0.45), tank: m('#d9dcde', 0.5), mirror: m('#e6eaec', 0.05, 1),
     // the top floor (Apt 37 CGIs)
     feature: m('#cdc7bd', 0.9), kitchenK: m('#7f8386', 0.55), kitchenW: m('#b9bcbc', 0.5), walnut: m('#5d4434', 0.5), rail: m('#bdb4a6', 0.6), frameW: m('#6e5442', 0.5), lvtT: m('#ffffff', 0.45, 0, { map: plankTexture({ base: '#d8c4a6', seed: 7 }) }), sisal: m('#ffffff', 1, 0, { map: weaveTexture({ base: '#a99479', size: 0.3, carpet: true }) }), quartz: m('#2a2b2d', 0.22), shadow: m('#0c0c0d', 0.8), oakP: m('#d8bf9c', 0.5), tvB: m('#060708', 0.08, 0.3),
@@ -86,10 +86,41 @@ function mats() {
     // a jute rug, black enamel pendants with filament bulbs
     bedWall: m('#a7af9d', 0.9),   // the deep sage above the bed panelling (Charlie, 19 Nov: the bedrooms want character, not white boxes)
     darkWall: m('#d5d0c8', 0.9), mount: m('#f2efe8', 0.85), jute: m('#ffffff', 1, 0, { map: weaveTexture({ base: '#b59c76', size: 0.05, carpet: true }) }), enamel: m('#1b1c1e', 0.32, 0.25),
-    bulb: new THREE.MeshStandardMaterial({ color: '#fff4e0', emissive: new THREE.Color('#ffc978'), emissiveIntensity: 2.2, clippingPlanes: [CUT] }) };
+    bulb: new THREE.MeshStandardMaterial({ color: '#fff4e0', emissive: new THREE.Color('#ffc978'), emissiveIntensity: 2.2, clippingPlanes: [CUT] }),
+    // ---- the Charter House Apt 24 finishes (Charlie, 3 Dec: "copy the interior exactly"): pale walls with picture-frame panelling
+    // to the dado, white skirting, dado rail and cornice, pale oak boards in the living room, dark walnut herringbone in the
+    // bedrooms, white panelled doors, an exposed brick wall behind the main bed and a sage panelled wall behind the second
+    trim: m('#f1ede6', 0.55), panelLo: m('#e2dacf', 0.8),
+    plankCH: m('#ffffff', 0.5, 0, { map: plankTexture({ base: '#d6b894', w: 0.19, len: 4.4, seed: 5 }) }),
+    herr: m('#ffffff', 0.42, 0, { map: herringbone([72, 50, 46]) }),
+    brickW: m('#ffffff', 0.88, 0, { map: tileTexture({ base: '#a35f48', grout: '#cdbfae', w: 0.215, h: 0.065, nx: 4, ny: 12, joint: 0.01, bond: true }) }),
+    sageW: m('#8b967f', 0.85), doorW: m('#efebe4', 0.45), archW: m('#e5dfd4', 0.5),
+    metro: m('#ffffff', 0.2, 0, { map: tileTexture({ base: '#f4f2ed', grout: '#d2cbc0', w: 0.075, h: 0.3, nx: 8, ny: 2, gloss: true }) }),
+    marbleT: m('#ffffff', 0.2, 0, { map: tileTexture({ base: '#ebe8e3', grout: '#d9d4cc', w: 0.6, h: 1.2, nx: 2, ny: 1 }) }),
+    brass: m('#d1ab66', 0.22, 1),
+    opal: new THREE.MeshStandardMaterial({ color: '#fbf6ee', emissive: new THREE.Color('#ffd7a3'), emissiveIntensity: 1.6, roughness: 0.25, clippingPlanes: [CUT] }) };
   return MATS;
 }
 
+// dark walnut herringbone, as the Charter House bedrooms (walk.js): 85 x 510 mm blocks
+function herringbone(rgb) {
+  const N = 1024, n = 6, W = 0.085, tile = Math.SQRT2 * n * W;
+  const c = document.createElement('canvas'); c.width = c.height = N; const ctx = c.getContext('2d'), img = ctx.createImageData(N, N), d = img.data;
+  const hsh = (a, b) => { const q = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return q - Math.floor(q); };
+  for (let py = 0; py < N; py++) for (let px = 0; px < N; px++) {
+    const x = px / N * tile, y = py / N * tile, a = (x + y) / Math.SQRT2 / W, b = (y - x) / Math.SQRT2 / W, ai = Math.floor(a), bi = Math.floor(b);
+    const j = Math.floor((ai - bi + n - 1) / (2 * n)), a2 = ai - j * n, b2 = bi + j * n;
+    let id, along, across;
+    if (a2 - b2 >= 1) { id = j * 1000 + b2 * 2; along = (a - j * n) - (b2 + 1); across = b - Math.floor(b); } else { id = j * 1000 + a2 * 2 + 1; along = (b + j * n) - a2; across = a - Math.floor(a); }
+    const tone = 0.86 + 0.26 * hsh(id, 3.1), warm = hsh(id, 7.7);
+    let v = tone * (0.9 + 0.07 * (Math.sin(along * 9 + hsh(id, 1.3) * 40 + Math.sin(across * 18 + along * 2.2) * 1.4) * 0.5 + 0.5) + 0.05 * (Math.sin(across * 61 + along * 1.7 + hsh(id, 5.5) * 20) * 0.5 + 0.5));
+    if (Math.min(across, 1 - across) < 0.035 || Math.min(along, n - along) < 0.012) v *= 0.55;
+    const o = (py * N + px) * 4; d[o] = (rgb[0] + 18 * warm) * v; d[o + 1] = (rgb[1] + 10 * warm) * v; d[o + 2] = (rgb[2] - 8 * warm) * v; d[o + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.userData.size = [tile, tile];
+  return t;
+}
 function bwMat(k) {   // the black-and-white prints (assets/tex/bw_photo_k.jpg, made by gen/gen_bw_photos.py)
   const t = new THREE.TextureLoader().load('assets/tex/warm_art_' + k + '.jpg'); t.colorSpace = THREE.SRGBColorSpace;
   return new THREE.MeshStandardMaterial({ map: t, roughness: 0.6, clippingPlanes: [CUT] });
@@ -119,7 +150,15 @@ export function buildPHFitout(units, F, FH, FM) {
     const side = !!u.side, add = side ? addS : addM, K = side ? KS : KM, pcs = side ? piecesS : pieces;
     const topAt = side ? (a, b) => phTopY(...phSide(a, b)) : phTopY;
     const T0 = TYPES[u.type]; if (!T0) continue;
-    const TOP = F === 4, T = TOP && TOPT[u.type] ? { ...T0, ...TOPT[u.type] } : T0;
+    const TOP = F === 4, T1 = TOP && TOPT[u.type] ? { ...T0, ...TOPT[u.type] } : T0;
+    // each bed's head 95 mm in from the edge of its bedroom floor, so it stands against the brick (or sage) on the wall face and
+    // never in the wall (the room's floor runs under the wall by about 60 mm; the brick is 30 mm)
+    // (the side block's gable flat has a 0.36 m end wall at W = 0, its face 0.35 in: Plots 2, 10, 34)
+    const gableW0 = u.side && u.fpS[1] < 0.01;
+    const T = { ...T1, beds: T1.beds.map(b => { const r = T1.carpet.find(q => b.at[0] > q[0] && b.at[0] < q[2] && b.at[1] > q[1] && b.at[1] < q[3]); if (!r) return b;
+      const r1 = gableW0 && r[1] < 0.05 ? 0.29 : r[1];
+      const at2 = b.face[1] ? [b.at[0], (b.face[1] < 0 ? r[3] - 0.095 : r1 + 0.095) + b.face[1] * 1.07] : [(b.face[0] < 0 ? r[2] - 0.095 : r[0] + 0.095) + b.face[0] * 1.07, b.at[1]];
+      return { ...b, at: at2 }; }) };
     const [u0, v0, u1, v1] = side ? u.fpS : u.fp, y0 = F * FH + 0.05, wallH = FH - 0.25;
     // the type's frame -> plan (u, v) -> model (x = u, z = -v); the type plans are stretched to the flat's footprint (A817_C_204B)
     const k0 = KSIDE[u.slot] === 0, sL = side ? (u1 - u0) / T.len : (v1 - v0) / T.len, sW = side ? (v1 - v0) / T.wid : (u1 - u0) / T.wid;
@@ -137,6 +176,14 @@ export function buildPHFitout(units, F, FH, FM) {
     };
     const at = (L, W, face) => { const [x, z] = X(L, W); K.at(x, y0, z, D(face[0], face[1])); };
     const piece = (t, L, W, face, o = {}) => { const [x, z] = X(L, W), [fx, fz] = D(face[0], face[1]); pcs.push({ t, x, y: y0, z, fx, fz, plot: u.plot, ...o }); };
+    const ceilAt = (L, W) => { if (TOP) { const [pu, pv] = P(L, W); return topAt(pu, pv) - 0.02; } return y0 + FH - 0.3; };
+    // a large framed canvas (Apt 24) on a wall face: along L at W = fixed (or along W at L = fixed), standing out towards f
+    const canvasArt = (alongL, fixed, f, c, w, seed) => {
+      const h = w * 0.72, yc0 = alongL ? ceilAt(c, fixed) : ceilAt(fixed, c), yt = Math.min(y0 + 1.58 + h / 2, yc0 - 0.15), yb = yt - h;
+      const fb = (a, b, d0, d1, ya, yb2, k) => alongL ? box(a, fixed + f * d0 / sW, b, fixed + f * d1 / sW, ya, yb2, k) : box(fixed + f * d0 / sL, a, fixed + f * d1 / sL, b, ya, yb2, k);
+      fb(c - w / 2 - 0.03, c + w / 2 + 0.03, 0.008, 0.042, yb - 0.03, yt + 0.03, 'frameW');
+      fb(c - w / 2, c + w / 2, 0.042, 0.048, yb, yt, 'bw' + (seed % 3));
+    };
     for (const [cl, cw] of [[0, 0], [T.len, 0], [0, T.wid], [T.len, T.wid]]) piece('corner', cl, cw, [0, 1], { L: cl, W: cw });   // the flat's frame in the model (for placing the photoreal cameras)
     // partitions, floors
     for (const [L0, W0, L1, W1] of T.walls) box(L0, W0, L1, W1, y0, y0 + wallH, 'wall');
@@ -154,154 +201,135 @@ export function buildPHFitout(units, F, FH, FM) {
       g.rotateX(-Math.PI / 2); g.translate(0, ya, 0); g.clearGroups();   // (u, v, h) -> (x = u, y = h, z = -v)
       add(k, mergeVertices(g));
     };
-    for (const r of T.floors || [[0.02, 0.02, T.len - 0.02, T.wid - 0.02]]) floorBox(r[0], r[1], r[2], r[3], y0 - 0.012, y0 + 0.004, TOP ? 'lvtT' : 'lvt');   // pale oak boards through the flat (as the CGIs); tiles and carpet sit on top
+    for (const r of T.floors || [[0.02, 0.02, T.len - 0.02, T.wid - 0.02]]) floorBox(r[0], r[1], r[2], r[3], y0 - 0.012, y0 + 0.004, 'plankCH');   // pale oak boards through the flat (Charter House Apt 24); tiles and the bedrooms' herringbone sit on top
     for (const r of T.tile) box(r[0], r[1], r[2], r[3], y0, y0 + 0.012, 'tile');
-    for (const r of T.carpet) box(r[0], r[1], r[2], r[3], y0, y0 + 0.01, TOP ? 'sisal' : 'carpet');
+    for (const r of T.carpet) box(r[0], r[1], r[2], r[3], y0, y0 + 0.01, 'herr');   // dark walnut herringbone in the bedrooms (Apt 24)
     // kitchen along the W = 0 wall
     const w0 = side && v0 < 0.01 ? 0.35 : 0.12;   // the kitchen wall's face (the flank wall by the core is thicker)
-    if (TOP) {
-      // feature wall, then a handleless charcoal run: plinth, doors with a shadow gap, dark quartz top, black vertical-tile splashback,
-      // wall units with an LED strip under them wherever the slope leaves the height, oven under the hob, a matt black tap
-      const [ka, kb] = T.kitchen, kw = w0 + 0.6, sink = T.sink ?? ka + (kb - ka) * 0.7, hob = T.hob ?? ka + (kb - ka) * 0.3;
-      const Lend = { '1B': 4.94, '2A': 7.9, '1C': 4.6, '1A': 4.84 }[u.type] || kb + 0.4;
-      box(0.36, w0, Lend, w0 + 0.006, y0, y0 + 2.9, 'feature');
-      box(ka, w0 + 0.05, kb, kw - 0.06, y0, y0 + 0.1, 'shadow');
-      const nd = Math.max(1, Math.round((kb - ka) / 0.6)), dw = (kb - ka) / nd;
-      for (let i = 0; i < nd; i++) box(ka + i * dw + 0.002, w0 + 0.02, ka + (i + 1) * dw - 0.002, kw - 0.02, y0 + 0.1, y0 + 0.82, 'kitchenK');
-      box(ka, kw - 0.03, kb, kw - 0.019, y0 + 0.82, y0 + 0.86, 'shadow');
-      box(ka - 0.01, w0, kb + 0.01, kw + 0.02, y0 + 0.86, y0 + 0.9, 'quartz');
-      { const a = Math.max(ka, 0.72); box(a, w0 + 0.006, kb, w0 + 0.014, y0 + 0.9, y0 + 1.45, 'splash'); }
-      box(hob - 0.3, kw - 0.03, hob + 0.3, kw - 0.012, y0 + 0.16, y0 + 0.74, 'tvB'); box(hob - 0.28, kw - 0.035, hob + 0.28, kw - 0.01, y0 + 0.66, y0 + 0.7, 'chrome');
-      box(hob - 0.29, w0 + 0.05, hob + 0.29, w0 + 0.55, y0 + 0.9, y0 + 0.906, 'tvB');
-      box(sink - 0.25, w0 + 0.1, sink + 0.25, w0 + 0.5, y0 + 0.899, y0 + 0.905, 'blackM');
-      box(sink - 0.02, w0 + 0.06, sink + 0.02, w0 + 0.1, y0 + 0.9, y0 + 1.24, 'blackM'); box(sink - 0.02, w0 + 0.06, sink + 0.02, w0 + 0.3, y0 + 1.2, y0 + 1.24, 'blackM');
-      // wall units only where there is the height for them (the slope runs down to the knee wall by the window)
-      let wa = kb; for (let L = ka; L < kb; L += 0.05) { const [pu, pv] = P(L, w0 + 0.35); if (topAt(pu, pv) - y0 > 2.3) { wa = Math.min(kb, Math.ceil((L - ka) / 0.3) * 0.3 + ka); break; } }
-      if (kb - wa > 0.25) {
-        const nw = Math.max(1, Math.round((kb - wa) / 0.6)), ww = (kb - wa) / nw;
-        for (let i = 0; i < nw; i++) box(wa + i * ww + 0.002, w0, wa + (i + 1) * ww - 0.002, w0 + 0.35, y0 + 1.45, y0 + 2.25, 'kitchenW');
-        box(wa + 0.02, w0 + 0.3, kb - 0.02, w0 + 0.33, y0 + 1.44, y0 + 1.452, 'led');
-      }
-    } else { const [ka, kb] = T.kitchen, len = kb - ka; at((ka + kb) / 2, 0.31, [0, 1]); const [sx, sz] = X(ka + len * 0.7, 0.31), [hx, hz] = X(ka + len * 0.25, 0.31);
-      kitchen(K, { len, col: 'charcoalK', sink: K.localX(sx, sz), hob: K.localX(hx, hz) }); }
+    { // the Charter House kitchen (Apt 24): greige shaker units, a drawer over a door, bronze pulls, dark marble top, a matt black
+      // swan-neck tap, wall units over the run, white metro tiles from the worktop to the wall units. Under the mansard the wall
+      // units stop where the slope leaves too little height for them.
+      const [ka, kb] = T.kitchen, len = kb - ka; at((ka + kb) / 2, 0.31, [0, 1]); const [sx, sz] = X(ka + len * 0.7, 0.31), [hx, hz] = X(ka + len * 0.25, 0.31);
+      const gaps = []; let wallOK = true;
+      if (TOP) { let g0 = null; const n = Math.ceil(len / 0.05);
+        for (let k = 0; k <= n; k++) { const Lq = ka + len * k / n, [pu, pv] = P(Lq, w0 + 0.35), low = topAt(pu, pv) - y0 < 2.32, [qx, qz] = X(Lq, 0.31), lx = K.localX(qx, qz);
+          if (low && g0 == null) g0 = lx; if ((!low || k === n) && g0 != null) { gaps.push([Math.min(g0, lx) - 0.05, Math.max(g0, lx) + 0.05]); g0 = null; } }
+        if (gaps.some(([p0, p1]) => p1 - p0 > len - 0.4)) wallOK = false; }
+      kitchen(K, { len, col: 'greigeK', sink: K.localX(sx, sz), hob: K.localX(hx, hz), wall: wallOK, pull: 'bronzeP', tapM: 'matBlack', top: 'marbleDark', chimney: false, swan: true, tiles: false, gaps });
+      box(ka, w0 + 0.004, kb, w0 + 0.014, y0 + 0.905, y0 + 1.495, 'metro');
+    }
     // dining for two, living
-    if (T.diningR) {   // an oak table for four by the roof window, wishbone chairs
-      const [L, W] = T.diningR; box(L - 0.55, W - 0.38, L + 0.55, W + 0.38, y0 + 0.71, y0 + 0.745, 'oakP');
-      for (const [a, b] of [[-0.5, -0.33], [0.46, -0.33], [-0.5, 0.29], [0.46, 0.29]]) box(L + a, W + b, L + a + 0.04, W + b + 0.04, y0, y0 + 0.71, 'oakP');
-      for (const dl of [-0.28, 0.28]) { at(L + dl, W - 0.58, [0, 1]); wishbone(K); at(L + dl, W + 0.58, [0, -1]); wishbone(K); }
-    } else { const [L, W] = T.dining; at(L, W, [1, 0]); diningTable(K, { w: 0.8, d: 0.8, round: true, top: 'oakPale' }); at(L, W - 0.62, [0, 1]); chair(K, { fab: 'charcoalF' }); at(L, W + 0.62, [0, -1]); chair(K, { fab: 'charcoalF' }); }
-    if (TOP) { const [L, W, w, d] = T.rug; box(L - w / 2, W - d / 2, L + w / 2, W + d / 2, y0, y0 + 0.028, 'shag'); }
-    else { const [L, W, w, d] = T.rug; box(L - w / 2 - 0.1, W - d / 2 - 0.1, L + w / 2 + 0.1, W + d / 2 + 0.1, y0, y0 + 0.02, 'jute'); }   // a jute rug (A817 mood board)
-    { const s = T.sofa; at(s.at[0], s.at[1], s.face); sofa(K, { len: s.len, fab: 'sand', cushions: ['taupe', 'linenGrey'] });   // the warm beige linen sofa of the Print House CGI (Charlie, 1 Dec)
-      piece('sofa', s.at[0], s.at[1], s.face, { len: s.len, ...(TOP ? { fab: 'grey' } : {}) });
-      if (T.art3) {   // three black-and-white prints in black frames over the sofa
-        // on the party wall's face behind the sofa; frame then print stand out from the wall towards the room (they were the
-        // wrong way round, so the frames hid the prints: black squares in the 360s)
-        const wf = s.face[1] < 0 ? T.wid - 0.06 / sW : 0.06 / sW;
-        T.art3.forEach((L, i) => {
-          box(L - 0.28, wf, L + 0.28, wf + 0.03 * s.face[1], y0 + 1.32, y0 + 2.08, 'frameW');
-          box(L - 0.25, wf + 0.03 * s.face[1], L + 0.25, wf + 0.034 * s.face[1], y0 + 1.35, y0 + 2.05, 'bw' + ((u.plot + i) % 3));
-          piece('art', L, wf, s.face, { w: 0.5, h: 0.7, yc: 1.7, bw: (u.plot + i) % 3 });
-        });
+    if (T.diningR) {   // a walnut table for four with cream boucle chairs (Apt 24)
+      const [L, W] = T.diningR; at(L, W, [1, 0]); diningTable(K, { w: 0.78, d: 1.2, top: 'walnut' });
+      for (const dl of [-0.28, 0.28]) { at(L + dl, W - 0.6, [0, 1]); chair(K, { fab: 'boucle' }); at(L + dl, W + 0.6, [0, -1]); chair(K, { fab: 'boucle' }); }
+    } else { const [L, W] = T.dining; at(L, W, [1, 0]); diningTable(K, { w: 0.8, d: 0.8, round: true, top: 'walnut' }); at(L, W - 0.62, [0, 1]); chair(K, { fab: 'boucle' }); at(L, W + 0.62, [0, -1]); chair(K, { fab: 'boucle' }); }
+    { const [L, W, w, d] = T.rug; at(L, W, [1, 0]); rug(K, { w: (d + 0.2) * sW, d: (w + 0.2) * sL, m: 'rug1' }); }   // the Apt 24 wool rug
+    { const s = T.sofa; at(s.at[0], s.at[1], s.face); sofa(K, { len: s.len, fab: 'taupe' });   // the taupe velvet sofa with rust and mustard cushions (Apt 24)
+      piece('sofa', s.at[0], s.at[1], s.face, { len: s.len });
+      if (T.art3) {   // one large framed canvas over the sofa (Apt 24), on the wall behind it
+        const wf = s.face[1] < 0 ? T.wid - 0.06 / sW : 0.06 / sW, Lc = T.art3.reduce((q, v) => q + v, 0) / T.art3.length;
+        canvasArt(true, wf, s.face[1], Lc, 1.1, u.plot);
       } else if (!(T.gal || []).some(g => g.frames !== false)) piece('art', s.at[0] - s.face[0] * s.back, s.at[1] - s.face[1] * s.back, s.face, { w: 1.1, h: 0.8, yc: 1.55 });
       const pa = T.fig || { '1B': [4.62, 3.45], '1C': [1.0, 4.8], '1A': [4.55, 3.95] }[u.type]; if (pa) { piece('plant', pa[0], pa[1], [0, 1], { big: true }); at(pa[0], pa[1], [0, 1]); K.put('potstone', new THREE.CylinderGeometry(0.24, 0.19, 0.42, 24), 0, 0.21, 0); } }   // a stone pot the photoreal renders grow into a real potted plant (every floor, as the CGI's palm)
     // ---- character (Charlie, 19 Nov: "so plain and white... give it more character, make it feel more homely"), from the A817
     // Specification & Finishes mood boards: a near-black wall below a black dado rail with a gallery of black-framed prints above,
     // black enamel pendants with filament bulbs over the table and the bed, black skirting
-    const ceilAt = (L, W) => { if (TOP) { const [pu, pv] = P(L, W); return topAt(pu, pv) - 0.02; } return y0 + FH - 0.3; };
     const wallBox = (g, s0, s1, d0, d1, ya, yb, k) => { const a = g.f * d0, b2 = g.f * d1;
       if (g.L != null) box(g.L + Math.min(a, b2), s0, g.L + Math.max(a, b2), s1, ya, yb, k); else box(s0, g.W + Math.min(a, b2), s1, g.W + Math.max(a, b2), ya, yb, k); };
-    for (const g0 of T.gal || []) {
-      const g = g0.endW ? { ...g0, W: T.wid - (u.slot === 0 ? 0.36 : 0.06) / sW } : g0;   // the side block: its end wall is 0.36 m thick, the party wall 0.12
-      wallBox(g, g.s0, g.s1, 0, 0.012, y0, y0 + 0.92, 'darkWall'); wallBox(g, g.s0, g.s1, 0, 0.035, y0 + 0.9, y0 + 0.96, 'rail');
-      if (g.frames === false) continue;
-      const c = g.c ?? (g.s0 + g.s1) / 2, span = g.s1 - g.s0, k = Math.min(1, (span - 0.2) / 2.2);
-      const FR = span > 1.6 ? [[-0.85, 1.66, 0.45, 0.6], [-0.27, 1.76, 0.55, 0.76], [0.33, 1.92, 0.5, 0.4], [0.33, 1.45, 0.5, 0.42], [0.88, 1.7, 0.4, 0.55]] : [[-0.32, 1.7, 0.42, 0.56], [0.24, 1.84, 0.46, 0.36], [0.24, 1.42, 0.46, 0.36]];
-      FR.forEach(([dx, yc, w, h], i) => {
-        const sc = c + dx * k, top = Math.min(yc + h / 2, ceilAt(g.L ?? sc, g.W ?? sc) - y0 - 0.12), yc2 = top - h / 2;
-        wallBox(g, sc - w / 2, sc + w / 2, 0, 0.03, y0 + yc2 - h / 2, y0 + yc2 + h / 2, 'frameW');
-        wallBox(g, sc - w / 2 + 0.025, sc + w / 2 - 0.025, 0.03, 0.033, y0 + yc2 - h / 2 + 0.025, y0 + yc2 + h / 2 - 0.025, 'mount');
-        wallBox(g, sc - w / 2 + 0.08, sc + w / 2 - 0.08, 0.033, 0.036, y0 + yc2 - h / 2 + 0.08, y0 + yc2 + h / 2 - 0.08, 'bw' + ((u.plot + i) % 3));
-      });
-    }
-    const pendant = (L, W, drop) => {   // a black enamel shade on a black cord, a warm filament bulb under it
-      const [px, pz] = X(L, W), yc = ceilAt(L, W), yb = Math.max(y0 + 1.75, yc - drop);
-      const cord = new THREE.CylinderGeometry(0.005, 0.005, yc - yb, 6); cord.translate(px, (yc + yb) / 2, pz); add('blackM', cord);
-      const sh = new THREE.CylinderGeometry(0.03, 0.19, 0.12, 24, 1, true); sh.translate(px, yb - 0.06, pz); add('enamel', sh);
-      const cap = new THREE.CylinderGeometry(0.03, 0.03, 0.05, 12); cap.translate(px, yb, pz); add('enamel', cap);
-      const bl = new THREE.SphereGeometry(0.045, 14, 10); bl.scale(1, 1.3, 1); bl.translate(px, yb - 0.13, pz); add('bulb', bl);
+    // ---- the Apt 24 walls: lower paint, skirting, picture-frame panels and a dado rail on every partition and party wall face
+    // (not in the shower rooms or behind the kitchen run), a cornice at the ceiling (not under the mansard), the main bed against
+    // exposed brick, the second against sage with sage panelling
+    const covered = [];   // [alongL, fixed, s0, s1]
+    const faceBox = (alongL, fixed, f, a, b, d0, d1, ya, yb, k) => alongL ? box(a, fixed + f * d0 / sW, b, fixed + f * d1 / sW, ya, yb, k) : box(fixed + f * d0 / sL, a, fixed + f * d1 / sL, b, ya, yb, k);
+    const headSpans = T.beds.map((bd, i) => ({ alongL: !!bd.face[1], fixed: bd.face[1] ? bd.at[1] - bd.face[1] * 1.105 : bd.at[0] - bd.face[0] * 1.105, c: bd.face[1] ? bd.at[0] : bd.at[1], f: bd.face[1] || bd.face[0], i }));
+    const panelRun = (alongL, fixed, f, a, b, o = {}) => {
+      if (b - a < 0.3) return;
+      const lo = o.lo || 'panelLo', tr = o.trim || 'trim';
+      faceBox(alongL, fixed, f, a, b, 0, 0.006, y0, y0 + 0.98, lo);
+      if (o.up) faceBox(alongL, fixed, f, a, b, 0, 0.006, y0 + 0.98, alongL ? ceilAt((a + b) / 2, fixed) : ceilAt(fixed, (a + b) / 2), o.up);
+      faceBox(alongL, fixed, f, a, b, 0.006, 0.026, y0, y0 + 0.19, tr); faceBox(alongL, fixed, f, a, b, 0.006, 0.034, y0 + 0.17, y0 + 0.2, tr);
+      faceBox(alongL, fixed, f, a, b, 0.006, 0.04, y0 + 0.92, y0 + 0.98, tr);
+      const len = b - a, nP = Math.max(1, Math.round(len / 0.72)), pw = len / nP, t = 0.035;
+      for (let k2 = 0; k2 < nP; k2++) { const pa = a + k2 * pw + 0.1, pb = a + (k2 + 1) * pw - 0.1; if (pb - pa < 0.12) continue;
+        faceBox(alongL, fixed, f, pa, pb, 0.006, 0.03, y0 + 0.3, y0 + 0.3 + t, tr); faceBox(alongL, fixed, f, pa, pb, 0.006, 0.03, y0 + 0.82 - t, y0 + 0.82, tr);
+        faceBox(alongL, fixed, f, pa, pa + t, 0.006, 0.03, y0 + 0.3 + t, y0 + 0.82 - t, tr); faceBox(alongL, fixed, f, pb - t, pb, 0.006, 0.03, y0 + 0.3 + t, y0 + 0.82 - t, tr); }
+      if (!TOP) { const yc = y0 + FH - 0.3; faceBox(alongL, fixed, f, a, b, 0, 0.05, yc - 0.1, yc, tr); faceBox(alongL, fixed, f, a, b, 0.05, 0.085, yc - 0.045, yc, tr); }
     };
-    { const [L, W] = T.diningR || T.dining; pendant(L, W, 0.85); }
-    for (const b of T.beds) pendant(b.at[0], b.at[1], 0.7);
-    for (const w of T.walls) box(w[0] - 0.012, w[1] - 0.012, w[2] + 0.012, w[3] + 0.012, y0, y0 + 0.12, 'doorB');   // black skirting on the partitions
-    if (T.tv) {   // the long pale-oak TV bench on the feature wall, the TV, a glowing egg lamp
-      const [ta, tb] = T.tv; box(ta, w0 + 0.01, tb, w0 + 0.43, y0 + 0.1, y0 + 0.44, 'walnut'); box(ta + 0.08, w0 + 0.05, tb - 0.08, w0 + 0.39, y0, y0 + 0.1, 'walnut');
-      const tm = (ta + tb) / 2; box(tm - 0.62, w0 + 0.14, tm + 0.62, w0 + 0.17, y0 + 0.52, y0 + 1.22, 'tvB'); box(tm - 0.15, w0 + 0.1, tm + 0.15, w0 + 0.26, y0 + 0.44, y0 + 0.455, 'blackM'); box(tm - 0.02, w0 + 0.15, tm + 0.02, w0 + 0.17, y0 + 0.44, y0 + 0.53, 'blackM');
-      { const [ex, ez] = X(ta + 0.2, w0 + 0.24), eg = new THREE.SphereGeometry(0.12, 20, 14); eg.scale(1, 0.78, 1); eg.translate(ex, y0 + 0.535, ez); add('glow', eg); }   // the egg lamp
+    const face = (alongL, fixed, f, a, b) => {   // a wall face, less what is already panelled and the beds' headboard walls
+      let iv = [[a, b]];
+      const cut = (c0, c1) => { iv = iv.flatMap(([p, q]) => c1 <= p || c0 >= q ? [[p, q]] : [[p, c0], [c1, q]].filter(([x0, x1]) => x1 - x0 > 0.02)); };
+      for (const [al, fx, c0, c1] of covered) if (al === alongL && Math.abs(fx - fixed) < 0.15) cut(c0, c1);
+      for (const h of headSpans) if (h.alongL === alongL && Math.abs(h.fixed - fixed) < 0.2 && h.f === f) cut(h.c - 1.35, h.c + 1.35);
+      for (const [p, q] of iv) { panelRun(alongL, fixed, f, p, q); covered.push([alongL, fixed, p, q]); }
+    };
+    const inRect = (L, W, r) => L > r[0] && L < r[2] && W > r[1] && W < r[3];
+    const wet = [...T.tile, ...(T.plant || [])], fl = T.floors || [[0, 0, T.len, T.wid]];
+    for (const [L0, W0, L1, W1] of T.walls) {
+      const alongL = L1 - L0 >= W1 - W0;
+      for (const f of [-1, 1]) {
+        const fixed = alongL ? (f < 0 ? W0 : W1) : (f < 0 ? L0 : L1), m = alongL ? [(L0 + L1) / 2, fixed + f * 0.15] : [fixed + f * 0.15, (W0 + W1) / 2];
+        if (wet.some(r => inRect(m[0], m[1], r)) || !fl.some(r => inRect(m[0], m[1], r))) continue;
+        if (alongL) face(true, fixed, f, L0, L1); else face(false, fixed, f, W0, W1);
+      }
     }
-    if (TOP && T.coffee && T.tv) { const [L, W] = T.coffee; box(L - 0.5, W - 0.3, L + 0.5, W + 0.3, y0 + 0.36, y0 + 0.42, 'oakP'); for (const dl of [-0.36, 0.32]) box(L + dl, W - 0.26, L + dl + 0.05, W + 0.26, y0 + 0.02, y0 + 0.36, 'oakP'); piece('coffee', L, W, [1, 0]); }
-    else { const [L, W] = T.coffee; at(L, W, [1, 0]); coffeeTable(K, {}); piece('coffee', L, W, [1, 0]); }
-    if (T.lamp) { at(T.lamp[0], T.lamp[1], [0, 1]); tripod(K); piece('lamp', T.lamp[0], T.lamp[1], [0, 1]); }
+    for (const g0 of T.gal || []) {   // the long party-wall faces of the living rooms, and a canvas on those that carried prints
+      const g = g0.endW ? { ...g0, W: T.wid - (u.slot === 0 ? 0.36 : 0.06) / sW } : g0;
+      if (g.L != null) face(false, g.L, g.f, g.s0, g.s1); else face(true, g.W, g.f, g.s0, g.s1);
+      if (g.frames !== false) canvasArt(g.L == null, g.L ?? g.W, g.f, g.c ?? (g.s0 + g.s1) / 2, Math.min(1.1, (g.s1 - g.s0) * 0.4), u.plot + 1);
+    }
+    // the beds' walls: exposed brick behind the main bed, sage paint and sage panelling behind the second
+    for (const h of headSpans) {
+      if (h.i === 0) { const yc = h.alongL ? ceilAt(h.c, h.fixed) : ceilAt(h.fixed, h.c); faceBox(h.alongL, h.fixed, h.f, h.c - 1.35, h.c + 1.35, -0.01, 0.03, y0, yc, 'brickW'); }
+      else panelRun(h.alongL, h.fixed, h.f, h.c - 1.35, h.c + 1.35, { lo: 'sageW', trim: 'sageW', up: 'sageW' });
+    }
+    // pendants (Apt 24): an opal-globe cluster on brass rods over the table, a brass ring with a warm glow in each bedroom
+    { const [L, W] = T.diningR || T.dining, [px, pz] = X(L, W), yC = ceilAt(L, W);
+      for (const [dx, dz, dy] of [[-0.18, 0, 0.55], [0.16, 0.1, 0.72], [0, -0.14, 0.88]]) {
+        const x = px + dx, z = pz + dz, yb = Math.max(y0 + 1.75, Math.min(y0 + 2.08 - dy * 0.3, yC - 0.3));
+        const sp = new THREE.SphereGeometry(0.11, 20, 14); sp.translate(x, yb, z); add('opal', sp);
+        const rod = new THREE.CylinderGeometry(0.004, 0.004, yC - yb - 0.1, 6); rod.translate(x, (yC + yb + 0.1) / 2, z); add('brass', rod);
+        const cup = new THREE.CylinderGeometry(0.045, 0.05, 0.05, 14); cup.translate(x, yb + 0.12, z); add('brass', cup); }
+      const rose = new THREE.CylinderGeometry(0.09, 0.09, 0.03, 20); rose.translate(px, yC - 0.015, pz); add('brass', rose); }
+    for (const bd of T.beds) { const [px, pz] = X(bd.at[0] + bd.face[0] * 0.3, bd.at[1] + bd.face[1] * 0.3), yC = ceilAt(bd.at[0], bd.at[1]), yr = Math.max(y0 + 1.95, yC - 0.62);
+      const ring = new THREE.TorusGeometry(0.32, 0.012, 8, 48); ring.rotateX(Math.PI / 2); ring.translate(px, yr, pz); add('brass', ring);
+      const gl = new THREE.TorusGeometry(0.32, 0.008, 6, 48); gl.rotateX(Math.PI / 2); gl.translate(px, yr - 0.015, pz); add('glow', gl);
+      for (let k2 = 0; k2 < 3; k2++) { const an = k2 * Math.PI * 2 / 3, w2 = new THREE.CylinderGeometry(0.002, 0.002, yC - yr, 4); w2.translate(px + Math.cos(an) * 0.32, (yC + yr) / 2, pz + Math.sin(an) * 0.32); add('brass', w2); }
+      const rose = new THREE.CylinderGeometry(0.07, 0.07, 0.03, 20); rose.translate(px, yC - 0.015, pz); add('brass', rose); }
+    for (const w of T.walls) box(w[0] - 0.012, w[1] - 0.012, w[2] + 0.012, w[3] + 0.012, y0, y0 + 0.12, 'trim');   // white skirting round the partition ends
+    if (T.tv) { const [ta, tb] = T.tv; at((ta + tb) / 2, w0 + 0.24, [0, 1]); media(K, { len: Math.min(1.6, (tb - ta) * sL), tv: false }); }   // a low fluted walnut sideboard (Apt 24)
+    { const [L, W] = T.coffee; at(L, W, [1, 0]); coffeeTable(K, {}); piece('coffee', L, W, [1, 0]); }
     if (T.cams) for (const [kind, [L, W]] of Object.entries(T.cams)) piece('cam', L, W, [0, 1], { kind });
-    // black four-panel doors standing open in dark architraves: an opening A -> B in a wall, hinged at B (or A), swung open into the
+    // white four-panel doors standing open in white architraves (Apt 24): an opening A -> B in a wall, hinged at B (or A), swung open into the
     // side of increasing L or W, the leaf against the jamb's wall
     for (const d of T.doors || []) {
       const [La, Wa, Lb, Wb] = d.at, alongL = Math.abs(Lb - La) > Math.abs(Wb - Wa), wd = d.wd || Math.min(0.84, Math.hypot(Lb - La, Wb - Wa) - 0.08);
-      const panels = (fix, a0, a1, horiz) => { for (const [ta, tb] of [[0.12, 0.44], [0.56, 0.88]]) for (const [ha, hb] of [[0.18, 0.95], [1.1, 1.88]]) { const p0 = a0 + (a1 - a0) * ta, p1 = a0 + (a1 - a0) * tb; horiz ? box(Math.min(p0, p1), fix[0], Math.max(p0, p1), fix[1], y0 + ha, y0 + hb, 'arch') : box(fix[0], Math.min(p0, p1), fix[1], Math.max(p0, p1), y0 + ha, y0 + hb, 'arch'); } };
+      const panels = (fix, a0, a1, horiz) => { for (const [ta, tb] of [[0.12, 0.44], [0.56, 0.88]]) for (const [ha, hb] of [[0.18, 0.95], [1.1, 1.88]]) { const p0 = a0 + (a1 - a0) * ta, p1 = a0 + (a1 - a0) * tb; horiz ? box(Math.min(p0, p1), fix[0], Math.max(p0, p1), fix[1], y0 + ha, y0 + hb, 'archW') : box(fix[0], Math.min(p0, p1), fix[1], Math.max(p0, p1), y0 + ha, y0 + hb, 'archW'); } };
       if (alongL) {   // wall at W = Wa: architrave both faces, leaf along W at the hinge jamb
-        for (const [a, b] of [[La - 0.07, La], [Lb, Lb + 0.07]]) box(a, Wa - 0.07, b, Wa + 0.07, y0, y0 + 2.1, 'arch');
-        box(La - 0.07, Wa - 0.07, Lb + 0.07, Wa + 0.07, y0 + 2.04, y0 + 2.11, 'arch');
-        const hL = d.hingeA ? La + 0.025 : Lb - 0.025; box(hL - 0.02, Wa + 0.06, hL + 0.02, Wa + 0.06 + wd, y0 + 0.01, y0 + 2.03, 'doorB');
+        for (const [a, b] of [[La - 0.07, La], [Lb, Lb + 0.07]]) box(a, Wa - 0.07, b, Wa + 0.07, y0, y0 + 2.1, 'archW');
+        box(La - 0.07, Wa - 0.07, Lb + 0.07, Wa + 0.07, y0 + 2.04, y0 + 2.11, 'archW');
+        const hL = d.hingeA ? La + 0.025 : Lb - 0.025; box(hL - 0.02, Wa + 0.06, hL + 0.02, Wa + 0.06 + wd, y0 + 0.01, y0 + 2.03, 'doorW');
         panels([d.hingeA ? hL + 0.02 : hL - 0.025, d.hingeA ? hL + 0.025 : hL - 0.02], Wa + 0.06, Wa + 0.06 + wd, false);
       } else {        // wall at L = La: leaf along L at the hinge jamb
-        for (const [a, b] of [[Wa - 0.02, Wa], [Wb, Wb + 0.07]]) box(La - 0.07, a, La + 0.07, b, y0, y0 + 2.1, 'arch');
-        box(La - 0.07, Wa, La + 0.07, Wb + 0.07, y0 + 2.04, y0 + 2.11, 'arch');
-        const hW = d.hingeA ? Wa + 0.035 : Wb - 0.025; box(La + 0.06, hW - 0.02, La + 0.06 + wd, hW + 0.02, y0 + 0.01, y0 + 2.03, 'doorB');
+        for (const [a, b] of [[Wa - 0.02, Wa], [Wb, Wb + 0.07]]) box(La - 0.07, a, La + 0.07, b, y0, y0 + 2.1, 'archW');
+        box(La - 0.07, Wa, La + 0.07, Wb + 0.07, y0 + 2.04, y0 + 2.11, 'archW');
+        const hW = d.hingeA ? Wa + 0.035 : Wb - 0.025; box(La + 0.06, hW - 0.02, La + 0.06 + wd, hW + 0.02, y0 + 0.01, y0 + 2.03, 'doorW');
         panels([d.hingeA ? hW + 0.02 : hW - 0.025, d.hingeA ? hW + 0.025 : hW - 0.02], La + 0.06, La + 0.06 + wd, true);
       }
     }
     if (T.arm) { at(T.arm.at[0], T.arm.at[1], T.arm.face); armchair(K, { fab: 'cognac' }); piece('armchair', T.arm.at[0], T.arm.at[1], T.arm.face); }
     { const [L, W] = T.diningR || T.dining; piece('dining', L, W, [1, 0]); }
     // bedrooms
-    for (const b of T.beds) {
+    T.beds.forEach((b, bi) => {
       piece('bed', b.at[0], b.at[1], b.face);
-      { // a soft rug half under the foot of the bed (the bedrooms read as bare boxes, Charlie, 1 Dec: "just looks crap")
-        const fL = b.face[0], fW = b.face[1], cL = b.at[0] + fL * 0.75, cW = b.at[1] + fW * 0.75, hw = (b.w + 0.7) / 2, hd = 0.85;
-        if (fW) box(cL - hw, cW - hd, cL + hw, cW + hd, y0 + 0.01, y0 + 0.03, TOP ? 'shag' : 'jute'); else box(cL - hd, cW - hw, cL + hd, cW + hw, y0 + 0.01, y0 + 0.03, TOP ? 'shag' : 'jute'); }
-      at(b.at[0], b.at[1], b.face); bed(K, { w: b.w, fab: 'linenGrey', throwM: 'charcoalF', pillow2: 'linen' });
-      // the charcoal panelled wall behind the bed (Print House CGI)
-      { const hL = b.at[0] - b.face[0] * 1.07, hW = b.at[1] - b.face[1] * 1.07;
-        if (b.face[1]) box(b.at[0] - 1.35, hW - (b.face[1] > 0 ? 0.035 : 0), b.at[0] + 1.35, hW + (b.face[1] > 0 ? 0 : 0.035), y0, y0 + 1.18, 'panel');
-        else box(hL - (b.face[0] > 0 ? 0.035 : 0), b.at[1] - 1.35, hL + (b.face[0] > 0 ? 0 : 0.035), b.at[1] + 1.35, y0, y0 + 1.18, 'panel');
-        if (b.face[1]) { const f = b.face[1] > 0 ? 1 : -1; for (let x = -1.3; x <= 1.31; x += 0.1) box(b.at[0] + x - 0.006, hW + f * 0.0, b.at[0] + x + 0.006, hW + f * 0.004, y0 + 0.1, y0 + 1.12, 'shadow');
-          box(b.at[0] - 1.35, hW, b.at[0] + 1.35, hW + f * 0.045, y0 + 1.16, y0 + 1.2, 'panel'); }
-        // above the panelling: the wall behind the bed in deep sage to the ceiling, and a framed print centred over the headboard
-        // (all floors: the lower-floor bedrooms read as plain white boxes in the 21 Nov 360s)
-        if (b.face[1]) {
-          const f = b.face[1] > 0 ? 1 : -1, w0 = Math.min(hW, hW - f * 0.012), w1 = Math.max(hW, hW - f * 0.012), yc = ceilAt(b.at[0], hW);
-          box(b.at[0] - 1.35, w0, b.at[0] + 1.35, w1, y0 + 1.2, yc, 'bedWall');
-          const fw = (a, c) => [Math.min(hW + f * a, hW + f * c), Math.max(hW + f * a, hW + f * c)];
-          const yt = Math.min(y0 + 2.05, yc - 0.12), yb = yt - 0.62;
-          { const [a, c] = fw(0.0, 0.03); box(b.at[0] - 0.45, a, b.at[0] + 0.45, c, yb, yt, 'frameW'); }
-          { const [a, c] = fw(0.03, 0.033); box(b.at[0] - 0.42, a, b.at[0] + 0.42, c, yb + 0.03, yt - 0.03, 'mount'); }
-          { const [a, c] = fw(0.033, 0.036); box(b.at[0] - 0.3, a, b.at[0] + 0.3, c, yb + 0.12, yt - 0.12, 'bw' + (u.plot % 3)); }
-        } else {
-          const f = b.face[0] > 0 ? 1 : -1, l0 = Math.min(hL, hL - f * 0.012), l1 = Math.max(hL, hL - f * 0.012), yc = ceilAt(hL, b.at[1]);
-          box(l0, b.at[1] - 1.35, l1, b.at[1] + 1.35, y0 + 1.18, yc, 'bedWall');
-          const fl = (a, c) => [Math.min(hL + f * a, hL + f * c), Math.max(hL + f * a, hL + f * c)];
-          const yt = Math.min(y0 + 2.05, yc - 0.12), yb = yt - 0.62;
-          { const [a, c] = fl(0.0, 0.03); box(a, b.at[1] - 0.45, c, b.at[1] + 0.45, yb, yt, 'frameW'); }
-          { const [a, c] = fl(0.03, 0.033); box(a, b.at[1] - 0.42, c, b.at[1] + 0.42, yb + 0.03, yt - 0.03, 'mount'); }
-          { const [a, c] = fl(0.033, 0.036); box(a, b.at[1] - 0.3, c, b.at[1] + 0.3, yb + 0.12, yt - 0.12, 'bw' + (u.plot % 3)); }
-        } }
+      at(b.at[0], b.at[1], b.face); bed(K, bi === 0 ? { w: b.w, fab: 'navy', throwM: 'mustard' } : { w: b.w, fab: 'sage', throwM: 'rust' });   // as Apt 24's two beds
       const half = b.w / 2 + 0.33, back = 0.85;
       for (const s of [-1, 1]) { const L = b.at[0] + (b.face[1] ? s * half : -b.face[0] * back), W = b.at[1] + (b.face[1] ? -b.face[1] * back : s * half); at(L, W, b.face); bedside(K); }
-    }
+    });
     if (T.wardrobe) { at(T.wardrobe.at[0], T.wardrobe.at[1], T.wardrobe.face); wardrobe(K, { len: T.wardrobe.len }); }
     // shower rooms: tray and glass screen at one end, WC and basin on an oak vanity, mirror
     for (const B of [T.bath, T.bath2].filter(Boolean)) {
       const [L0, W0, L1, W1] = B.r;
-      for (const [a, b2, c, d] of [[L0, W0, L1, W0 + 0.02], [L0, W1 - 0.02, L1, W1], [L0, W0, L0 + 0.02, W1], [L1 - 0.02, W0, L1, W1]]) box(a, b2, c, d, y0, y0 + 2.1, 'tileWall');
+      for (const [a, b2, c, d] of [[L0, W0, L1, W0 + 0.02], [L0, W1 - 0.02, L1, W1], [L0, W0, L0 + 0.02, W1], [L1 - 0.02, W0, L1, W1]]) box(a, b2, c, d, y0, y0 + 2.1, 'marbleT');
       box(L0 + 0.15, W1 - 0.08, L0 + 0.65, W1 - 0.03, y0 + 0.9, y0 + 1.7, 'blackM');
       const alongL = B.shower === 'L0' || B.shower === 'L1';
       let sh;
