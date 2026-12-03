@@ -5,9 +5,9 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CUT, tex } from './materials.js?v=1796330000';
-import { FLOOR_H } from './data.js?v=1796330000';
-import { Forest } from './trees.js?v=1796330000';
+import { CUT, tex } from './materials.js?v=1796340000';
+import { FLOOR_H } from './data.js?v=1796340000';
+import { Forest } from './trees.js?v=1796340000';
 
 const FH = FLOOR_H;
 const DIR = { '+x': [1, 0], '-x': [-1, 0], '+z': [0, 1], '-z': [0, -1] };
@@ -122,9 +122,11 @@ function sofa(K, { len = 2.1, dep = 0.92, fab = 'taupe', chaise = null, cushions
     K.put(fab, rb(cw - 0.02, 0.15, dep - 0.26, 0.06), x, legH + 0.24 + 0.075, 0.1);
     K.put(fab, rb(cw - 0.03, 0.4, 0.17, 0.08), x, legH + 0.24 + 0.15 + 0.2, -dep / 2 + 0.28, 0, -0.14);
   }
-  const [c1, c2] = cushions;
-  K.put(c1, rb(0.44, 0.44, 0.13, 0.06), -len / 2 + 0.45, 0.62, -dep / 2 + 0.42, 0.25, -0.2);
-  K.put(c2, rb(0.4, 0.4, 0.12, 0.06), len / 2 - 0.45, 0.6, -dep / 2 + 0.42, -0.2, -0.2);
+  // scatter cushions sit on the seat and lean on the back cushions, clear of both (Charlie, 3 Dec round 18: "these cushions are
+  // glitching inside the sofa"): the seat top is at 0.47 m, the back cushions' faces about 0.36 m in from the back
+  const [c1, c2] = cushions, seatT = legH + 0.24 + 0.15;
+  K.put(c1, rb(0.42, 0.42, 0.13, 0.06), -len / 2 + 0.47, seatT + 0.215, -dep / 2 + 0.485, 0.08, -0.18);
+  K.put(c2, rb(0.38, 0.38, 0.12, 0.06), len / 2 - 0.46, seatT + 0.195, -dep / 2 + 0.48, -0.07, -0.18);
   if (chaise) {
     const sx = chaise.side, cl = chaise.len, x = sx * (len / 2 - 0.42);
     K.put(fab, rb(0.84, 0.24, cl + 0.05, 0.05), x, legH + 0.12, dep / 2 + cl / 2 - 0.03);

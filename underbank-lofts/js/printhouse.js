@@ -8,11 +8,11 @@
 // local z = -v (v runs east into the garden), so the plan coordinates read straight across.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PH_SITE, PH_FH, PH_UNITS, PH_ROOF, PH_PLAN, PH_SIDE, phSide, phTopY } from './ph_data.js?v=1796330000';
-import { roomBox } from './building.js?v=1796330000';
-import { roomMaterial, tex } from './materials.js?v=1796330000';
-import { makeFlora, floraMaterials } from './flora.js?v=1796330000';
-import { groundAtRaw, obb } from './world.js?v=1796330000';
+import { PH_SITE, PH_FH, PH_UNITS, PH_ROOF, PH_PLAN, PH_SIDE, phSide, phTopY } from './ph_data.js?v=1796340000';
+import { roomBox } from './building.js?v=1796340000';
+import { roomMaterial, tex } from './materials.js?v=1796340000';
+import { makeFlora, floraMaterials } from './flora.js?v=1796340000';
+import { groundAtRaw, obb } from './world.js?v=1796340000';
 
 const FH = PH_FH, NF = 5;
 const WS = 0.515, WH = 2.035, WW = 2.372;  // window: bottom above the floor (450 brick + 65 sill), height, width (A817_T_302A)
@@ -156,6 +156,15 @@ export function buildPrintHouse(M, opts = {}) {
         piece(cm - 0.115, cm + 0.115, o.y0 + 1.017, o.y0 + 1.053, dD + 0.006, dD + 0.011, 'brass');   // its flap
         piece(cm - 0.105, cm + 0.105, o.y0 + 1.014, o.y0 + 1.018, dD + 0.006, dD + 0.009, 'steel');   // the dark slot under the flap
         piece(cm - 0.07, cm + 0.07, o.y0 + 0.86, o.y0 + 0.94, dD, dD + 0.012, 'brass');                                 // number
+        {   // inside the flat the door is white with raised panels and a lever, like the room doors (Charlie, 3 Dec round 18
+          // drafts: the front doors read as dark grey and green slabs from the bedrooms)
+          const dI = dD - 0.05;
+          piece(o.a, o.b, o.y0, o.y1, dI - 0.004, dI + 0.002, 'doorIn');
+          for (const [a1, b1] of [[o.a + 0.1, cm - 0.04], [cm + 0.04, o.b - 0.1]]) for (const [ya, yb] of [[o.y0 + 0.14, o.y0 + 0.5], [o.y0 + 0.58, o.y0 + 0.98], [o.y0 + 1.12, o.y1 - 0.12]]) piece(a1, b1, ya, yb, dI - 0.016, dI - 0.004, 'doorIn');
+          cyl(hx, ly, dI - 0.011, 0.027, 0.014, 'n', 'brass'); cyl(hx, ly, dI - 0.036, 0.008, 0.05, 'n', 'brass');
+          cyl(hx + ls * 0.055, ly, dI - 0.061, 0.0095, 0.13, 'x', 'brass');
+          { const g2 = new THREE.SphereGeometry(0.011, 12, 8), q = at(hx + ls * 0.12, ly, dI - 0.061); g2.translate(q[0], ly, -q[2]); add('brass', g2); }
+        }
         if (o.plot) {
           piece(o.a + 0.02, o.b - 0.02, o.y0 + 0.03, o.y0 + 0.042, 0.05, 0.55, 'matEdge');                              // a rubber-edged coir mat
           piece(o.a + 0.06, o.b - 0.06, o.y0 + 0.042, o.y0 + 0.048, 0.09, 0.51, 'mat');
@@ -355,8 +364,22 @@ export function buildPrintHouse(M, opts = {}) {
         const A3 = new THREE.Vector3(a[0], Y0 - 0.02, -a[1]), B3 = new THREE.Vector3(b[0], Y0 - 0.02, -b[1]), L = A3.distanceTo(B3);
         if (L > 0.1) { const gg = new THREE.BoxGeometry(0.16, 0.12, L + 0.1); gg.lookAt(B3.clone().sub(A3)); gg.translate(...A3.clone().add(B3).multiplyScalar(0.5).toArray()); add('alu', gg); } }
     } catch (err) { console.warn('pitched roof', err); }
+    // the slope's own frame (s along the edge, t up the slope, -z into the roof) and where its top edge starts and ends
+    const slopeAt = (k) => { const e = E[k], q0 = Q[k], q1 = Q[(k + 1) % E.length];
+      const N3 = new THREE.Vector3(e.n[0], 0, -e.n[1]), UP = new THREE.Vector3(0, 1, 0);
+      const Mx = new THREE.Matrix4().makeBasis(new THREE.Vector3(e.d[0], 0, -e.d[1]), UP.clone().multiplyScalar(SA).addScaledVector(N3, -CA), N3.clone().multiplyScalar(SA).addScaledVector(UP, CA)).setPosition(e.p0[0], R.KNEE, -e.p0[1]);
+      return { Mx, len: e.len, sq0: (q0[0] - e.p0[0]) * e.d[0] + (q0[1] - e.p0[1]) * e.d[1], sq1: (q1[0] - e.p0[0]) * e.d[0] + (q1[1] - e.p0[1]) * e.d[1] }; };
     E.forEach((e, i) => {
       const Q0 = Q[i], Q1 = Q[(i + 1) % E.length];
+      if (E[(i + E.length - 1) % E.length].sl && e.sl) {
+        // plaster over the hip seen from inside: each slope's slab ends square to itself, so under a hip the two plastered ceilings
+        // stopped short of each other and the slab ends and the lead showed through as a dark strip (Charlie, 3 Dec round 18 drafts:
+        // Apt 39 living, Apt 35 bedrooms). A strip from the one ceiling's edge to the other's closes it (hidden inside a valley).
+        const a = slopeAt((i + E.length - 1) % E.length), b = slopeAt(i), v = (f, s, t) => new THREE.Vector3(s, t, -R.TH + 0.002).applyMatrix4(f.Mx);
+        const A0 = v(a, a.len, 0), A1 = v(a, a.sq1, SL), B0 = v(b, 0, 0), B1 = v(b, b.sq0, SL), arr = [];
+        for (const [p, q, r] of [[A0, A1, B1], [A0, B1, B0], [A0, B1, A1], [A0, B0, B1]]) arr.push(...p.toArray(), ...q.toArray(), ...r.toArray());   // both sides
+        const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); hg.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(arr.length / 3 * 2).fill(0), 2)); hg.computeVertexNormals(); add('plasterIn', hg);
+      }
       if (E[(i + E.length - 1) % E.length].sl && e.sl) {   // lead on the hip (or valley) from the knee to the top
         const a = new THREE.Vector3(e.p0[0], R.KNEE, -e.p0[1]), b = new THREE.Vector3(Q0[0], R.TOP, -Q0[1]), L = a.distanceTo(b);
         const hg = new THREE.BoxGeometry(0.16, 0.05, L); hg.lookAt(b.clone().sub(a)); hg.translate(...a.clone().add(b).multiplyScalar(0.5).toArray()); add('lead', hg);
@@ -374,7 +397,12 @@ export function buildPrintHouse(M, opts = {}) {
       const RT0 = 0.08, RT1 = 1.86, RW = 1.9, RS = 0.95;
       // clear of the hips with the frame and the linings inside the roof (Charlie, 19 Nov: a rooflight glitched through the
       // side of the roof at the end of the side block): a pair that would touch a hip slides along, or becomes a single
-      const rlo = sq0 * (RT1 + 0.07) / SL + 0.38, rhi = e.len + (sq1 - e.len) * (RT1 + 0.07) / SL - 0.38;
+      // where the slope stops at a wall that rises to the roof (a gable), the rooflight also clears that wall's 0.36 m and its lining:
+      // in Apt 35's bedroom it stood through the brick wall behind the bed (Charlie, 3 Dec round 18 drafts)
+      const endA = E[(i + E.length - 1) % E.length].sl ? 0.38 : 0.62, endB = E[(i + 1) % E.length].sl ? 0.38 : 0.62;
+      // and at a valley (an inside corner) it stays on its own side of the corner: the slope's top runs past the corner over the next
+      // wing's room, and a rooflight there stood through Apt 35's bedroom wall (Charlie, 3 Dec round 18 drafts)
+      const rlo = Math.max(0, sq0 * (RT1 + 0.07) / SL) + endA, rhi = e.len + Math.min(0, (sq1 - e.len) * (RT1 + 0.07) / SL) - endB;
       const rw = (roofOps.get(e) || []).map(o => {
         const c = (o.a + o.b) / 2, half = RW / 2 + 0.07;
         if (c - half > rlo && c + half < rhi) return { o, c, w: RW, t0: RT0, t1: RT1 };
@@ -759,6 +787,7 @@ export function buildPrintHouse(M, opts = {}) {
     brass: new THREE.MeshStandardMaterial({ color: '#c9a24f', roughness: 0.3, metalness: 1, clippingPlanes: M.brick?.clippingPlanes }),
     mat: new THREE.MeshStandardMaterial({ color: '#9a7d55', roughness: 1, clippingPlanes: M.brick?.clippingPlanes }), matEdge: new THREE.MeshStandardMaterial({ color: '#222324', roughness: 0.9, clippingPlanes: M.brick?.clippingPlanes }),
     doorFrame: new THREE.MeshStandardMaterial({ color: '#eeebe4', roughness: 0.5, clippingPlanes: M.brick?.clippingPlanes }),
+    doorIn: new THREE.MeshStandardMaterial({ color: '#f2efe9', roughness: 0.55, clippingPlanes: M.brick?.clippingPlanes }),   // the front doors' inside face
     pot: new THREE.MeshStandardMaterial({ color: '#3a3d40', roughness: 0.6, metalness: 0.2, clippingPlanes: M.brick?.clippingPlanes }),
     streetStone: (() => { const T = (n, o) => tex((opts.base || 'assets/') + 'tex/' + n, o); return new THREE.MeshStandardMaterial({ map: T('sandstone_w.jpg'), color: '#fff8ec', roughness: 0.92, clippingPlanes: M.brick?.clippingPlanes }); })(),
     hedge: new THREE.MeshStandardMaterial({ color: '#3e5a2c', roughness: 0.95 }),

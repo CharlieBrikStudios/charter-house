@@ -4,10 +4,10 @@
 // Built in the Print House model's plan frame (x = u, z = -v), so the group sits inside the model's transform.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CUT } from './materials.js?v=1796330000';
-import { plankTexture, weaveTexture, tileTexture, finishUV } from './finishes.js?v=1796330000';
-import { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, rug, pot, media } from './furniture.js?v=1796330000';
-import { phTopY, phSide, PH_SIDE, PH_PLAN, PH_ROOF } from './ph_data.js?v=1796330000';
+import { CUT } from './materials.js?v=1796340000';
+import { plankTexture, weaveTexture, tileTexture, finishUV } from './finishes.js?v=1796340000';
+import { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, rug, pot, media } from './furniture.js?v=1796340000';
+import { phTopY, phSide, PH_SIDE, PH_PLAN, PH_ROOF } from './ph_data.js?v=1796340000';
 
 // which side of each main-block slot its kitchen runs along (kitchens pair back to back across the party walls)
 const KSIDE = { 2: 0, 3: 1, 4: 0, 5: 1, 6: 0, 7: 1 };
@@ -37,23 +37,23 @@ const TYPES = {
     plant: [[6.2, 4.0, 11.5, 7.88, 0.02], [6.5, 4.4, 8.3, 7.5, 1.6], [8.7, 4.4, 9.7, 5.4, 1.4], [9.9, 6.1, 11.2, 7.5, 1.2]],
     // door leaves in every opening (Charlie, 1 Dec: "random corridor holes")
     doors: [{ at: [2.25, 3.9, 3.1, 3.9] }, { at: [5.3, 3.9, 6.05, 3.9] }, { at: [4.25, 5.1, 5.05, 5.1] }, { at: [9.3, 1.95, 10.1, 1.95] }] },
-  '1C': { len: 10.2, wid: 5.2, gal: [{ W: 4.84, s0: 0.75, s1: 3.3, f: -1, c: 2.5 }],   // the end wall's inside face (0.36 m thick)
+  '1C': { len: 10.2, wid: 5.2, gal: [{ W: 4.855, s0: 1.45, s1: 3.3, f: -1, c: 2.4 }],   // the end wall's inside face (0.36 m thick)
     walls: [[3.35, 3.0, 3.45, 5.2], [4.4, 2.95, 6.2, 3.05], [6.15, 1.8, 6.25, 5.2], [5.35, 1.8, 5.45, 3.0], [5.4, 1.75, 6.2, 1.85], [7.2, 1.75, 9.3, 1.85], [9.25, 1.8, 9.35, 5.2]],
     tile: [[3.45, 3.05, 6.15, 5.2]], carpet: [[6.25, 1.85, 9.25, 5.2]],
     bath: { r: [3.45, 3.05, 6.15, 5.2], shower: 'L1' },
-    kitchen: [0.6, 4.2], dining: [1.25, 2.2], sofa: { at: [2.28, 4.7], face: [0, -1], len: 1.8, back: 0.48 }, coffee: [2.28, 3.7], rug: [2.28, 3.7, 1.9, 1.7],
+    kitchen: [0.6, 4.2], dining: [1.25, 2.2], sofa: { at: [2.28, 4.36], face: [0, -1], len: 1.8, back: 0.48 }, coffee: [2.28, 3.42], rug: [2.28, 3.45, 1.9, 1.7],   // the sofa's back against the end wall's face (4.84), not 0.3 m into it (round 18)
     // the bed's head on the inner wall, not on the end wall: its sage wall and print stood outside the narrow casement and blocked
     // the view out (Charlie, 1 Dec: "blocked windows... no view out the window")
     beds: [{ at: [8.18, 3.7], face: [-1, 0], w: 1.4 }], wardrobe: { at: [7.95, 2.15], face: [0, 1], len: 1.0 },
     fig: [0.67, 3.48], doors: [{ at: [3.45, 3.0, 4.4, 3.0] }, { at: [6.2, 1.8, 7.2, 1.8] }] },   // the armchair and the fig stand clear of the 45° chamfer at the street corner
   '1A': { len: 9.6, wid: 4.3, gal: [{ endW: true, s0: 0.5, s1: 4.8, f: -1, c: 3.2 }],   // W set per flat: the end wall (Plot 1 slot) or the party wall
-    walls: [[4.85, 0, 4.95, 0.9], [4.85, 1.6, 4.95, 3.05], [4.9, 3.0, 5.3, 3.1], [6.0, 3.0, 6.5, 3.1], [6.45, 0, 6.55, 3.1], [4.9, 0.85, 6.5, 0.95], [6.5, 3.05, 8.6, 3.15]],
+    walls: [[4.85, 0, 4.95, 1.45], [4.85, 2.25, 4.95, 3.05], [4.9, 3.0, 5.3, 3.1], [6.0, 3.0, 6.5, 3.1], [6.45, 0, 6.55, 3.1], [4.9, 0.85, 6.5, 0.95], [6.5, 3.05, 8.6, 3.15]],
     tile: [[4.95, 0.95, 6.45, 3.0]], carpet: [[6.55, 0, 9.6, 3.05]],
     bath: { r: [4.95, 0.95, 6.45, 3.0], shower: 'W1' },
     kitchen: [1.8, 4.7], dining: [0.85, 1.7], sofa: { at: [3.2, 3.85], face: [0, -1], len: 2.0, back: 0.43 }, coffee: [3.2, 2.85], rug: [3.2, 2.9, 1.9, 1.6],
     // the bed's head on the party (or gable) wall: against the walkway wall its sage wall and print covered the bedroom window
     beds: [{ at: [8.1, 1.17], face: [0, 1], w: 1.4 }], wardrobe: { at: [7.2, 2.75], face: [0, -1], len: 1.0 },
-    doors: [{ at: [4.9, 0.9, 4.9, 1.6] }, { at: [5.3, 3.05, 6.0, 3.05] }, { at: [8.6, 3.1, 9.5, 3.1] }] },
+    doors: [{ at: [4.9, 1.45, 4.9, 2.25], hingeA: true }, { at: [5.3, 3.05, 6.0, 3.05] }, { at: [8.6, 3.1, 9.5, 3.1] }] },
 };
 
 // the top floor in the mansard, dressed as the Apt 37 CGIs (unit selection pack, 'Top Floor Living room 1A 4th flr'): a
@@ -98,7 +98,8 @@ function mats() {
     metro: m('#ffffff', 0.2, 0, { map: tileTexture({ base: '#f4f2ed', grout: '#d2cbc0', w: 0.075, h: 0.3, nx: 8, ny: 2, gloss: true }) }),
     marbleT: m('#ffffff', 0.2, 0, { map: tileTexture({ base: '#ebe8e3', grout: '#d9d4cc', w: 0.6, h: 1.2, nx: 2, ny: 1 }) }),
     brass: m('#d1ab66', 0.22, 1),
-    opal: new THREE.MeshStandardMaterial({ color: '#fbf6ee', emissive: new THREE.Color('#ffd7a3'), emissiveIntensity: 1.6, roughness: 0.25, clippingPlanes: [CUT] }) };
+    opal: new THREE.MeshStandardMaterial({ color: '#fbf6ee', emissive: new THREE.Color('#ffd7a3'), emissiveIntensity: 1.6, roughness: 0.25, clippingPlanes: [CUT] }),
+    spotTrim: m('#f4f2ee', 0.35), ceilP: m('#efebe5', 0.92), spotGlow: new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: new THREE.Color('#fff0dc'), emissiveIntensity: 3.0, clippingPlanes: [CUT] }) };
   return MATS;
 }
 
@@ -155,9 +156,12 @@ export function buildPHFitout(units, F, FH, FM) {
     // never in the wall (the room's floor runs under the wall by about 60 mm; the brick is 30 mm)
     // (the side block's gable flat has a 0.36 m end wall at W = 0, its face 0.35 in: Plots 2, 10, 34)
     const gableW0 = u.side && u.fpS[1] < 0.01;
+    // (the 95 mm and the bed's 1.07 m half length are metres: divided by the plan's stretch along the bed, or the 1C's bed, its plan
+    // squeezed to 0.89, stood 60 mm into the brick behind it: Apts 8 and 40, 3 Dec round 18 drafts)
+    const [fa0, fb0, fa1, fb1] = u.side ? u.fpS : u.fp, sLb = (u.side ? fa1 - fa0 : fb1 - fb0) / T1.len, sWb = (u.side ? fb1 - fb0 : fa1 - fa0) / T1.wid;
     const T = { ...T1, beds: T1.beds.map(b => { const r = T1.carpet.find(q => b.at[0] > q[0] && b.at[0] < q[2] && b.at[1] > q[1] && b.at[1] < q[3]); if (!r) return b;
       const r1 = gableW0 && r[1] < 0.05 ? 0.29 : r[1];
-      const at2 = b.face[1] ? [b.at[0], (b.face[1] < 0 ? r[3] - 0.095 : r1 + 0.095) + b.face[1] * 1.07] : [(b.face[0] < 0 ? r[2] - 0.095 : r[0] + 0.095) + b.face[0] * 1.07, b.at[1]];
+      const at2 = b.face[1] ? [b.at[0], (b.face[1] < 0 ? r[3] - 0.095 / sWb : r1 + 0.095 / sWb) + b.face[1] * 1.07 / sWb] : [(b.face[0] < 0 ? r[2] - 0.095 / sLb : r[0] + 0.095 / sLb) + b.face[0] * 1.07 / sLb, b.at[1]];
       return { ...b, at: at2 }; }) };
     const [u0, v0, u1, v1] = side ? u.fpS : u.fp, y0 = F * FH + 0.05, wallH = F === 4 ? PH_ROOF.CEIL + 0.03 - y0 : FH - 0.25;
     // the type's frame -> plan (u, v) -> model (x = u, z = -v); the type plans are stretched to the flat's footprint (A817_C_204B)
@@ -179,9 +183,12 @@ export function buildPHFitout(units, F, FH, FM) {
     const ceilAt = (L, W) => { if (TOP) { const [pu, pv] = P(L, W); return topAt(pu, pv) - 0.02; } return y0 + FH - 0.3; };
     // a large framed canvas (Apt 24) on a wall face: along L at W = fixed (or along W at L = fixed), standing out towards f
     const canvasArt = (alongL, fixed, f, c, w, seed) => {
-      const h = w * 0.72, yc0 = alongL ? ceilAt(c, fixed) : ceilAt(fixed, c), yt = Math.min(y0 + 1.58 + h / 2, yc0 - 0.15), yb = yt - h;
+      const yc0 = Math.min(...[-w / 2, 0, w / 2].map(d => alongL ? ceilAt(c + d, fixed) : ceilAt(fixed, c + d))), room = yc0 - 0.15 - (y0 + 1.0);   // clear of a sofa back (0.86 m)
+      if (room < 0.4) return;   // (Charlie, 3 Dec round 18: "a picture going straight through the sofa")
+      let h = w * 0.72; if (h > room) { h = room; w = h / 0.72; }
+      const yt = Math.min(y0 + 1.58 + h / 2, yc0 - 0.15), yb = Math.max(y0 + 1.0, yt - h);
       const fb = (a, b, d0, d1, ya, yb2, k) => alongL ? box(a, fixed + f * d0 / sW, b, fixed + f * d1 / sW, ya, yb2, k) : box(fixed + f * d0 / sL, a, fixed + f * d1 / sL, b, ya, yb2, k);
-      fb(c - w / 2 - 0.03, c + w / 2 + 0.03, 0.008, 0.042, yb - 0.03, yt + 0.03, 'frameW');
+      fb(c - w / 2 - 0.03, c + w / 2 + 0.03, -0.015, 0.042, yb - 0.03, yt + 0.03, 'frameW');
       fb(c - w / 2, c + w / 2, 0.042, 0.048, yb, yt, 'bw' + (seed % 3));
     };
     for (const [cl, cw] of [[0, 0], [T.len, 0], [0, T.wid], [T.len, T.wid]]) piece('corner', cl, cw, [0, 1], { L: cl, W: cw });   // the flat's frame in the model (for placing the photoreal cameras)
@@ -202,10 +209,11 @@ export function buildPHFitout(units, F, FH, FM) {
       add(k, mergeVertices(g));
     };
     for (const r of T.floors || [[0.02, 0.02, T.len - 0.02, T.wid - 0.02]]) floorBox(r[0], r[1], r[2], r[3], y0 - 0.012, y0 + 0.004, 'plankCH');   // pale oak boards through the flat (Charter House Apt 24); tiles and the bedrooms' herringbone sit on top
+    if (!TOP) for (const r of T.floors || [[0.02, 0.02, T.len - 0.02, T.wid - 0.02]]) floorBox(r[0], r[1], r[2], r[3], y0 + FH - 0.308, y0 + FH - 0.298, 'ceilP');
     for (const r of T.tile) box(r[0], r[1], r[2], r[3], y0, y0 + 0.012, 'tile');
     for (const r of T.carpet) box(r[0], r[1], r[2], r[3], y0, y0 + 0.01, 'herr');   // dark walnut herringbone in the bedrooms (Apt 24)
     // kitchen along the W = 0 wall
-    const w0 = side && v0 < 0.01 ? 0.35 : 0.12;   // the kitchen wall's face (the flank wall by the core is thicker)
+    const w0 = (side && v0 < 0.01 ? 0.35 : 0.06) / sW;   // the kitchen wall's face: the party wall's face 60 mm in (the side block's gable wall is 0.35 m)
     { // the Charter House kitchen (Apt 24): greige shaker units, a drawer over a door, bronze pulls, dark marble top, a matt black
       // swan-neck tap, wall units over the run, white metro tiles from the worktop to the wall units. Under the mansard the wall
       // units stop where the slope leaves too little height for them.
@@ -216,7 +224,9 @@ export function buildPHFitout(units, F, FH, FM) {
           if (low && g0 == null) g0 = lx; if ((!low || k === n) && g0 != null) { gaps.push([Math.min(g0, lx) - 0.05, Math.max(g0, lx) + 0.05]); g0 = null; } }
         if (gaps.some(([p0, p1]) => p1 - p0 > len - 0.4)) wallOK = false; }
       kitchen(K, { len, col: 'greigeK', sink: K.localX(sx, sz), hob: K.localX(hx, hz), wall: wallOK, pull: 'bronzeP', tapM: 'matBlack', top: 'marbleDark', chimney: false, swan: true, tiles: false, gaps });
-      box(ka, w0 + 0.004, kb, w0 + 0.014, y0 + 0.905, y0 + 1.495, 'metro');
+      // the tiles as long as the units (len is in metres; the type plan is stretched by sL along the flat, so ka..kb ran past the
+      // end of the run as a bare tiled panel: Apt 4, 3 Dec round 18 drafts)
+      { const kc = (ka + kb) / 2, hl = len / (2 * sL); box(kc - hl, w0 + 0.004, kc + hl, w0 + 0.014, y0 + 0.905, y0 + 1.495, 'metro'); }
     }
     // dining for two, living
     if (T.diningR) {   // a walnut table for four with cream boucle chairs (Apt 24)
@@ -241,19 +251,19 @@ export function buildPHFitout(units, F, FH, FM) {
     // exposed brick, the second against sage with sage panelling
     const covered = [];   // [alongL, fixed, s0, s1]
     const faceBox = (alongL, fixed, f, a, b, d0, d1, ya, yb, k) => alongL ? box(a, fixed + f * d0 / sW, b, fixed + f * d1 / sW, ya, yb, k) : box(fixed + f * d0 / sL, a, fixed + f * d1 / sL, b, ya, yb, k);
-    const headSpans = T.beds.map((bd, i) => ({ alongL: !!bd.face[1], fixed: bd.face[1] ? bd.at[1] - bd.face[1] * 1.105 : bd.at[0] - bd.face[0] * 1.105, c: bd.face[1] ? bd.at[0] : bd.at[1], f: bd.face[1] || bd.face[0], i }));
+    const headSpans = T.beds.map((bd, i) => ({ alongL: !!bd.face[1], fixed: bd.face[1] ? bd.at[1] - bd.face[1] * 1.105 / sW : bd.at[0] - bd.face[0] * 1.105 / sL, c: bd.face[1] ? bd.at[0] : bd.at[1], f: bd.face[1] || bd.face[0], i }));
     const panelRun = (alongL, fixed, f, a, b, o = {}) => {
       if (b - a < 0.3) return;
       const lo = o.lo || 'panelLo', tr = o.trim || 'trim';
-      faceBox(alongL, fixed, f, a, b, 0, 0.006, y0, y0 + 0.98, lo);
-      if (o.up) faceBox(alongL, fixed, f, a, b, 0, 0.006, y0 + 0.98, alongL ? ceilAt((a + b) / 2, fixed) : ceilAt(fixed, (a + b) / 2), o.up);
-      faceBox(alongL, fixed, f, a, b, 0.006, 0.026, y0, y0 + 0.19, tr); faceBox(alongL, fixed, f, a, b, 0.006, 0.034, y0 + 0.17, y0 + 0.2, tr);
-      faceBox(alongL, fixed, f, a, b, 0.006, 0.04, y0 + 0.92, y0 + 0.98, tr);
+      faceBox(alongL, fixed, f, a, b, -0.025, 0.006, y0, y0 + 0.98, lo);
+      if (o.up) faceBox(alongL, fixed, f, a, b, -0.025, 0.006, y0 + 0.98, alongL ? ceilAt((a + b) / 2, fixed) : ceilAt(fixed, (a + b) / 2), o.up);
+      faceBox(alongL, fixed, f, a, b, -0.02, 0.026, y0, y0 + 0.19, tr); faceBox(alongL, fixed, f, a, b, -0.02, 0.034, y0 + 0.17, y0 + 0.2, tr);
+      faceBox(alongL, fixed, f, a, b, -0.02, 0.04, y0 + 0.92, y0 + 0.98, tr);
       const len = b - a, nP = Math.max(1, Math.round(len / 0.72)), pw = len / nP, t = 0.035;
       for (let k2 = 0; k2 < nP; k2++) { const pa = a + k2 * pw + 0.1, pb = a + (k2 + 1) * pw - 0.1; if (pb - pa < 0.12) continue;
         faceBox(alongL, fixed, f, pa, pb, 0.006, 0.03, y0 + 0.3, y0 + 0.3 + t, tr); faceBox(alongL, fixed, f, pa, pb, 0.006, 0.03, y0 + 0.82 - t, y0 + 0.82, tr);
         faceBox(alongL, fixed, f, pa, pa + t, 0.006, 0.03, y0 + 0.3 + t, y0 + 0.82 - t, tr); faceBox(alongL, fixed, f, pb - t, pb, 0.006, 0.03, y0 + 0.3 + t, y0 + 0.82 - t, tr); }
-      if (!TOP) { const yc = y0 + FH - 0.3; faceBox(alongL, fixed, f, a, b, 0, 0.05, yc - 0.1, yc, tr); faceBox(alongL, fixed, f, a, b, 0.05, 0.085, yc - 0.045, yc, tr); }
+      if (!TOP) { const yc = y0 + FH - 0.3; faceBox(alongL, fixed, f, a, b, -0.02, 0.05, yc - 0.1, yc, tr); faceBox(alongL, fixed, f, a, b, 0.05, 0.085, yc - 0.045, yc, tr); }
     };
     const face = (alongL, fixed, f, a, b) => {   // a wall face, less what is already panelled and the beds' headboard walls
       let iv = [[a, b]];
@@ -283,18 +293,41 @@ export function buildPHFitout(units, F, FH, FM) {
       else panelRun(h.alongL, h.fixed, h.f, h.c - 1.35, h.c + 1.35, { lo: 'sageW', trim: 'sageW', up: 'sageW' });
     }
     // pendants (Apt 24): an opal-globe cluster on brass rods over the table, a brass ring with a warm glow in each bedroom
-    { const [L, W] = T.diningR || T.dining, [px, pz] = X(L, W), yC = ceilAt(L, W);
+    // a pendant hangs only from a flat ceiling: under the slope its rod ran up to the rooflight glass (Charlie, 3 Dec round 18: "why is
+    // there a chandelier hanging from glass in the middle of nowhere?")
+    const flatAt = (L, W, r = 0.45) => !TOP || [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => ceilAt(L + a / sL, W + b / sW) >= PH_ROOF.CEIL - 0.04);
+    if (flatAt(...(T.diningR || T.dining), 0.9)) { const [L, W] = T.diningR || T.dining, [px, pz] = X(L, W), yC = ceilAt(L, W);
       for (const [dx, dz, dy] of [[-0.18, 0, 0.55], [0.16, 0.1, 0.72], [0, -0.14, 0.88]]) {
         const x = px + dx, z = pz + dz, yb = Math.max(y0 + 1.75, Math.min(y0 + 2.08 - dy * 0.3, yC - 0.3));
         const sp = new THREE.SphereGeometry(0.11, 20, 14); sp.translate(x, yb, z); add('opal', sp);
         const rod = new THREE.CylinderGeometry(0.004, 0.004, yC - yb - 0.1, 6); rod.translate(x, (yC + yb + 0.1) / 2, z); add('brass', rod);
         const cup = new THREE.CylinderGeometry(0.045, 0.05, 0.05, 14); cup.translate(x, yb + 0.12, z); add('brass', cup); }
       const rose = new THREE.CylinderGeometry(0.09, 0.09, 0.03, 20); rose.translate(px, yC - 0.015, pz); add('brass', rose); }
-    for (const bd of T.beds) { const [px, pz] = X(bd.at[0] + bd.face[0] * 0.3, bd.at[1] + bd.face[1] * 0.3), yC = ceilAt(bd.at[0], bd.at[1]), yr = Math.max(y0 + 1.95, yC - 0.62);
+    for (const bd of T.beds) { if (!flatAt(bd.at[0] + bd.face[0] * 0.3, bd.at[1] + bd.face[1] * 0.3, 0.4)) continue;
+      const [px, pz] = X(bd.at[0] + bd.face[0] * 0.3, bd.at[1] + bd.face[1] * 0.3), yC = ceilAt(bd.at[0], bd.at[1]), yr = Math.max(y0 + 1.95, yC - 0.62);
       const ring = new THREE.TorusGeometry(0.32, 0.012, 8, 48); ring.rotateX(Math.PI / 2); ring.translate(px, yr, pz); add('brass', ring);
       const gl = new THREE.TorusGeometry(0.32, 0.008, 6, 48); gl.rotateX(Math.PI / 2); gl.translate(px, yr - 0.015, pz); add('glow', gl);
       for (let k2 = 0; k2 < 3; k2++) { const an = k2 * Math.PI * 2 / 3, w2 = new THREE.CylinderGeometry(0.002, 0.002, yC - yr, 4); w2.translate(px + Math.cos(an) * 0.32, (yC + yr) / 2, pz + Math.sin(an) * 0.32); add('brass', w2); }
       const rose = new THREE.CylinderGeometry(0.07, 0.07, 0.03, 20); rose.translate(px, yC - 0.015, pz); add('brass', rose); }
+    { // recessed downlights spread through the whole flat on a grid about 1.25 m apart, on the flat ceilings, clear of the walls,
+      // wardrobes and plant (Charlie, 3 Dec round 18: "there literally is spotlights in every unit... put spotlights in the roof spread
+      // out throughout all the apartments... so it's bright throughout"); the photoreal renders put a spot lamp in each one
+      const wr = T.wardrobe ? (T.wardrobe.face[1] ? [T.wardrobe.at[0] - T.wardrobe.len / 2, T.wardrobe.at[1] - 0.32, T.wardrobe.at[0] + T.wardrobe.len / 2, T.wardrobe.at[1] + 0.32] : [T.wardrobe.at[0] - 0.32, T.wardrobe.at[1] - T.wardrobe.len / 2, T.wardrobe.at[0] + 0.32, T.wardrobe.at[1] + T.wardrobe.len / 2]) : null;
+      const blocked = [...T.walls, ...(T.plant || []).map(r => r.slice(0, 4)), ...(wr ? [wr] : [])];
+      const near = (L, W, r) => blocked.some(q => L > q[0] - r && L < q[2] + r && W > q[1] - r && W < q[3] + r);
+      for (const [L0, W0, L1, W1] of T.floors || [[0, 0, T.len, T.wid]]) {
+        const nL = Math.max(1, Math.round((L1 - L0) / 1.25)), nW = Math.max(1, Math.round((W1 - W0) / 1.25));
+        for (let i = 0; i < nL; i++) for (let j = 0; j < nW; j++) {
+          const L = L0 + (L1 - L0) * (i + 0.5) / nL, W = W0 + (W1 - W0) * (j + 0.5) / nW;
+          if (near(L, W, 0.3) || L < 0.45 || L > T.len - 0.45 || W < w0 + 0.45 || W > T.wid - 0.45) continue;
+          if (chamf != null) { const q = P(L, W); if (q[0] + q[1] - chamf < 0.5) continue; }
+          const yC = ceilAt(L, W); if (TOP && !flatAt(L, W, 0.25)) continue;
+          const [x, z] = X(L, W);
+          const ring = new THREE.CylinderGeometry(0.05, 0.05, 0.012, 24); ring.translate(x, yC - 0.006, z); add('spotTrim', ring);
+          const disc = new THREE.CylinderGeometry(0.034, 0.034, 0.004, 20); disc.translate(x, yC - 0.0135, z); add('spotGlow', disc);
+        }
+      }
+    }
     for (const w of T.walls) box(w[0] - 0.012, w[1] - 0.012, w[2] + 0.012, w[3] + 0.012, y0, y0 + 0.12, 'trim');   // white skirting round the partition ends
     if (T.tv) { const [ta, tb] = T.tv; at((ta + tb) / 2, w0 + 0.24, [0, 1]); media(K, { len: Math.min(1.6, (tb - ta) * sL), tv: !!T.tvOn }); }   // a low fluted walnut sideboard (Apt 24), with the TV where the sofa faces it
     { const [L, W] = T.coffee; at(L, W, [1, 0]); coffeeTable(K, {}); piece('coffee', L, W, [1, 0]); }
@@ -306,6 +339,19 @@ export function buildPHFitout(units, F, FH, FM) {
       const panels = (fix, a0, a1, horiz) => { for (const [ta, tb] of [[0.12, 0.44], [0.56, 0.88]]) for (const [ha, hb] of [[0.18, 0.95], [1.1, 1.88]]) { const p0 = a0 + (a1 - a0) * ta, p1 = a0 + (a1 - a0) * tb; horiz ? box(Math.min(p0, p1), fix[0], Math.max(p0, p1), fix[1], y0 + ha, y0 + hb, 'archW') : box(fix[0], Math.min(p0, p1), fix[1], Math.max(p0, p1), y0 + ha, y0 + hb, 'archW'); } };
       const yTop = y0 + wallH;
       if (alongL) box(La - 0.01, Wa - 0.05, Lb + 0.01, Wa + 0.05, y0 + 2.04, yTop, 'wall'); else box(La - 0.05, Wa - 0.01, La + 0.05, Wb + 0.01, y0 + 2.04, yTop, 'wall');   // the lintel and the wall over it, to the ceiling (Charlie, 3 Dec round 17: "a gap above the door frame")
+      if (globalThis.__closedDoors) {   // the photoreal 360s: every door shut in its frame (Charlie, 3 Dec round 18: "when you're in the
+        // bedroom just close the door, obviously that makes the room feel bigger"), four panels and a brass lever on each face
+        if (alongL) { for (const [a, b] of [[La - 0.07, La], [Lb, Lb + 0.07]]) box(a, Wa - 0.07, b, Wa + 0.07, y0, y0 + 2.1, 'archW'); box(La - 0.07, Wa - 0.07, Lb + 0.07, Wa + 0.07, y0 + 2.04, y0 + 2.11, 'archW'); box(La + 0.003, Wa - 0.02, Lb - 0.003, Wa + 0.02, y0 + 0.01, y0 + 2.035, 'doorW'); }
+        else { for (const [a, b] of [[Wa - 0.07, Wa], [Wb, Wb + 0.07]]) box(La - 0.07, a, La + 0.07, b, y0, y0 + 2.1, 'archW'); box(La - 0.07, Wa - 0.07, La + 0.07, Wb + 0.07, y0 + 2.04, y0 + 2.11, 'archW'); box(La - 0.02, Wa + 0.003, La + 0.02, Wb - 0.003, y0 + 0.01, y0 + 2.035, 'doorW'); }
+        const a0 = alongL ? La : Wa, a1 = alongL ? Lb : Wb, fx = alongL ? Wa : La;
+        for (const sg of [-1, 1]) {
+          for (const [ta, tb] of [[0.12, 0.44], [0.56, 0.88]]) for (const [ha, hb] of [[0.18, 0.95], [1.1, 1.88]]) { const p0 = a0 + (a1 - a0) * ta, p1 = a0 + (a1 - a0) * tb, d0 = fx + sg * 0.02, d1 = fx + sg * 0.026;
+            alongL ? box(p0, Math.min(d0, d1), p1, Math.max(d0, d1), y0 + ha, y0 + hb, 'doorW') : box(Math.min(d0, d1), p0, Math.max(d0, d1), p1, y0 + ha, y0 + hb, 'doorW'); }
+          const hp = a1 - (a1 - a0) * 0.1, e0 = fx + sg * 0.02, e1 = fx + sg * 0.075;
+          alongL ? box(hp - 0.07, Math.min(e0, e1), hp + 0.03, Math.max(e0, e1), y0 + 1.03, y0 + 1.05, 'brass') : box(Math.min(e0, e1), hp - 0.07, Math.max(e0, e1), hp + 0.03, y0 + 1.03, y0 + 1.05, 'brass');
+        }
+        continue;
+      }
       if (alongL) {   // wall at W = Wa: architrave both faces, leaf along W at the hinge jamb
         for (const [a, b] of [[La - 0.07, La], [Lb, Lb + 0.07]]) box(a, Wa - 0.07, b, Wa + 0.07, y0, y0 + 2.1, 'archW');
         box(La - 0.07, Wa - 0.07, Lb + 0.07, Wa + 0.07, y0 + 2.04, y0 + 2.11, 'archW');
@@ -324,7 +370,7 @@ export function buildPHFitout(units, F, FH, FM) {
     T.beds.forEach((b, bi) => {
       piece('bed', b.at[0], b.at[1], b.face);
       at(b.at[0], b.at[1], b.face); bed(K, bi === 0 ? { w: b.w, fab: 'navy', throwM: 'mustard', soft: true } : { w: b.w, fab: 'sage', throwM: 'rust', soft: true });   // as Apt 24's two beds
-      const half = b.w / 2 + 0.33, back = 0.85;
+      const half = b.w / 2 + 0.33, back = 0.85 / (b.face[1] ? sW : sL);   // metres along the bed (see the beds' 1.07 above)
       for (const s of [-1, 1]) { const L = b.at[0] + (b.face[1] ? s * half : -b.face[0] * back), W = b.at[1] + (b.face[1] ? -b.face[1] * back : s * half); at(L, W, b.face); bedside(K); }
     });
     if (T.wardrobe) { at(T.wardrobe.at[0], T.wardrobe.at[1], T.wardrobe.face); wardrobe(K, { len: T.wardrobe.len }); }
