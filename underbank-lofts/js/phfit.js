@@ -4,10 +4,10 @@
 // Built in the Print House model's plan frame (x = u, z = -v), so the group sits inside the model's transform.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CUT } from './materials.js?v=1796310000';
-import { plankTexture, weaveTexture, tileTexture, finishUV } from './finishes.js?v=1796310000';
-import { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, rug, pot, media } from './furniture.js?v=1796310000';
-import { phTopY, phSide, PH_SIDE, PH_PLAN } from './ph_data.js?v=1796310000';
+import { CUT } from './materials.js?v=1796320000';
+import { plankTexture, weaveTexture, tileTexture, finishUV } from './finishes.js?v=1796320000';
+import { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, rug, pot, media } from './furniture.js?v=1796320000';
+import { phTopY, phSide, PH_SIDE, PH_PLAN, PH_ROOF } from './ph_data.js?v=1796320000';
 
 // which side of each main-block slot its kitchen runs along (kitchens pair back to back across the party walls)
 const KSIDE = { 2: 0, 3: 1, 4: 0, 5: 1, 6: 0, 7: 1 };
@@ -18,34 +18,34 @@ const TYPES = {
     walls: [[4.95, 1.1, 5.05, 3.8], [5.0, 1.05, 5.5, 1.15], [6.3, 1.05, 7.2, 1.15], [6.45, 1.1, 6.55, 3.8], [7.15, 1.1, 7.25, 3.8]],
     tile: [[5.05, 1.15, 6.45, 3.8], [6.55, 1.15, 7.15, 3.8]], carpet: [[7.25, 0, 10.2, 3.8]],
     bath: { r: [5.05, 1.15, 6.45, 3.8], shower: 'W1' },
-    kitchen: [0.5, 4.3], dining: [1.15, 2.2], sofa: { at: [3.4, 3.33], face: [0, -1], len: 2.0, back: 0.45 }, coffee: [3.4, 2.35], rug: [3.4, 2.45, 2.0, 1.7],
+    kitchen: [0.5, 4.3], dining: [1.4, 1.95], sofa: { at: [3.4, 3.33], face: [0, -1], len: 2.0, back: 0.45 }, coffee: [3.4, 2.35], rug: [3.4, 2.45, 2.0, 1.7],
     beds: [{ at: [8.7, 2.77], face: [0, -1], w: 1.5 }], wardrobe: { at: [8.7, 0.32], face: [0, 1], len: 1.4 }, arm: { at: [0.75, 3.15], face: [0.6, -0.8] },
     doors: [{ at: [7.2, 0.12, 7.2, 1.1], hingeA: true, wd: 0.74 }, { at: [5.5, 1.1, 6.3, 1.1] }] },
   // the end two bed, redrawn from the type plan (Charlie, 18 Nov: the corner by the gable is the plant room, not the flat): L is the
   // depth from the street face (v), W runs from the party wall towards the gable (u - 20.592), both at true scale. Living-kitchen
   // along the party wall; bedroom 2 behind the second street window; bedroom 1 in the wing with its narrow window; ensuite and
   // a lobby between; the bathroom and hall by the front door on the walkway; the plant room (tanks) in the south-east corner
-  '2A': { len: 11.57, wid: 7.924, gal: [{ W: 3.85, s0: 3.15, s1: 5.4, f: -1 }],
+  '2A': { len: 11.57, wid: 7.924, gal: [{ W: 3.85, s0: 3.15, s1: 5.25, f: -1 }], art3: [1.3], artW: 3.85,
     floors: [[0.02, 0.02, 8.5, 3.9], [8.5, 0.02, 11.55, 3.9], [0.02, 3.9, 6.12, 7.9], [2.62, 7.9, 6.12, 9.92]],
-    walls: [[0.35, 3.85, 2.25, 3.95], [3.1, 3.85, 5.45, 3.95], [6.05, 3.85, 11.4, 3.95], [3.1, 3.95, 3.2, 7.92],
+    walls: [[0.35, 3.85, 2.25, 3.95], [3.1, 3.85, 5.3, 3.95], [6.05, 3.85, 11.4, 3.95], [3.1, 3.95, 3.2, 9.66],
       [3.2, 5.05, 4.25, 5.15], [5.05, 5.05, 5.3, 5.15], [5.2, 3.95, 5.3, 5.15], [6.05, 3.95, 6.15, 9.95],
       [8.45, 2.0, 8.55, 3.85], [8.55, 1.9, 9.3, 2.0], [10.1, 1.9, 11.4, 2.0]],
-    tile: [[8.55, 2.0, 11.2, 3.85], [3.2, 3.95, 5.2, 5.05]], carpet: [[0.35, 3.95, 3.1, 7.63], [3.2, 5.15, 6.05, 9.64], [2.7, 7.95, 3.2, 9.64]],   // to the walls' real inside faces (60 mm under them): the beds stand against them
+    tile: [[8.55, 2.0, 11.2, 3.85], [3.2, 3.95, 5.2, 5.05]], carpet: [[0.35, 3.95, 3.1, 7.63], [3.2, 5.15, 6.05, 9.64]],   // to the walls' real inside faces (60 mm under them): the beds stand against them
     bath: { r: [8.55, 2.0, 11.2, 3.85], shower: 'L1' }, bath2: { r: [3.2, 3.95, 5.2, 5.05], shower: 'W0' },
-    kitchen: [3.6, 7.7], dining: [6.7, 2.45], sofa: { at: [3.7, 2.0], face: [-1, 0], len: 2.0, back: 0.5 }, coffee: [2.65, 2.0], rug: [2.7, 2.0, 1.9, 2.3],
+    kitchen: [3.6, 7.7], dining: [6.7, 2.45], sofa: { at: [1.3, 3.36], face: [0, -1], len: 1.8, back: 0.46 }, coffee: [1.3, 2.3], rug: [1.3, 2.4, 1.9, 1.7], tv: [0.45, 2.15], tvOn: true,
     beds: [{ at: [1.75, 7.05], face: [0, -1], w: 1.4 }, { at: [4.6, 8.95], face: [0, -1], w: 1.5 }], wardrobe: { at: [3.55, 6.3], face: [1, 0], len: 1.6 },
     plant: [[6.2, 4.0, 11.5, 7.88, 0.02], [6.5, 4.4, 8.3, 7.5, 1.6], [8.7, 4.4, 9.7, 5.4, 1.4], [9.9, 6.1, 11.2, 7.5, 1.2]],
     // door leaves in every opening (Charlie, 1 Dec: "random corridor holes")
-    doors: [{ at: [2.25, 3.9, 3.1, 3.9] }, { at: [5.45, 3.9, 6.05, 3.9] }, { at: [4.25, 5.1, 5.05, 5.1] }, { at: [9.3, 1.95, 10.1, 1.95] }] },
+    doors: [{ at: [2.25, 3.9, 3.1, 3.9] }, { at: [5.3, 3.9, 6.05, 3.9] }, { at: [4.25, 5.1, 5.05, 5.1] }, { at: [9.3, 1.95, 10.1, 1.95] }] },
   '1C': { len: 10.2, wid: 5.2, gal: [{ W: 4.84, s0: 0.75, s1: 3.3, f: -1, c: 2.5 }],   // the end wall's inside face (0.36 m thick)
     walls: [[3.35, 3.0, 3.45, 5.2], [4.4, 2.95, 6.2, 3.05], [6.15, 1.8, 6.25, 5.2], [5.35, 1.8, 5.45, 3.0], [5.4, 1.75, 6.2, 1.85], [7.2, 1.75, 9.3, 1.85], [9.25, 1.8, 9.35, 5.2]],
     tile: [[3.45, 3.05, 6.15, 5.2]], carpet: [[6.25, 1.85, 9.25, 5.2]],
     bath: { r: [3.45, 3.05, 6.15, 5.2], shower: 'L1' },
-    kitchen: [0.6, 4.2], dining: [1.25, 2.2], sofa: { at: [2.5, 4.7], face: [0, -1], len: 2.0, back: 0.48 }, coffee: [2.5, 3.7], rug: [2.5, 3.7, 1.9, 1.7],
+    kitchen: [0.6, 4.2], dining: [1.25, 2.2], sofa: { at: [2.28, 4.7], face: [0, -1], len: 1.8, back: 0.48 }, coffee: [2.28, 3.7], rug: [2.28, 3.7, 1.9, 1.7],
     // the bed's head on the inner wall, not on the end wall: its sage wall and print stood outside the narrow casement and blocked
     // the view out (Charlie, 1 Dec: "blocked windows... no view out the window")
-    beds: [{ at: [8.18, 3.7], face: [-1, 0], w: 1.4 }], wardrobe: { at: [8.6, 2.2], face: [0, 1], len: 1.2 },
-    arm: { at: [1.24, 4.11], face: [0.7, -0.7] }, fig: [0.67, 3.48], doors: [{ at: [3.45, 3.0, 4.4, 3.0] }, { at: [6.2, 1.8, 7.2, 1.8] }] },   // the armchair and the fig stand clear of the 45° chamfer at the street corner
+    beds: [{ at: [8.18, 3.7], face: [-1, 0], w: 1.4 }], wardrobe: { at: [7.95, 2.15], face: [0, 1], len: 1.0 },
+    fig: [0.67, 3.48], doors: [{ at: [3.45, 3.0, 4.4, 3.0] }, { at: [6.2, 1.8, 7.2, 1.8] }] },   // the armchair and the fig stand clear of the 45° chamfer at the street corner
   '1A': { len: 9.6, wid: 4.3, gal: [{ endW: true, s0: 0.5, s1: 4.8, f: -1, c: 3.2 }],   // W set per flat: the end wall (Plot 1 slot) or the party wall
     walls: [[4.85, 0, 4.95, 0.9], [4.85, 1.6, 4.95, 3.05], [4.9, 3.0, 5.3, 3.1], [6.0, 3.0, 6.5, 3.1], [6.45, 0, 6.55, 3.1], [4.9, 0.85, 6.5, 0.95], [6.5, 3.05, 8.6, 3.15]],
     tile: [[4.95, 0.95, 6.45, 3.0]], carpet: [[6.55, 0, 9.6, 3.05]],
@@ -62,7 +62,7 @@ const TYPES = {
 // rug and oak coffee table, an oak table with wishbone chairs by the roof window, a tripod lamp and a fiddle-leaf fig.
 // Bedrooms: sisal carpet, black V-groove panelling behind the bed, black four-panel doors in dark architraves.
 const TOPT = {
-  '1B': { kitchen: [0.55, 3.0], sink: 1.3, hob: 2.35, tv: [3.2, 4.85], sofa: { at: [3.95, 3.1], face: [0, -1], len: 2.0, back: 0.46 }, coffee: [3.95, 1.75],
+  '1B': { kitchen: [0.55, 3.0], sink: 1.3, hob: 2.35, tv: [3.2, 4.85], sofa: { at: [3.86, 3.1], face: [0, -1], len: 1.95, back: 0.46 }, coffee: [3.95, 1.75],
     rug: [3.95, 2.05, 1.9, 1.45], arm: null, diningR: [1.75, 2.55], lamp: [2.5, 3.33], fig: [0.85, 3.25], art3: [3.3, 3.95, 4.6],
     beds: [{ at: [8.55, 2.6], face: [0, -1], w: 1.5 }],
     doors: [{ at: [7.2, 0.12, 7.2, 1.1], hingeA: true, wd: 0.74 }, { at: [5.5, 1.1, 6.3, 1.1] }],   // bedroom (opening along W, swung back to the wall), shower room
@@ -159,7 +159,7 @@ export function buildPHFitout(units, F, FH, FM) {
       const r1 = gableW0 && r[1] < 0.05 ? 0.29 : r[1];
       const at2 = b.face[1] ? [b.at[0], (b.face[1] < 0 ? r[3] - 0.095 : r1 + 0.095) + b.face[1] * 1.07] : [(b.face[0] < 0 ? r[2] - 0.095 : r[0] + 0.095) + b.face[0] * 1.07, b.at[1]];
       return { ...b, at: at2 }; }) };
-    const [u0, v0, u1, v1] = side ? u.fpS : u.fp, y0 = F * FH + 0.05, wallH = FH - 0.25;
+    const [u0, v0, u1, v1] = side ? u.fpS : u.fp, y0 = F * FH + 0.05, wallH = F === 4 ? PH_ROOF.CEIL + 0.03 - y0 : FH - 0.25;
     // the type's frame -> plan (u, v) -> model (x = u, z = -v); the type plans are stretched to the flat's footprint (A817_C_204B)
     const k0 = KSIDE[u.slot] === 0, sL = side ? (u1 - u0) / T.len : (v1 - v0) / T.len, sW = side ? (v1 - v0) / T.wid : (u1 - u0) / T.wid;
     const P = side ? (L, W) => [u0 + L * sL, v0 + W * sW] : (L, W) => [k0 ? u0 + W * sW : u1 - W * sW, v0 + L * sL];
@@ -209,10 +209,10 @@ export function buildPHFitout(units, F, FH, FM) {
     { // the Charter House kitchen (Apt 24): greige shaker units, a drawer over a door, bronze pulls, dark marble top, a matt black
       // swan-neck tap, wall units over the run, white metro tiles from the worktop to the wall units. Under the mansard the wall
       // units stop where the slope leaves too little height for them.
-      const [ka, kb] = T.kitchen, len = kb - ka; at((ka + kb) / 2, 0.31, [0, 1]); const [sx, sz] = X(ka + len * 0.7, 0.31), [hx, hz] = X(ka + len * 0.25, 0.31);
+      const [ka, kb] = T.kitchen, len = kb - ka, wk = w0 + 0.305 / sW; at((ka + kb) / 2, wk, [0, 1]); const [sx, sz] = X(ka + len * 0.7, wk), [hx, hz] = X(ka + len * 0.25, wk);
       const gaps = []; let wallOK = true;
       if (TOP) { let g0 = null; const n = Math.ceil(len / 0.05);
-        for (let k = 0; k <= n; k++) { const Lq = ka + len * k / n, [pu, pv] = P(Lq, w0 + 0.35), low = topAt(pu, pv) - y0 < 2.32, [qx, qz] = X(Lq, 0.31), lx = K.localX(qx, qz);
+        for (let k = 0; k <= n; k++) { const Lq = ka + len * k / n, [pu, pv] = P(Lq, w0 + 0.36 / sW), [pu2, pv2] = P(Lq, w0 + 0.01), low = Math.min(topAt(pu, pv), topAt(pu2, pv2)) - y0 < 2.6, [qx, qz] = X(Lq, wk), lx = K.localX(qx, qz);
           if (low && g0 == null) g0 = lx; if ((!low || k === n) && g0 != null) { gaps.push([Math.min(g0, lx) - 0.05, Math.max(g0, lx) + 0.05]); g0 = null; } }
         if (gaps.some(([p0, p1]) => p1 - p0 > len - 0.4)) wallOK = false; }
       kitchen(K, { len, col: 'greigeK', sink: K.localX(sx, sz), hob: K.localX(hx, hz), wall: wallOK, pull: 'bronzeP', tapM: 'matBlack', top: 'marbleDark', chimney: false, swan: true, tiles: false, gaps });
@@ -227,7 +227,7 @@ export function buildPHFitout(units, F, FH, FM) {
     { const s = T.sofa; at(s.at[0], s.at[1], s.face); sofa(K, { len: s.len, fab: 'taupe' });   // the taupe velvet sofa with rust and mustard cushions (Apt 24)
       piece('sofa', s.at[0], s.at[1], s.face, { len: s.len });
       if (T.art3) {   // one large framed canvas over the sofa (Apt 24), on the wall behind it
-        const wf = s.face[1] < 0 ? T.wid - 0.06 / sW : 0.06 / sW, Lc = T.art3.reduce((q, v) => q + v, 0) / T.art3.length;
+        const wf = T.artW ?? (s.face[1] < 0 ? T.wid - 0.06 / sW : 0.06 / sW), Lc = T.art3.reduce((q, v) => q + v, 0) / T.art3.length;
         canvasArt(true, wf, s.face[1], Lc, 1.1, u.plot);
       } else if (!(T.gal || []).some(g => g.frames !== false)) piece('art', s.at[0] - s.face[0] * s.back, s.at[1] - s.face[1] * s.back, s.face, { w: 1.1, h: 0.8, yc: 1.55 });
       const pa = T.fig || { '1B': [4.62, 3.45], '1C': [1.0, 4.8], '1A': [4.55, 3.95] }[u.type]; if (pa) { piece('plant', pa[0], pa[1], [0, 1], { big: true }); at(pa[0], pa[1], [0, 1]); K.put('potstone', new THREE.CylinderGeometry(0.24, 0.19, 0.42, 24), 0, 0.21, 0); } }   // a stone pot the photoreal renders grow into a real potted plant (every floor, as the CGI's palm)
@@ -296,7 +296,7 @@ export function buildPHFitout(units, F, FH, FM) {
       for (let k2 = 0; k2 < 3; k2++) { const an = k2 * Math.PI * 2 / 3, w2 = new THREE.CylinderGeometry(0.002, 0.002, yC - yr, 4); w2.translate(px + Math.cos(an) * 0.32, (yC + yr) / 2, pz + Math.sin(an) * 0.32); add('brass', w2); }
       const rose = new THREE.CylinderGeometry(0.07, 0.07, 0.03, 20); rose.translate(px, yC - 0.015, pz); add('brass', rose); }
     for (const w of T.walls) box(w[0] - 0.012, w[1] - 0.012, w[2] + 0.012, w[3] + 0.012, y0, y0 + 0.12, 'trim');   // white skirting round the partition ends
-    if (T.tv) { const [ta, tb] = T.tv; at((ta + tb) / 2, w0 + 0.24, [0, 1]); media(K, { len: Math.min(1.6, (tb - ta) * sL), tv: false }); }   // a low fluted walnut sideboard (Apt 24)
+    if (T.tv) { const [ta, tb] = T.tv; at((ta + tb) / 2, w0 + 0.24, [0, 1]); media(K, { len: Math.min(1.6, (tb - ta) * sL), tv: !!T.tvOn }); }   // a low fluted walnut sideboard (Apt 24), with the TV where the sofa faces it
     { const [L, W] = T.coffee; at(L, W, [1, 0]); coffeeTable(K, {}); piece('coffee', L, W, [1, 0]); }
     if (T.cams) for (const [kind, [L, W]] of Object.entries(T.cams)) piece('cam', L, W, [0, 1], { kind });
     // white four-panel doors standing open in white architraves (Apt 24): an opening A -> B in a wall, hinged at B (or A), swung open into the
@@ -304,6 +304,8 @@ export function buildPHFitout(units, F, FH, FM) {
     for (const d of T.doors || []) {
       const [La, Wa, Lb, Wb] = d.at, alongL = Math.abs(Lb - La) > Math.abs(Wb - Wa), wd = d.wd || Math.min(0.84, Math.hypot(Lb - La, Wb - Wa) - 0.08);
       const panels = (fix, a0, a1, horiz) => { for (const [ta, tb] of [[0.12, 0.44], [0.56, 0.88]]) for (const [ha, hb] of [[0.18, 0.95], [1.1, 1.88]]) { const p0 = a0 + (a1 - a0) * ta, p1 = a0 + (a1 - a0) * tb; horiz ? box(Math.min(p0, p1), fix[0], Math.max(p0, p1), fix[1], y0 + ha, y0 + hb, 'archW') : box(fix[0], Math.min(p0, p1), fix[1], Math.max(p0, p1), y0 + ha, y0 + hb, 'archW'); } };
+      const yTop = y0 + wallH;
+      if (alongL) box(La - 0.01, Wa - 0.05, Lb + 0.01, Wa + 0.05, y0 + 2.04, yTop, 'wall'); else box(La - 0.05, Wa - 0.01, La + 0.05, Wb + 0.01, y0 + 2.04, yTop, 'wall');   // the lintel and the wall over it, to the ceiling (Charlie, 3 Dec round 17: "a gap above the door frame")
       if (alongL) {   // wall at W = Wa: architrave both faces, leaf along W at the hinge jamb
         for (const [a, b] of [[La - 0.07, La], [Lb, Lb + 0.07]]) box(a, Wa - 0.07, b, Wa + 0.07, y0, y0 + 2.1, 'archW');
         box(La - 0.07, Wa - 0.07, Lb + 0.07, Wa + 0.07, y0 + 2.04, y0 + 2.11, 'archW');
@@ -321,7 +323,7 @@ export function buildPHFitout(units, F, FH, FM) {
     // bedrooms
     T.beds.forEach((b, bi) => {
       piece('bed', b.at[0], b.at[1], b.face);
-      at(b.at[0], b.at[1], b.face); bed(K, bi === 0 ? { w: b.w, fab: 'navy', throwM: 'mustard' } : { w: b.w, fab: 'sage', throwM: 'rust' });   // as Apt 24's two beds
+      at(b.at[0], b.at[1], b.face); bed(K, bi === 0 ? { w: b.w, fab: 'navy', throwM: 'mustard', soft: true } : { w: b.w, fab: 'sage', throwM: 'rust', soft: true });   // as Apt 24's two beds
       const half = b.w / 2 + 0.33, back = 0.85;
       for (const s of [-1, 1]) { const L = b.at[0] + (b.face[1] ? s * half : -b.face[0] * back), W = b.at[1] + (b.face[1] ? -b.face[1] * back : s * half); at(L, W, b.face); bedside(K); }
     });

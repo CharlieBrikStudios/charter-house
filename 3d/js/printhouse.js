@@ -8,11 +8,11 @@
 // local z = -v (v runs east into the garden), so the plan coordinates read straight across.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PH_SITE, PH_FH, PH_UNITS, PH_ROOF, PH_PLAN, PH_SIDE, phSide, phTopY } from './ph_data.js?v=1796310000';
-import { roomBox } from './building.js?v=1796310000';
-import { roomMaterial, tex } from './materials.js?v=1796310000';
-import { makeFlora, floraMaterials } from './flora.js?v=1796310000';
-import { groundAtRaw, obb } from './world.js?v=1796310000';
+import { PH_SITE, PH_FH, PH_UNITS, PH_ROOF, PH_PLAN, PH_SIDE, phSide, phTopY } from './ph_data.js?v=1796320000';
+import { roomBox } from './building.js?v=1796320000';
+import { roomMaterial, tex } from './materials.js?v=1796320000';
+import { makeFlora, floraMaterials } from './flora.js?v=1796320000';
+import { groundAtRaw, obb } from './world.js?v=1796320000';
 
 const FH = PH_FH, NF = 5;
 const WS = 0.515, WH = 2.035, WW = 2.372;  // window: bottom above the floor (450 brick + 65 sill), height, width (A817_T_302A)
@@ -388,7 +388,8 @@ export function buildPrintHouse(M, opts = {}) {
       const g = new THREE.ExtrudeGeometry(sl, { depth: R.TH, bevelEnabled: false, curveSegments: 1 }); g.translate(0, 0, -R.TH);
       { const p = g.attributes.position, uv = g.attributes.uv; for (let k = 0; k < p.count; k++) uv.setXY(k, (p.getX(k) + p.getZ(k)) / 2.6, (p.getY(k) - p.getZ(k)) / 2.6); }
       g.applyMatrix4(Mx);
-      const [outer, inner] = splitBy(g, (nv) => nv.x * Z.x + nv.y * Z.y + nv.z * Z.z < -0.7);   // seen from inside it is the plastered sloping ceiling
+      const MxI = Mx.clone().invert(), lq = new THREE.Vector3();
+      const [outer, inner] = splitBy(g, (nv, cen) => { const dz = nv.x * Z.x + nv.y * Z.y + nv.z * Z.z; if (dz < -0.7 || nv.x * Y.x + nv.y * Y.y + nv.z * Y.z < -0.7) return true; if (dz > 0.7) return false; lq.copy(cen).applyMatrix4(MxI); return rw.some(r => lq.x > r.c - r.w / 2 - 0.02 && lq.x < r.c + r.w / 2 + 0.02 && lq.y > r.t0 - 0.02 && lq.y < r.t1 + 0.02); });   // the rooflights' reveals plastered too   // seen from inside it is the plastered sloping ceiling; its foot at the wall plate too (it showed as a dark slate strip under the rooflights: Charlie, 3 Dec round 17, "a gap at the bottom of the window")
       add('slate', outer); add('plasterIn', inner);
       ebox(e, -0.02, e.len + 0.02, -0.17, 0.02, R.KNEE - 0.08, R.KNEE + 0.05, 'alu');   // aluminium gutter at the wall plate
       { // lead roll along the top of the slope

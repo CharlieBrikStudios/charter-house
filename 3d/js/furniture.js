@@ -5,9 +5,9 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CUT, tex } from './materials.js?v=1796310000';
-import { FLOOR_H } from './data.js?v=1796310000';
-import { Forest } from './trees.js?v=1796310000';
+import { CUT, tex } from './materials.js?v=1796320000';
+import { FLOOR_H } from './data.js?v=1796320000';
+import { Forest } from './trees.js?v=1796320000';
 
 const FH = FLOOR_H;
 const DIR = { '+x': [1, 0], '-x': [-1, 0], '+z': [0, 1], '-z': [0, -1] };
@@ -38,6 +38,7 @@ export function furnitureMaterials(base) {
     linen: new THREE.MeshStandardMaterial({ color: '#f1ece4', roughness: 0.95, normalMap: fabricN, normalScale: new THREE.Vector2(0.3, 0.3) }),
     sand: new THREE.MeshStandardMaterial({ color: '#bba78d', roughness: 0.96, normalMap: fabricN, normalScale: new THREE.Vector2(0.45, 0.45) }),   // the warm beige linen sofa of the Print House CGI
     linenGrey: new THREE.MeshStandardMaterial({ color: '#cbc4ba', roughness: 0.95, normalMap: fabricN, normalScale: new THREE.Vector2(0.3, 0.3) }),
+    duvet: new THREE.MeshStandardMaterial({ color: '#f4f0e9', roughness: 0.93, normalMap: fabricN, normalScale: new THREE.Vector2(0.22, 0.22) }),   // cotton bedding (the soft bed)
     rust: new THREE.MeshStandardMaterial({ color: '#a45f37', roughness: 0.9, normalMap: fabricN, normalScale: new THREE.Vector2(0.5, 0.5) }),
     ink: new THREE.MeshStandardMaterial({ color: '#2a3449', roughness: 0.9, normalMap: fabricN, normalScale: new THREE.Vector2(0.5, 0.5) }),
     mustard: new THREE.MeshStandardMaterial({ color: '#c39a3e', roughness: 0.85, normalMap: fabricN, normalScale: new THREE.Vector2(0.5, 0.5) }),
@@ -141,7 +142,8 @@ function armchair(K, { fab = 'cognac' }) {
   K.put('linenGrey', rb(0.4, 0.38, 0.12, 0.05), 0.05, 0.62, -0.18, 0.2, -0.25);
 }
 
-function bed(K, { w = 1.5, len = 2.05, fab = 'navy', throwM = 'rust', pillow2 = 'linenGrey' }) {
+function bed(K, { w = 1.5, len = 2.05, fab = 'navy', throwM = 'rust', pillow2 = 'linenGrey', soft = false }) {
+  if (soft) return softBed(K, { w, len, fab, throwM, pillow2 });
   const z0 = -len / 2;
   K.put(fab, rb(w + 0.1, 0.3, len, 0.05), 0, 0.06 + 0.15, 0);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) K.put('walnut', cyl(0.025, 0.02, 0.06, 8), sx * (w / 2 - 0.02), 0.03, sz * (len / 2 - 0.06));
@@ -159,6 +161,101 @@ function bed(K, { w = 1.5, len = 2.05, fab = 'navy', throwM = 'rust', pillow2 = 
   const n = Math.max(5, Math.round((w + 0.16) / 0.2)), pw2 = (w + 0.16) / n;
   for (let i = 0; i < n; i++) K.put(fab, rb(pw2 - 0.012, 1.08, 0.11, 0.05), -(w + 0.16) / 2 + pw2 * (i + 0.5), 0.1 + 0.54, z0 - 0.04);
   K.put(fab, rb(w + 0.2, 1.12, 0.05, 0.02), 0, 0.1 + 0.56, z0 - 0.11);
+}
+
+// ---- soft furnishings for the photoreal rooms (Charlie, 3 Dec round 17: "look how cartoonish the bed is, needs to be photo real...
+// significant improvements to the bed, the cushions, pillows"): a duvet that rolls over the mattress edge and hangs down the sides and
+// foot in soft folds, plump seamed pillows and cushions, a knitted throw. Geometry with smooth normals; local y = 0 on the top surface.
+function drape(w, d, drop, { r = 0.05, head = false, foot = true, seg = 0.07, puff = 0.018, folds = 0.012, flare = 0.05, th = 0.03, seed = 1 } = {}) {
+  // the top is the rectangle |x| <= w/2, z0 <= z <= z1 (z0 = -d/2, z1 = d/2); the cloth hangs over the sides (and the foot, z1; the
+  // head, z0, when head) with roll radius r, 'drop' below the roll, the corners flaring out a little in folds
+  const arc = Math.PI * r / 2, T = arc + drop, ex = T, ez0 = head ? T : 0, ez1 = foot ? T : 0;
+  const nx = Math.max(8, Math.ceil((w + 2 * ex) / seg)), nz = Math.max(8, Math.ceil((d + ez0 + ez1) / seg));
+  const pos = [], idx = [], clamp = [];
+  const rnd = (a, b) => Math.sin(a * 12.9898 + b * 78.233 + seed * 3.1) * 0.5;
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+    const a = -w / 2 - ex + (w + 2 * ex) * i / nx, b = -d / 2 - ez0 + (d + ez0 + ez1) * j / nz;
+    const qx = Math.max(-w / 2, Math.min(w / 2, a)), qz = Math.max(-d / 2, Math.min(d / 2, b));
+    let dx = a - qx, dz = b - qz, t = Math.hypot(dx, dz);
+    const cl = t > T; if (cl) { dx *= T / t; dz *= T / t; t = T; } clamp.push(cl);
+    const ux = t > 1e-6 ? dx / t : 0, uz = t > 1e-6 ? dz / t : 0, corner = Math.min(1, 4 * Math.abs(ux * uz));
+    let h, y;
+    if (t <= arc) { const th0 = t / r; h = r * Math.sin(th0); y = -(r - r * Math.cos(th0)); }
+    else { const hang = t - arc; h = r + flare * corner * hang / Math.max(drop, 1e-3) + folds * Math.sin((ux ? qz : qx) * 23 + seed) * hang / Math.max(drop, 1e-3); y = -(r + hang); }
+    // a soft puff over the top, low wrinkles, the duvet slightly fuller in the middle
+    const ix = Math.min(1, Math.abs(qx) / (w / 2)), iz = Math.min(1, Math.abs(qz) / (d / 2));
+    if (t <= arc) y += puff * (1 - ix ** 4) * (1 - iz ** 6) + 0.004 * Math.sin(qx * 9 + seed) * Math.sin(qz * 6.5 + 2 * seed) + 0.003 * rnd(qx, qz);
+    pos.push(qx + ux * h, y, qz + uz * h);
+  }
+  const W = nx + 1;
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const v0 = j * W + i, v1 = v0 + 1, v2 = v0 + W, v3 = v2 + 1;
+    if (clamp[v0] && clamp[v1] && clamp[v2] && clamp[v3]) continue;
+    idx.push(v0, v2, v1, v1, v2, v3);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  // the underside: the same sheet 'th' in along its normal, turned over, so the hem shows a thickness and no back face
+  const n = g.attributes.normal, p2 = pos.slice(); for (let k = 0; k < p2.length / 3; k++) { p2[3 * k] -= n.getX(k) * th; p2[3 * k + 1] -= n.getY(k) * th; p2[3 * k + 2] -= n.getZ(k) * th; }
+  const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(p2, 3));
+  const idx2 = []; for (let k = 0; k < idx.length; k += 3) idx2.push(idx[k], idx[k + 2], idx[k + 1]); g2.setIndex(idx2); g2.computeVertexNormals();
+  const uvOf = (gg) => { const pp = gg.attributes.position, uv = new Float32Array(pp.count * 2); for (let k = 0; k < pp.count; k++) { uv[2 * k] = pp.getX(k) * 2.2; uv[2 * k + 1] = (pp.getZ(k) - pp.getY(k)) * 2.2; } gg.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); };
+  // the hem: a strip joining the two sheets round every open edge, so no edge shows the inside
+  const cnt = new Map(), key = (i, j) => i < j ? i + ',' + j : j + ',' + i;
+  for (let k = 0; k < idx.length; k += 3) for (const [i, j] of [[idx[k], idx[k + 1]], [idx[k + 1], idx[k + 2]], [idx[k + 2], idx[k]]]) cnt.set(key(i, j), (cnt.get(key(i, j)) || 0) + 1);
+  const hp = [];
+  for (let k = 0; k < idx.length; k += 3) for (const [i, j] of [[idx[k], idx[k + 1]], [idx[k + 1], idx[k + 2]], [idx[k + 2], idx[k]]]) {
+    if (cnt.get(key(i, j)) !== 1) continue;
+    const A = pos.slice(3 * i, 3 * i + 3), B = pos.slice(3 * j, 3 * j + 3), A2 = p2.slice(3 * i, 3 * i + 3), B2 = p2.slice(3 * j, 3 * j + 3);
+    hp.push(...A, ...A2, ...B2, ...A, ...B2, ...B);
+  }
+  const g3 = new THREE.BufferGeometry(); g3.setAttribute('position', new THREE.Float32BufferAttribute(hp, 3)); g3.computeVertexNormals();
+  uvOf(g); uvOf(g2); uvOf(g3);
+  return [g, g2, g3];
+}
+function pillowGeo(w, d, h, { nx = 12, nz = 9, pinch = 0.07, sag = 0.25 } = {}) {
+  // a plump pillow: top and bottom domes meeting in a seam round the edge, the corners pulled in a little
+  const pos = [], idx = [], W = nx + 1;
+  for (const sgn of [1, -1]) {
+    const base = pos.length / 3;
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+      const u = -1 + 2 * i / nx, v = -1 + 2 * j / nz;
+      const f = Math.pow(Math.max(0, 1 - Math.abs(u) ** 2.6), 0.42) * Math.pow(Math.max(0, 1 - Math.abs(v) ** 2.6), 0.42);
+      const x = u * w / 2 * (1 - pinch * v * v), z = v * d / 2 * (1 - pinch * u * u);
+      pos.push(x, sgn * h / 2 * f * (1 - (sgn < 0 ? sag * 0.3 : 0)) + 0.004 * Math.sin(u * 5 + v * 3), z);
+    }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const v0 = base + j * W + i, v1 = v0 + 1, v2 = v0 + W, v3 = v2 + 1; if (sgn > 0) idx.push(v0, v2, v1, v1, v2, v3); else idx.push(v0, v1, v2, v1, v3, v2); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const pp = g.attributes.position, uv = new Float32Array(pp.count * 2); for (let k = 0; k < pp.count; k++) { uv[2 * k] = pp.getX(k) * 2; uv[2 * k + 1] = pp.getZ(k) * 2; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return g;
+}
+function softBed(K, { w = 1.5, len = 2.05, fab = 'navy', throwM = 'rust', pillow2 = 'linenGrey' }) {
+  const z0 = -len / 2, legH = 0.07, baseT = legH + 0.25, mT = baseT + 0.24;
+  // an upholstered base a little wider than the mattress, short walnut legs, the mattress in a white fitted sheet
+  K.put(fab, rb(w + 0.14, 0.25, len + 0.04, 0.045), 0, legH + 0.125, 0.01);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) K.put('walnut', cyl(0.024, 0.018, legH, 10), sx * (w / 2 - 0.02), legH / 2, sz * (len / 2 - 0.08));
+  K.put('linen', rb(w, 0.24, len - 0.02, 0.07, 3), 0, baseT + 0.12, 0.01);
+  // the duvet over the lower three quarters, turned back at the top; the fold sits on it as a second, shorter layer
+  const dz0 = z0 + 0.5, dd = len / 2 - dz0;
+  const dv = drape(w, dd, 0.15, { seed: 2, puff: 0.022, flare: 0.03 });
+  for (const g of dv) { g.translate(0, mT + 0.012, dz0 + dd / 2); K.put('duvet', g); }
+  const fv = drape(w + 0.02, 0.3, 0.1, { foot: false, head: false, seed: 5, puff: 0.012, folds: 0.006, flare: 0.02, th: 0.025 });
+  for (const g of fv) { g.translate(0, mT + 0.05, dz0 + 0.15); K.put('duvet', g); }
+  // a knitted throw folded across the foot, hanging lower than the duvet
+  const tv = drape(w + 0.08, 0.5, 0.24, { foot: false, seed: 7, puff: 0.006, folds: 0.016, flare: 0.03, th: 0.018 });
+  for (const g of tv) { g.rotateY(0.03); g.translate(0.03, mT + 0.066, len / 2 - 0.5); K.put(throwM, g); }
+  // two big square shams upright against the headboard, two sleeping pillows leaning in front, a long cushion and a small square one
+  const ew = Math.min(0.62, (w - 0.06) / 2);
+  for (const sx of [-1, 1]) {
+    const e = pillowGeo(ew, ew * 0.95, 0.2, { pinch: 0.05 }); e.rotateX(1.32); e.rotateZ(sx * 0.03); e.translate(sx * (ew / 2 + 0.015), mT + ew * 0.47, z0 + 0.17); K.put(pillow2, e);
+    const p = pillowGeo(Math.min(0.68, w / 2 - 0.02), 0.46, 0.17); p.rotateX(0.62); p.rotateY(sx * -0.04); p.translate(sx * (w / 4 + 0.005), mT + 0.2, z0 + 0.42); K.put('duvet', p);
+  }
+  const lc = pillowGeo(Math.min(0.5, w * 0.34), 0.26, 0.13, { pinch: 0.04 }); lc.rotateX(1.0); lc.translate(-0.06, mT + 0.21, z0 + 0.66); K.put(throwM, lc);
+  const sq = pillowGeo(0.42, 0.42, 0.15, { pinch: 0.09 }); sq.rotateX(1.02); sq.rotateZ(0.12); sq.translate(w * 0.22, mT + 0.25, z0 + 0.62); K.put(pillow2 === 'linenGrey' ? 'sand' : 'linenGrey', sq);
+  // a channel-tufted headboard on the wall
+  const n = Math.max(5, Math.round((w + 0.2) / 0.2)), pw2 = (w + 0.2) / n;
+  for (let i = 0; i < n; i++) K.put(fab, rb(pw2 - 0.012, 1.12, 0.11, 0.05, 3), -(w + 0.2) / 2 + pw2 * (i + 0.5), 0.1 + 0.56, z0 - 0.05);
+  K.put(fab, rb(w + 0.24, 1.16, 0.05, 0.02), 0, 0.1 + 0.58, z0 - 0.12);
 }
 
 function bedside(K) {
@@ -496,7 +593,7 @@ export function buildFurniture(base, leafTex, leafAlpha, barkMat, windows = []) 
         else if (o.t === 'armchair') armchair(K, o);
         else if (o.t === 'coffee') { K.at(o.x, y0, o.z, '+z'); coffeeTable(K, o); }
         else if (o.t === 'media') media(K, o);
-        else if (o.t === 'bed') bed(K, o);
+        else if (o.t === 'bed') bed(K, { ...o, soft: true });   // the soft photoreal bed (Charlie, 3 Dec round 17, for Charter House too)
         else if (o.t === 'bedside') bedside(K);
         else if (o.t === 'wardrobe') wardrobe(K, o);
         else if (o.t === 'kitchen') {
