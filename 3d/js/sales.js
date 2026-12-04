@@ -227,9 +227,9 @@ export function rentFor(u, ph) {
     if (u.plot === 1) why.push('the largest one-bed, lower ground');
     return { pcm: r, why };
   }
-  if (ph === 'osl') {   // Oldham Street Lofts: Brik forecast £875 pcm for a one-bed at completion (late 2027)
+  if (ph === 'osl') {   // Oldham Street Lofts: Brik forecast £925 pcm for a one-bed at completion (late 2027)
     if (u.beds === 3) return { pcm: 1350, why: ['three-bed townhouse, Brik estimate'] };
-    r = 875;
+    r = 925;
     if (u.type === '1B') { r += 25; why.push('corner, dual aspect'); }
     if (u.type === '1D') { r += 25; why.push('the largest one-bed'); }
     return { pcm: r, why };
@@ -279,7 +279,7 @@ export function oslPitch(u) {
   return p;
 }
 export const OSL_PROOF = [
-  { k: 'Rents', v: 'One-beds forecast at £875 pcm at completion, a 6.6% gross yield at £158,000. Nearby: Warrington Street, Ashton, £955 pcm; Longlands Mill, Stalybridge, £825 pcm.' },
+  { k: 'Rents', v: 'One-beds forecast at £925 pcm at completion, a 7.0% gross yield at £158,000. Nearby: Warrington Street, Ashton, £955 pcm; Longlands Mill, Stalybridge, £825 pcm.' },
   { k: 'Transport', v: 'Hyde Central station a 9-minute walk; Manchester 7.5 miles, Stockport 5 miles.' },
   { k: 'Build', v: 'New build by Ollier Smurthwaite Architects (planning 24/00783/FUL), with a 10-year build warranty. Completion expected late 2027.' },
   { k: 'Early access', v: 'This is the private preview, before the November launch to the full database.' },
