@@ -4,10 +4,10 @@
 // Built in the Print House model's plan frame (x = u, z = -v), so the group sits inside the model's transform.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CUT } from './materials.js?v=1796390000';
-import { plankTexture, weaveTexture, tileTexture, finishUV } from './finishes.js?v=1796390000';
-import { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, rug, pot, media } from './furniture.js?v=1796390000';
-import { phTopY, phSide, PH_SIDE, PH_PLAN, PH_ROOF } from './ph_data.js?v=1796390000';
+import { CUT } from './materials.js?v=1796400000';
+import { plankTexture, weaveTexture, tileTexture, finishUV } from './finishes.js?v=1796400000';
+import { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, rug, pot, media } from './furniture.js?v=1796400000';
+import { phTopY, phSide, PH_SIDE, PH_PLAN, PH_ROOF } from './ph_data.js?v=1796400000';
 
 // which side of each main-block slot its kitchen runs along (kitchens pair back to back across the party walls)
 const KSIDE = { 2: 0, 3: 1, 4: 0, 5: 1, 6: 0, 7: 1 };
@@ -57,7 +57,7 @@ const TYPES = {
     walls: [[4.85, 0, 4.95, 1.45], [4.85, 2.25, 4.95, 3.05], [4.9, 3.0, 5.3, 3.1], [6.0, 3.0, 6.5, 3.1], [6.45, 0, 6.55, 3.1], [4.9, 0.85, 6.5, 0.95], [6.5, 3.05, 8.6, 3.15]],
     tile: [[4.95, 0.95, 6.45, 3.0]], carpet: [[6.55, 0, 9.6, 3.05]],
     bath: { r: [4.95, 0.95, 6.45, 3.0], shower: 'W1' },
-    kitchen: [1.8, 4.7], dining: [0.85, 1.7], sofa: { at: [3.2, 3.85], face: [0, -1], len: 2.0, back: 0.43 }, coffee: [3.2, 2.85], rug: [3.2, 2.9, 1.9, 1.6],
+    kitchen: [1.8, 4.7], kEnd: 4.825, dining: [0.85, 1.7], sofa: { at: [3.2, 3.85], face: [0, -1], len: 2.0, back: 0.43 }, coffee: [3.2, 2.85], rug: [3.2, 2.9, 1.9, 1.6],
     // the bed's head on the party (or gable) wall: against the walkway wall its sage wall and print covered the bedroom window
     beds: [{ at: [8.1, 1.17], face: [0, 1], w: 1.4 }], wardrobe: { at: [7.2, 2.75], face: [0, -1], len: 1.0 },
     doors: [{ at: [4.9, 1.45, 4.9, 2.25], hingeA: true }, { at: [5.3, 3.05, 6.0, 3.05] }, { at: [8.6, 3.1, 9.5, 3.1] }] },
@@ -226,7 +226,9 @@ export function buildPHFitout(units, F, FH, FM) {
     { // the Charter House kitchen (Apt 24): greige shaker units, a drawer over a door, bronze pulls, dark marble top, a matt black
       // swan-neck tap, wall units over the run, white metro tiles from the worktop to the wall units. Under the mansard the wall
       // units stop where the slope leaves too little height for them.
-      const [ka, kb] = T.kitchen, len = kb - ka, wk = w0 + 0.305 / sW; at((ka + kb) / 2, wk, [0, 1]); const [sx, sz] = X(ka + len * 0.7, wk), [hx, hz] = X(ka + len * 0.25, wk);
+      // (kEnd: the run stops against a wall at that L, so its length there is taken in metres along the stretched plan: the 1A's
+      // units stopped 15 cm short of the hall wall and the cornice hung in the gap beside them: Charlie, 4 Dec, Apt 1)
+      const ka = T.kitchen[0], kb = T.kEnd ?? T.kitchen[1], len = T.kEnd != null ? (kb - ka) * sL : kb - ka, wk = w0 + 0.305 / sW; at((ka + kb) / 2, wk, [0, 1]); const [sx, sz] = X(ka + len * 0.7, wk), [hx, hz] = X(ka + len * 0.25, wk);
       const gaps = []; let wallOK = true;
       if (TOP) { let g0 = null; const n = Math.ceil(len / 0.05);
         for (let k = 0; k <= n; k++) { const Lq = ka + len * k / n, [pu, pv] = P(Lq, w0 + 0.36 / sW), [pu2, pv2] = P(Lq, w0 + 0.01), low = Math.min(topAt(pu, pv), topAt(pu2, pv2)) - y0 < 2.6, [qx, qz] = X(Lq, wk), lx = K.localX(qx, qz);
