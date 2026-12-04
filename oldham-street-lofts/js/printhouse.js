@@ -8,11 +8,11 @@
 // local z = -v (v runs east into the garden), so the plan coordinates read straight across.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PH_SITE, PH_FH, PH_UNITS, PH_ROOF, PH_PLAN, PH_SIDE, phSide, phTopY } from './ph_data.js?v=1796380000';
-import { roomBox } from './building.js?v=1796380000';
-import { roomMaterial, tex } from './materials.js?v=1796380000';
-import { makeFlora, floraMaterials } from './flora.js?v=1796380000';
-import { groundAtRaw, obb } from './world.js?v=1796380000';
+import { PH_SITE, PH_FH, PH_UNITS, PH_ROOF, PH_PLAN, PH_SIDE, phSide, phTopY } from './ph_data.js?v=1796390000';
+import { roomBox } from './building.js?v=1796390000';
+import { roomMaterial, tex } from './materials.js?v=1796390000';
+import { makeFlora, floraMaterials } from './flora.js?v=1796390000';
+import { groundAtRaw, obb } from './world.js?v=1796390000';
 
 const FH = PH_FH, NF = 5;
 const WS = 0.515, WH = 2.035, WW = 2.372;  // window: bottom above the floor (450 brick + 65 sill), height, width (A817_T_302A)
@@ -209,12 +209,21 @@ export function buildPrintHouse(M, opts = {}) {
     for (let k = 2; k <= 6; k++) {
       const [ua, , ub] = slot(k), A = (u) => P.UW - u;                    // the garden face runs from the gable (u = UW) back to u = 0
       if (k === 2) { op(mGarden, { a: A(21.85), b: A(20.9), y0: y + 0.02, y1: y + 2.15, kind: 'door', plot: plotOf(k), floor: f }); for (const u0 of [23.3, 25.6]) op(mGarden, { a: A(u0 + 1.2), b: A(u0), y0: y + 0.85, y1: y + 2.3, plot: plotOf(k), floor: f, id: 'E' + k + u0 }); }
-      else { op(mGarden, { a: A(ua + 1.75), b: A(ua + 0.55), y0: y + 0.85, y1: y + 2.3, plot: plotOf(k), floor: f, id: 'E' + k }); op(mGarden, { a: A(ub - 0.5), b: A(ub - 1.45), y0: y + 0.02, y1: y + 2.15, kind: 'door', plot: plotOf(k), floor: f }); }
+      else {   // as the plans (A817_C_201B/204B): each 1B's door is by the party wall on its kitchen side, opening into the hall that runs
+        // beside the bedroom (the doors pair across a 328 pier, the bedroom windows across a 1452 one), then the bedroom's 1.9 m window.
+        // Every 1B had the door on its gable side, so in Apts 5 and 7 it opened into the bedroom (Charlie, 4 Dec: "bedrooms 4 5 6 have a
+        // door to outside in them")
+        const hi = k === 3 || k === 5, at = (d0, d1) => hi ? [A(ub - d0), A(ub - d1)] : [A(ua + d1), A(ua + d0)];
+        const [wa, wb] = at(1.17, 3.07), [da, db] = at(0.17, 1.04);
+        op(mGarden, { a: wa, b: wb, y0: y + 0.85, y1: y + 2.3, plot: plotOf(k), floor: f, id: 'E' + k });
+        op(mGarden, { a: da, b: db, y0: y + 0.02, y1: y + 2.15, kind: 'door', plot: plotOf(k), floor: f }); }
     }
-    for (const [k, ta, tb] of [[1, 0, S.PW], [0, S.PW, S.T]]) {
-      op(sWalk, { a: ta + 0.5, b: ta + 1.7, y0: y + 0.85, y1: y + 2.3, plot: plotOf(k), floor: f, id: 'G' + k });
-      op(sWalk, { a: tb - 1.4, b: tb - 0.45, y0: y + 0.02, y1: y + 2.15, kind: 'door', plot: plotOf(k), floor: f });
-    }
+    // the two 1As mirror about their party wall (A817_C_201B): front doors either side of a 440 pier on it, into the halls that run
+    // along it; each bedroom window by its outer end (Plot 1's door was at the far end, by its bedroom: Charlie, 4 Dec)
+    op(sWalk, { a: 0.5, b: 1.7, y0: y + 0.85, y1: y + 2.3, plot: plotOf(1), floor: f, id: 'G1' });
+    op(sWalk, { a: S.PW - 1.12, b: S.PW - 0.2, y0: y + 0.02, y1: y + 2.15, kind: 'door', plot: plotOf(1), floor: f });
+    op(sWalk, { a: S.PW + 0.2, b: S.PW + 1.12, y0: y + 0.02, y1: y + 2.15, kind: 'door', plot: plotOf(0), floor: f });
+    op(sWalk, { a: S.T - 1.7, b: S.T - 0.5, y0: y + 0.85, y1: y + 2.3, plot: plotOf(0), floor: f, id: 'G0' });
     if (f > 0) op(cWalk, { a: 0.9, b: 1.85, y0: y + 0.02, y1: y + 2.15, kind: 'door', floor: f, plot: 0 });   // the 1C's front door, off the landing by the lift
   }
   // the back of a full-height wall above the roof: where the wall rises past the mansard slope or the flat roof beside it, its
