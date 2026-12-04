@@ -4,10 +4,10 @@
 // Built in the Print House model's plan frame (x = u, z = -v), so the group sits inside the model's transform.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CUT } from './materials.js?v=1796400000';
-import { plankTexture, weaveTexture, tileTexture, finishUV } from './finishes.js?v=1796400000';
-import { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, rug, pot, media } from './furniture.js?v=1796400000';
-import { phTopY, phSide, PH_SIDE, PH_PLAN, PH_ROOF } from './ph_data.js?v=1796400000';
+import { CUT } from './materials.js?v=1796410000';
+import { plankTexture, weaveTexture, tileTexture, finishUV, rugLuxTexture, rugCreamTexture } from './finishes.js?v=1796410000';
+import { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, rug, pot, media, leverHandle, pedestalTable, tubChair } from './furniture.js?v=1796410000';
+import { phTopY, phSide, PH_SIDE, PH_PLAN, PH_ROOF } from './ph_data.js?v=1796410000';
 
 // which side of each main-block slot its kitchen runs along (kitchens pair back to back across the party walls)
 const KSIDE = { 2: 0, 3: 1, 4: 0, 5: 1, 6: 0, 7: 1 };
@@ -21,7 +21,7 @@ const TYPES = {
       [7.2, 1.05, 7.45, 1.15], [8.25, 1.05, 10.2, 1.15]],
     tile: [[5.05, 1.15, 6.45, 3.8], [6.55, 1.15, 7.15, 3.8]], carpet: [[7.25, 1.15, 10.2, 3.8]],
     bath: { r: [5.05, 1.15, 6.45, 3.8], shower: 'W1' },
-    kitchen: [0.5, 4.3], dining: [1.4, 1.95], sofa: { at: [3.4, 3.33], face: [0, -1], len: 2.0, back: 0.45 }, coffee: [3.4, 2.35], rug: [3.4, 2.45, 2.0, 1.7],
+    kitchen: [0.5, 4.3], kStart: 0.315, dining: [1.4, 1.95], sofa: { at: [3.4, 3.33], face: [0, -1], len: 2.0, back: 0.45 }, coffee: [3.4, 2.35], rug: [3.4, 2.45, 2.0, 1.7],
     beds: [{ at: [8.75, 2.77], face: [0, -1], w: 1.5 }], arm: { at: [0.75, 3.15], face: [0.6, -0.8] },
     doors: [{ at: [7.2, 0.12, 7.2, 1.1], hingeA: true, wd: 0.74 }, { at: [5.5, 1.1, 6.3, 1.1] }, { at: [7.45, 1.1, 8.25, 1.1], hingeA: true }] },
   // the end two bed, redrawn from the type plan (Charlie, 18 Nov: the corner by the gable is the plant room, not the flat): L is the
@@ -48,7 +48,7 @@ const TYPES = {
     walls: [[3.35, 3.0, 3.45, 5.2], [4.4, 2.95, 6.2, 3.05], [6.15, 1.8, 6.25, 5.2], [5.35, 1.8, 5.45, 3.0], [5.4, 1.75, 6.2, 1.85], [7.2, 1.75, 9.3, 1.85], [9.25, 1.8, 9.35, 5.2]],
     tile: [[3.45, 3.05, 6.15, 5.2]], carpet: [[6.25, 1.85, 9.25, 5.2]],
     bath: { r: [3.45, 3.05, 6.15, 5.2], shower: 'L1' },
-    kitchen: [0.6, 4.2], dining: [1.25, 2.2], sofa: { at: [2.28, 4.36], face: [0, -1], len: 1.8, back: 0.48 }, coffee: [2.28, 3.42], rug: [2.28, 3.45, 1.9, 1.7],   // the sofa's back against the end wall's face (4.84), not 0.3 m into it (round 18)
+    kitchen: [0.6, 4.2], kStart: 0.395, dining: [1.25, 2.2], sofa: { at: [2.28, 4.36], face: [0, -1], len: 1.8, back: 0.48 }, coffee: [2.28, 3.42], rug: [2.28, 3.45, 1.9, 1.7],   // the sofa's back against the end wall's face (4.84), not 0.3 m into it (round 18)
     // the bed's head on the inner wall, not on the end wall: its sage wall and print stood outside the narrow casement and blocked
     // the view out (Charlie, 1 Dec: "blocked windows... no view out the window")
     beds: [{ at: [8.18, 3.7], face: [-1, 0], w: 1.4 }], wardrobe: { at: [7.95, 2.15], face: [0, 1], len: 1.0 },
@@ -98,6 +98,8 @@ function mats() {
     // to the dado, white skirting, dado rail and cornice, pale oak boards in the living room, dark walnut herringbone in the
     // bedrooms, white panelled doors, an exposed brick wall behind the main bed and a sage panelled wall behind the second
     trim: m('#f1ede6', 0.55), panelLo: m('#e2dacf', 0.8),
+    // the high-end rugs and the dining table's fluted stone drum (Charlie, 4 Dec)
+    rugLux: m('#ffffff', 1, 0, { map: rugLuxTexture() }), rugCream: m('#ffffff', 1, 0, { map: rugCreamTexture() }), travert: m('#d9cdb9', 0.72),
     plankCH: m('#ffffff', 0.5, 0, { map: plankTexture({ base: '#d6b894', w: 0.19, len: 4.4, seed: 5 }) }),
     herr: m('#ffffff', 0.42, 0, { map: herringbone([72, 50, 46]) }),
     brickW: m('#ffffff', 0.88, 0, { map: tileTexture({ base: '#a35f48', grout: '#cdbfae', w: 0.215, h: 0.065, nx: 4, ny: 12, joint: 0.01, bond: true }) }),
@@ -178,14 +180,23 @@ export function buildPHFitout(units, F, FH, FM) {
     const P = side ? (L, W) => [u0 + L * sL, mir ? v1 - W * sW : v0 + W * sW] : (L, W) => [k0 ? u0 + W * sW : u1 - W * sW, v0 + L * sL];
     const D = side ? (dL, dW) => [dL, mir ? dW : -dW] : (dL, dW) => [k0 ? dW : -dW, -dL];
     const X = (L, W) => { const [uu, vv] = P(L, W); return [uu, -vv]; };
-    const box = (L0, W0, L1, W1, ya, yb, k) => {
+    const inRect = (L, W, r) => L > r[0] && L < r[2] && W > r[1] && W < r[3];
+    // a wardrobe needs 0.6 m clear in front of its doors: where a bed stands in that space the room is too tight for one and it is
+    // left out (Charlie, 4 Dec: "check the location of the wardrobes... worst case, not have wardrobes in there if it's too tight")
+    if (T.wardrobe) { const wa = T.wardrobe, aL = !!wa.face[1], s1 = aL ? sL : sW, s2 = aL ? sW : sL, f = aL ? wa.face[1] : wa.face[0];
+      const c1 = aL ? wa.at[0] : wa.at[1], c2 = aL ? wa.at[1] : wa.at[0], z0 = c1 - wa.len / 2 / s1, z1 = c1 + wa.len / 2 / s1, f0 = c2 + f * 0.28 / s2, f1 = c2 + f * 0.88 / s2;
+      const zone = aL ? [z0, Math.min(f0, f1), z1, Math.max(f0, f1)] : [Math.min(f0, f1), z0, Math.max(f0, f1), z1];
+      const hit = T.beds.some(b => { const hw = b.w / 2 + 0.08, hl = 1.06, r = b.face[1] ? [b.at[0] - hw / sL, b.at[1] - hl / sW, b.at[0] + hw / sL, b.at[1] + hl / sW] : [b.at[0] - hl / sL, b.at[1] - hw / sW, b.at[0] + hl / sL, b.at[1] + hw / sW];
+        return !(r[2] <= zone[0] || r[0] >= zone[2] || r[3] <= zone[1] || r[1] >= zone[3]); });
+      if (hit) T.wardrobe = null; }
+    const box = (L0, W0, L1, W1, ya, yb, k, toKit = false) => {   // toKit: into the furniture's own meshes (its materials), not the fit-out's
       const [ax, az] = X(L0, W0), [bx, bz] = X(L1, W1);
       const sx = Math.max(0.01, Math.abs(bx - ax)), sz = Math.max(0.01, Math.abs(bz - az));
       // under the mansard everything tall is cut to the sloping ceiling (segmented so the top can follow the slope)
       const cl = TOP && yb > y0 + 0.75, g = cl ? new THREE.BoxGeometry(sx, Math.max(0.01, yb - ya), sz, Math.max(1, Math.ceil(sx / 0.12)), 1, Math.max(1, Math.ceil(sz / 0.12))) : new THREE.BoxGeometry(sx, Math.max(0.01, yb - ya), sz);
       g.translate((ax + bx) / 2, (ya + yb) / 2, (az + bz) / 2);
       if (cl) { const p = g.attributes.position; let any = false; for (let i = 0; i < p.count; i++) { const lim = topAt(p.getX(i), -p.getZ(i)) + 0.01; if (p.getY(i) > lim) { p.setY(i, Math.max(lim, ya)); any = true; } } if (any) g.computeVertexNormals(); }
-      add(k, g);
+      if (toKit) (K.b[k] ||= []).push(g.index ? g.toNonIndexed() : g); else add(k, g);
     };
     const at = (L, W, face) => { const [x, z] = X(L, W); K.at(x, y0, z, D(face[0], face[1])); };
     const piece = (t, L, W, face, o = {}) => { const [x, z] = X(L, W), [fx, fz] = D(face[0], face[1]); pcs.push({ t, x, y: y0, z, fx, fz, plot: u.plot, ...o }); };
@@ -228,23 +239,48 @@ export function buildPHFitout(units, F, FH, FM) {
       // units stop where the slope leaves too little height for them.
       // (kEnd: the run stops against a wall at that L, so its length there is taken in metres along the stretched plan: the 1A's
       // units stopped 15 cm short of the hall wall and the cornice hung in the gap beside them: Charlie, 4 Dec, Apt 1)
-      const ka = T.kitchen[0], kb = T.kEnd ?? T.kitchen[1], len = T.kEnd != null ? (kb - ka) * sL : kb - ka, wk = w0 + 0.305 / sW; at((ka + kb) / 2, wk, [0, 1]); const [sx, sz] = X(ka + len * 0.7, wk), [hx, hz] = X(ka + len * 0.25, wk);
-      const gaps = []; let wallOK = true;
-      if (TOP) { let g0 = null; const n = Math.ceil(len / 0.05);
-        for (let k = 0; k <= n; k++) { const Lq = ka + len * k / n, [pu, pv] = P(Lq, w0 + 0.36 / sW), [pu2, pv2] = P(Lq, w0 + 0.01), low = Math.min(topAt(pu, pv), topAt(pu2, pv2)) - y0 < 2.6, [qx, qz] = X(Lq, wk), lx = K.localX(qx, qz);
-          if (low && g0 == null) g0 = lx; if ((!low || k === n) && g0 != null) { gaps.push([Math.min(g0, lx) - 0.05, Math.max(g0, lx) + 0.05]); g0 = null; } }
-        if (gaps.some(([p0, p1]) => p1 - p0 > len - 0.4)) wallOK = false; }
-      kitchen(K, { len, col: 'greigeK', sink: K.localX(sx, sz), hob: K.localX(hx, hz), wall: wallOK, pull: 'bronzeP', tapM: 'matBlack', top: 'marbleDark', chimney: false, swan: true, tiles: false, gaps });
+      const ka = T.kStart ?? T.kitchen[0], kb = T.kEnd ?? T.kitchen[1], len = T.kEnd != null || T.kStart != null ? (kb - ka) * sL : kb - ka, wk = w0 + 0.305 / sW; at((ka + kb) / 2, wk, [0, 1]); const [sx, sz] = X(ka + len * 0.7, wk), [hx, hz] = X(ka + len * 0.25, wk);
+      // under the mansard each wall unit is cut down to the slope over it (a stepped run the full length, as fitted kitchens under
+      // eaves), not left out where the slope is low: Apt 34's wall units stopped part way along (Charlie, 4 Dec)
+      let wallCap = null;
+      if (TOP) { const smp = [], n = Math.ceil(len / 0.05);
+        for (let k = 0; k <= n; k++) { const Lq = ka + (kb - ka) * k / n, [pu, pv] = P(Lq, w0 + 0.36 / sW), [pu2, pv2] = P(Lq, w0 + 0.01), [qx, qz] = X(Lq, wk);
+          smp.push([K.localX(qx, qz), Math.min(topAt(pu, pv), topAt(pu2, pv2)) - y0]); }
+        wallCap = (x0, x1) => { let m = Infinity; for (const [lx, c] of smp) if (lx >= Math.min(x0, x1) - 0.03 && lx <= Math.max(x0, x1) + 0.03) m = Math.min(m, c); return m; }; }
+      const gaps = [], wallOK = true;
+      kitchen(K, { len, col: 'greigeK', sink: K.localX(sx, sz), hob: K.localX(hx, hz), wall: wallOK && !TOP, pull: 'bronzeP', tapM: 'matBlack', top: 'marbleDark', chimney: false, swan: true, tiles: false, gaps, wallCap });
+      // under the mansard the wall units are built here, each carcass and door cut to the slope over it (a wedge where the roof comes
+      // down to the wall), so the run of wall units goes the full length as on the other floors (Charlie, 4 Dec, Apt 34)
+      if (TOP) { const nU = Math.max(1, Math.round(len / 0.6)), dLu = (kb - ka) / nU, wF = w0 + 0.33 / sW, yWB = y0 + 1.495, yT = y0 + FH - 0.116;
+        for (let i = 0; i < nU; i++) { const a = ka + dLu * i, b = a + dLu;
+          box(a + 0.002, w0 + 0.002, b - 0.002, wF, yWB, yT, 'greigeK', true);
+          box(a + 0.008, wF, b - 0.008, wF + 0.02 / sW, yWB + 0.004, yT, 'greigeK', true);
+          const kn = i % 2 ? b - 0.07 : a + 0.07; box(kn - 0.012, wF + 0.02 / sW, kn + 0.012, wF + 0.042 / sW, yWB + 0.07, yWB + 0.094, 'bronzeP', true);
+          box(a + 0.02, wF - 0.055 / sW, b - 0.02, wF - 0.045 / sW, yWB - 0.008, yWB - 0.002, 'ledGlow', true); } }
       // the tiles as long as the units (len is in metres; the type plan is stretched by sL along the flat, so ka..kb ran past the
       // end of the run as a bare tiled panel: Apt 4, 3 Dec round 18 drafts)
       { const kc = (ka + kb) / 2, hl = len / (2 * sL); box(kc - hl, w0 + 0.004, kc + hl, w0 + 0.014, y0 + 0.905, y0 + 1.495, 'metro'); }
+      // where the run stops against a wall, a plain filler from the run's end into that wall: under the mansard the knee wall's face
+      // stands a few cm off the run's end, and the party wall's brick showed in the slot (Apt 40, 4 Dec drafts; Apt 8's "hole")
+      if (T.kStart != null) box(ka - 0.12, w0 - 0.02, ka + 0.002, w0 + 0.62 / sW, y0, TOP ? y0 + FH : y0 + FH - 0.3, 'wall');
+      if (T.kEnd != null) box(kb - 0.002, w0 - 0.02, kb + 0.12, w0 + 0.62 / sW, y0, TOP ? y0 + FH : y0 + FH - 0.3, 'wall');
     }
     // dining for two, living
     if (T.diningR) {   // a walnut table for four with cream boucle chairs (Apt 24)
       const [L, W] = T.diningR; at(L, W, [1, 0]); diningTable(K, { w: 0.78, d: 1.2, top: 'walnut' });
-      for (const dl of [-0.28, 0.28]) { at(L + dl, W - 0.6, [0, 1]); chair(K, { fab: 'boucle' }); at(L + dl, W + 0.6, [0, -1]); chair(K, { fab: 'boucle' }); }
-    } else { const [L, W] = T.dining; at(L, W, [1, 0]); diningTable(K, { w: 0.8, d: 0.8, round: true, top: 'walnut' }); at(L, W - 0.62, [0, 1]); chair(K, { fab: 'boucle' }); at(L, W + 0.62, [0, -1]); chair(K, { fab: 'boucle' }); }
-    { const [L, W, w, d] = T.rug; at(L, W, [1, 0]); rug(K, { w: (d + 0.2) * sW, d: (w + 0.2) * sL, m: 'rug1' }); }   // the Apt 24 wool rug
+      for (const dl of [-0.3, 0.3]) { at(L + dl, W - 0.62, [0, 1]); tubChair(K, { fab: 'boucle' }); at(L + dl, W + 0.62, [0, -1]); tubChair(K, { fab: 'boucle' }); }   // the curved boucle tub chairs (Charlie, 4 Dec)
+    } else { const [L, W] = T.dining; at(L, W, [1, 0]); pedestalTable(K, { r: 0.42, top: 'walnut', base: 'travert' }); at(L, W - 0.6 / sW, [0, 1]); tubChair(K, { fab: 'boucle' }); at(L, W + 0.6 / sW, [0, -1]); tubChair(K, { fab: 'boucle' }); }   // a walnut pedestal table on a fluted stone drum and two curved boucle tub chairs (Charlie, 4 Dec: "improve the table and 2 chairs")
+    { const [L, W, w, d] = T.rug; at(L, W, [1, 0]); rug(K, { w: (d + 0.2) * sW, d: (w + 0.2) * sL, m: 'rugLux', h: 0.016 }); }   // a vintage washed wool rug under the coffee table
+    // a cream high-low wool rug under each bed: from below the bedsides to past the foot, kept clear of the walls and wardrobe
+    for (const b of T.beds) { const r = T.carpet.find(q => inRect(b.at[0], b.at[1], q)); if (!r) continue;
+      const aL = !!b.face[1], s1 = aL ? sL : sW, s2 = aL ? sW : sL, f = aL ? b.face[1] : b.face[0], c1 = aL ? b.at[0] : b.at[1], c2 = aL ? b.at[1] : b.at[0];
+      let a1 = c1 - (b.w / 2 + 0.55) / s1, b1 = c1 + (b.w / 2 + 0.55) / s1, p2 = c2 - f * 0.45 / s2, q2 = c2 + f * 1.55 / s2; if (p2 > q2) [p2, q2] = [q2, p2];
+      const lo1 = (aL ? r[0] : r[1]) + 0.12 / s1, hi1 = (aL ? r[2] : r[3]) - 0.12 / s1, lo2 = (aL ? r[1] : r[0]) + 0.12 / s2, hi2 = (aL ? r[3] : r[2]) - 0.12 / s2;
+      a1 = Math.max(a1, lo1); b1 = Math.min(b1, hi1); p2 = Math.max(p2, lo2); q2 = Math.min(q2, hi2);
+      if (T.wardrobe) { const wa = T.wardrobe; if (!!wa.face[1] === aL) { const fw = (aL ? wa.at[1] : wa.at[0]) + (aL ? wa.face[1] : wa.face[0]) * 0.33 / s2; if (fw > c2) q2 = Math.min(q2, fw - 0.05 / s2); else p2 = Math.max(p2, fw + 0.05 / s2); } }
+      if (b1 - a1 < (b.w + 0.3) / s1 || q2 - p2 < 1.2 / s2) continue;
+      const Lc = aL ? (a1 + b1) / 2 : (p2 + q2) / 2, Wc = aL ? (p2 + q2) / 2 : (a1 + b1) / 2, dW = aL ? (q2 - p2) * sW : (b1 - a1) * sW, dL = aL ? (b1 - a1) * sL : (q2 - p2) * sL;
+      at(Lc, Wc, [1, 0]); rug(K, { w: dW, d: dL, m: 'rugCream', h: 0.018 }); }
     { const s = T.sofa; at(s.at[0], s.at[1], s.face); sofa(K, { len: s.len, fab: 'taupe' });   // the taupe velvet sofa with rust and mustard cushions (Apt 24)
       piece('sofa', s.at[0], s.at[1], s.face, { len: s.len });
       if (T.art3) {   // one large framed canvas over the sofa (Apt 24), on the wall behind it
@@ -274,7 +310,7 @@ export function buildPHFitout(units, F, FH, FM) {
       for (let k2 = 0; k2 < nP; k2++) { const pa = a + k2 * pw + 0.1, pb = a + (k2 + 1) * pw - 0.1; if (pb - pa < 0.12) continue;
         faceBox(alongL, fixed, f, pa, pb, 0.006, 0.03, y0 + 0.3, y0 + 0.3 + t, tr); faceBox(alongL, fixed, f, pa, pb, 0.006, 0.03, y0 + 0.82 - t, y0 + 0.82, tr);
         faceBox(alongL, fixed, f, pa, pa + t, 0.006, 0.03, y0 + 0.3 + t, y0 + 0.82 - t, tr); faceBox(alongL, fixed, f, pb - t, pb, 0.006, 0.03, y0 + 0.3 + t, y0 + 0.82 - t, tr); }
-      if (!TOP) { const yc = y0 + FH - 0.3; faceBox(alongL, fixed, f, a, b, -0.02, 0.05, yc - 0.1, yc, tr); faceBox(alongL, fixed, f, a, b, 0.05, 0.085, yc - 0.045, yc, tr); }
+      if (!TOP && !o.noCornice) { const yc = y0 + FH - 0.3; faceBox(alongL, fixed, f, a, b, -0.02, 0.05, yc - 0.1, yc, tr); faceBox(alongL, fixed, f, a, b, 0.05, 0.085, yc - 0.045, yc, tr); }
     };
     const face = (alongL, fixed, f, a, b) => {   // a wall face, less what is already panelled and the beds' headboard walls
       let iv = [[a, b]];
@@ -283,23 +319,59 @@ export function buildPHFitout(units, F, FH, FM) {
       for (const h of headSpans) if (h.alongL === alongL && Math.abs(h.fixed - fixed) < 0.2 && h.f === f) cut(h.c - 1.35, h.c + 1.35);
       for (const [p, q] of iv) { panelRun(alongL, fixed, f, p, q); covered.push([alongL, fixed, p, q]); }
     };
-    const inRect = (L, W, r) => L > r[0] && L < r[2] && W > r[1] && W < r[3];
-    const wet = [...T.tile, ...(T.plant || [])], fl = T.floors || [[0, 0, T.len, T.wid]];
-    for (const [L0, W0, L1, W1] of T.walls) {
-      const alongL = L1 - L0 >= W1 - W0;
-      for (const f of [-1, 1]) {
-        const fixed = alongL ? (f < 0 ? W0 : W1) : (f < 0 ? L0 : L1), m = alongL ? [(L0 + L1) / 2, fixed + f * 0.15] : [fixed + f * 0.15, (W0 + W1) / 2];
-        if (wet.some(r => inRect(m[0], m[1], r)) || !fl.some(r => inRect(m[0], m[1], r))) continue;
-        if (alongL) face(true, fixed, f, L0, L1); else face(false, fixed, f, W0, W1);
-      }
+    const wet = [...T.tile, ...(T.plant || []).map(q => q.slice(0, 4))];
+    // ---- every room's walls, corner to corner (Charlie, 4 Dec: "the paneling stops before it gets to the wall at the end and on both
+    // sides... same for the architraves at the top"; "if it's going to be a brick wall it needs to go all the way to the end"; "the
+    // paneling next to the worktop goes over the worktop"). The rooms are found from the plan: the flat inside its outer walls' faces
+    // (measured off the model), less the partitions and the plant room. Each wall face round each room becomes one run: panelling
+    // and dado on it, a cornice along its top; no panels on the window walls (street and walkway), behind the kitchen run or a
+    // wardrobe; the wall at a bed's head is brick (or sage) from corner to corner; nothing in the shower rooms.
+    const OUTR = { '1B': [[0.31, 0.06, 9.89, 3.74]], '1A': [[0.34, 0.34, 9.26, 4.24]], '1C': [[0.39, 0.06, 9.81, 4.86]],
+      '2A': [[0.35, 0.06, 11.22, 7.57], [2.94, 7.57, 5.83, 9.6]] }[u.type];
+    const solid = [...T.walls, ...(T.plant || []).map(q => q.slice(0, 4))];
+    const free = (L, W) => OUTR.some(r => inRect(L, W, r)) && !solid.some(r => inRect(L, W, r)) && (chamf == null || (([pu, pv]) => pu + pv - chamf > 0.3)(P(L, W)));
+    const axis = (k, hi) => { const v = new Set(); for (let x = 0; x <= hi + 1e-6; x += 0.1) v.add(+x.toFixed(3)); for (const r of [...OUTR, ...solid]) { v.add(+r[k].toFixed(3)); v.add(+r[k + 2].toFixed(3)); } return [...v].sort((a, b) => a - b); };
+    const Lg = axis(0, Math.max(...OUTR.map(r => r[2]))), Wg = axis(1, Math.max(...OUTR.map(r => r[3])));
+    const fr = Lg.slice(0, -1).map((La, i) => Wg.slice(0, -1).map((Wa, j) => free((La + Lg[i + 1]) / 2, (Wa + Wg[j + 1]) / 2)));
+    const isF = (i, j) => i >= 0 && j >= 0 && i < fr.length && j < fr[0].length && fr[i][j];
+    const edges = new Map(), addE = (alongL, fixed, f, a, b) => { const k = `${alongL ? 1 : 0}|${fixed.toFixed(3)}|${f}`; (edges.get(k) || edges.set(k, []).get(k)).push([a, b]); };
+    for (let i = 0; i < fr.length; i++) for (let j = 0; j < fr[0].length; j++) {
+      if (!fr[i][j]) continue;
+      if (!isF(i - 1, j)) addE(false, Lg[i], 1, Wg[j], Wg[j + 1]); if (!isF(i + 1, j)) addE(false, Lg[i + 1], -1, Wg[j], Wg[j + 1]);
+      if (!isF(i, j - 1)) addE(true, Wg[j], 1, Lg[i], Lg[i + 1]); if (!isF(i, j + 1)) addE(true, Wg[j + 1], -1, Lg[i], Lg[i + 1]);
     }
-    for (const g0 of T.gal || []) {   // the long party-wall faces of the living rooms, and a canvas on those that carried prints
+    const runs = [];
+    for (const [k, sp] of edges) { const [al, fx, f] = k.split('|'); sp.sort((p, q) => p[0] - q[0]); let cur = null;
+      for (const [a, b] of sp) { if (cur && a - cur[1] < 0.002) cur[1] = b; else { if (cur) runs.push({ alongL: al === '1', fixed: +fx, f: +f, a: cur[0], b: cur[1] }); cur = [a, b]; } }
+      if (cur) runs.push({ alongL: al === '1', fixed: +fx, f: +f, a: cur[0], b: cur[1] }); }
+    const kA = T.kStart ?? T.kitchen[0], kB = T.kEnd ?? T.kitchen[1], kRect = [kA - 0.03, 0, kB + 0.03, w0 + 0.66 / sW];
+    const wRect = T.wardrobe ? (T.wardrobe.face[1] ? [T.wardrobe.at[0] - T.wardrobe.len / 2 - 0.03, T.wardrobe.at[1] - 0.36, T.wardrobe.at[0] + T.wardrobe.len / 2 + 0.03, T.wardrobe.at[1] + 0.36]
+      : [T.wardrobe.at[0] - 0.36, T.wardrobe.at[1] - T.wardrobe.len / 2 - 0.03, T.wardrobe.at[0] + 0.36, T.wardrobe.at[1] + T.wardrobe.len / 2 + 0.03]) : null;
+    const strip = (r, d) => r.alongL ? [r.a, Math.min(r.fixed, r.fixed + r.f * d), r.b, Math.max(r.fixed, r.fixed + r.f * d)] : [Math.min(r.fixed, r.fixed + r.f * d), r.a, Math.max(r.fixed, r.fixed + r.f * d), r.b];
+    const minus = (iv, R, r) => { if (!R) return iv; const st = strip(r, 0.12), ov = !(st[2] <= R[0] || st[0] >= R[2] || st[3] <= R[1] || st[1] >= R[3]); if (!ov) return iv;
+      const c0 = r.alongL ? R[0] : R[1], c1 = r.alongL ? R[2] : R[3]; return iv.flatMap(([p, q]) => c1 <= p || c0 >= q ? [[p, q]] : [[p, c0], [c1, q]].filter(([x0, x1]) => x1 - x0 > 0.02)); };
+    const winWall = (r) => !r.alongL && (Math.abs(r.fixed - OUTR[0][0]) < 0.03 || Math.abs(r.fixed - OUTR[0][2]) < 0.03 || (u.type === '2A' && Math.abs(r.fixed - 2.94) < 0.03))
+      || (r.alongL && u.type === '1C' && Math.abs(r.fixed - 4.86) < 0.03);
+    const cornice = (r, a, b, tr = 'trim') => { if (TOP || b - a < 0.15) return; const yc = y0 + FH - 0.3; faceBox(r.alongL, r.fixed, r.f, a, b, -0.02, 0.05, yc - 0.1, yc, tr); faceBox(r.alongL, r.fixed, r.f, a, b, 0.05, 0.085, yc - 0.045, yc, tr); };
+    const headDone = new Set();
+    for (const r of runs) {
+      const m = strip(r, 0.15), mid = [(m[0] + m[2]) / 2, (m[1] + m[3]) / 2];
+      if (wet.some(q => inRect(mid[0], mid[1], q))) continue;
+      const h = headSpans.find(q => q.alongL === r.alongL && Math.abs(q.fixed - r.fixed) < 0.15 && q.f === r.f && q.c > r.a - 0.05 && q.c < r.b + 0.05);
+      if (h) { headDone.add(h.i);
+        if (h.i === 0) { const yc = r.alongL ? ceilAt((r.a + r.b) / 2, r.fixed) : ceilAt(r.fixed, (r.a + r.b) / 2); faceBox(r.alongL, r.fixed, r.f, r.a, r.b, -0.01, 0.03, y0, yc, 'brickW'); }
+        else { panelRun(r.alongL, r.fixed, r.f, r.a, r.b, { lo: 'sageW', trim: 'sageW', up: 'sageW', noCornice: true }); cornice(r, r.a, r.b, 'sageW'); }
+        continue; }
+      const top = minus([[r.a, r.b]], kRect, r);
+      for (const [p, q] of top) cornice(r, p, q);
+      if (winWall(r)) continue;
+      for (const [p, q] of minus(top, wRect, r)) panelRun(r.alongL, r.fixed, r.f, p, q, { noCornice: true });
+    }
+    for (const g0 of T.gal || []) {   // a canvas on the living rooms' long walls that carried prints
       const g = g0.endW ? { ...g0, W: T.wid - 0.06 / sW } : g0;
-      if (g.L != null) face(false, g.L, g.f, g.s0, g.s1); else face(true, g.W, g.f, g.s0, g.s1);
       if (g.frames !== false) canvasArt(g.L == null, g.L ?? g.W, g.f, g.c ?? (g.s0 + g.s1) / 2, Math.min(1.1, (g.s1 - g.s0) * 0.4), u.plot + 1);
     }
-    // the beds' walls: exposed brick behind the main bed, sage paint and sage panelling behind the second
-    for (const h of headSpans) {
+    for (const h of headSpans) if (!headDone.has(h.i)) {   // (a bed whose wall was not found keeps its old 2.7 m panel)
       if (h.i === 0) { const yc = h.alongL ? ceilAt(h.c, h.fixed) : ceilAt(h.fixed, h.c); faceBox(h.alongL, h.fixed, h.f, h.c - 1.35, h.c + 1.35, -0.01, 0.03, y0, yc, 'brickW'); }
       else panelRun(h.alongL, h.fixed, h.f, h.c - 1.35, h.c + 1.35, { lo: 'sageW', trim: 'sageW', up: 'sageW' });
     }
@@ -326,11 +398,29 @@ export function buildPHFitout(units, F, FH, FM) {
       const wr = T.wardrobe ? (T.wardrobe.face[1] ? [T.wardrobe.at[0] - T.wardrobe.len / 2, T.wardrobe.at[1] - 0.32, T.wardrobe.at[0] + T.wardrobe.len / 2, T.wardrobe.at[1] + 0.32] : [T.wardrobe.at[0] - 0.32, T.wardrobe.at[1] - T.wardrobe.len / 2, T.wardrobe.at[0] + 0.32, T.wardrobe.at[1] + T.wardrobe.len / 2]) : null;
       const blocked = [...T.walls, ...(T.plant || []).map(r => r.slice(0, 4)), ...(wr ? [wr] : [])];
       const near = (L, W, r) => blocked.some(q => L > q[0] - r && L < q[2] + r && W > q[1] - r && W < q[3] + r);
-      for (const [L0, W0, L1, W1] of T.floors || [[0, 0, T.len, T.wid]]) {
-        const nL = Math.max(1, Math.round((L1 - L0) / 1.25)), nW = Math.max(1, Math.round((W1 - W0) / 1.25));
+      // (each room gets its own even grid: the rooms are cut from the plan's free space as the largest rectangles in turn, living room
+      // first, then the bedrooms, bathrooms and halls, and each has its lights at equal spacing from wall to wall; the one grid over the
+      // whole flat left them bunched in some rooms and missing in others: Charlie, 4 Dec "make sure they're evenly spaced in all rooms")
+      const nLg = fr.length, nWg = fr[0].length, Lh = Lg.slice(0, -1).map((v, i) => (Lg[i + 1] - v) * sL), WP = [0]; for (let j = 0; j < nWg; j++) WP.push(WP[j] + (Wg[j + 1] - Wg[j]) * sW);
+      const used = fr.map(r => r.map(() => false)), kStrip = [kA, 0, kB, w0 + 0.36 / sW];
+      for (let it = 0; it < 16; it++) {
+        let best = null; const h = new Array(nWg).fill(0);
+        for (let i = 0; i < nLg; i++) {
+          for (let j = 0; j < nWg; j++) h[j] = fr[i][j] && !used[i][j] ? h[j] + Lh[i] : 0;
+          const st = [];
+          for (let j = 0; j <= nWg; j++) { const hj = j < nWg ? h[j] : 0; let start = j;
+            while (st.length && st[st.length - 1].h >= hj - 1e-9) { const t = st.pop(), wdt = WP[j] - WP[t.start], ar = t.h * wdt;
+              if (t.h > 0 && Math.min(t.h, wdt) >= 0.75 && ar > (best ? best.ar : 0)) best = { ar, hh: t.h, i1: i, j0: t.start, j1: j - 1, wdt }; start = t.start; }
+            st.push({ h: hj, start }); }
+        }
+        if (!best || best.ar < 0.8) break;
+        let i0 = best.i1, acc = Lh[i0]; while (acc < best.hh - 1e-6) { i0--; acc += Lh[i0]; }
+        for (let i = i0; i <= best.i1; i++) for (let j = best.j0; j <= best.j1; j++) used[i][j] = true;
+        const La = Lg[i0], Lb = Lg[best.i1 + 1], Wa = Wg[best.j0], Wb = Wg[best.j1 + 1], nL = Math.max(1, Math.round(best.hh / 1.3)), nW = Math.max(1, Math.round(best.wdt / 1.3));
         for (let i = 0; i < nL; i++) for (let j = 0; j < nW; j++) {
-          const L = L0 + (L1 - L0) * (i + 0.5) / nL, W = W0 + (W1 - W0) * (j + 0.5) / nW;
-          if (near(L, W, 0.3) || L < 0.45 || L > T.len - 0.45 || W < w0 + 0.45 || W > T.wid - 0.45) continue;
+          const L = La + (Lb - La) * (i + 0.5) / nL, W = Wa + (Wb - Wa) * (j + 0.5) / nW;
+          if (wr && inRect(L, W, [wr[0] - 0.1, wr[1] - 0.1, wr[2] + 0.1, wr[3] + 0.1])) continue;
+          if (inRect(L, W, kStrip)) continue;   // not over the wall units
           if (chamf != null) { const q = P(L, W); if (q[0] + q[1] - chamf < 0.5) continue; }
           const yC = ceilAt(L, W); if (TOP && !flatAt(L, W, 0.25)) continue;
           const [x, z] = X(L, W);
@@ -349,7 +439,9 @@ export function buildPHFitout(units, F, FH, FM) {
       const [La, Wa, Lb, Wb] = d.at, alongL = Math.abs(Lb - La) > Math.abs(Wb - Wa), wd = d.wd || Math.min(0.84, Math.hypot(Lb - La, Wb - Wa) - 0.08);
       const panels = (fix, a0, a1, horiz) => { for (const [ta, tb] of [[0.12, 0.44], [0.56, 0.88]]) for (const [ha, hb] of [[0.18, 0.95], [1.1, 1.88]]) { const p0 = a0 + (a1 - a0) * ta, p1 = a0 + (a1 - a0) * tb; horiz ? box(Math.min(p0, p1), fix[0], Math.max(p0, p1), fix[1], y0 + ha, y0 + hb, 'archW') : box(fix[0], Math.min(p0, p1), fix[1], Math.max(p0, p1), y0 + ha, y0 + hb, 'archW'); } };
       const yTop = y0 + wallH;
-      if (alongL) box(La - 0.01, Wa - 0.05, Lb + 0.01, Wa + 0.05, y0 + 2.04, yTop, 'wall'); else box(La - 0.05, Wa - 0.01, La + 0.05, Wb + 0.01, y0 + 2.04, yTop, 'wall');   // the lintel and the wall over it, to the ceiling (Charlie, 3 Dec round 17: "a gap above the door frame")
+      // (the lintel runs 8 cm on into the walls each side: where an opening stopped short of a wall face a slot stood open from the door
+      // head to the ceiling: Charlie, 4 Dec, Apt 4)
+      if (alongL) box(La - 0.08, Wa - 0.05, Lb + 0.08, Wa + 0.05, y0 + 2.04, yTop, 'wall'); else box(La - 0.05, Wa - 0.08, La + 0.05, Wb + 0.08, y0 + 2.04, yTop, 'wall');   // the lintel and the wall over it, to the ceiling (Charlie, 3 Dec round 17: "a gap above the door frame")
       if (globalThis.__closedDoors) {   // the photoreal 360s: every door shut in its frame (Charlie, 3 Dec round 18: "when you're in the
         // bedroom just close the door, obviously that makes the room feel bigger"), four panels and a brass lever on each face
         if (alongL) { for (const [a, b] of [[La - 0.07, La], [Lb, Lb + 0.07]]) box(a, Wa - 0.07, b, Wa + 0.07, y0, y0 + 2.1, 'archW'); box(La - 0.07, Wa - 0.07, Lb + 0.07, Wa + 0.07, y0 + 2.04, y0 + 2.11, 'archW'); box(La + 0.003, Wa - 0.02, Lb - 0.003, Wa + 0.02, y0 + 0.01, y0 + 2.035, 'doorW'); }
@@ -358,8 +450,9 @@ export function buildPHFitout(units, F, FH, FM) {
         for (const sg of [-1, 1]) {
           for (const [ta, tb] of [[0.12, 0.44], [0.56, 0.88]]) for (const [ha, hb] of [[0.18, 0.95], [1.1, 1.88]]) { const p0 = a0 + (a1 - a0) * ta, p1 = a0 + (a1 - a0) * tb, d0 = fx + sg * 0.02, d1 = fx + sg * 0.026;
             alongL ? box(p0, Math.min(d0, d1), p1, Math.max(d0, d1), y0 + ha, y0 + hb, 'doorW') : box(Math.min(d0, d1), p0, Math.max(d0, d1), p1, y0 + ha, y0 + hb, 'doorW'); }
-          const hp = a1 - (a1 - a0) * 0.1, e0 = fx + sg * 0.02, e1 = fx + sg * 0.075;
-          alongL ? box(hp - 0.07, Math.min(e0, e1), hp + 0.03, Math.max(e0, e1), y0 + 1.03, y0 + 1.05, 'brass') : box(Math.min(e0, e1), hp - 0.07, Math.max(e0, e1), hp + 0.03, y0 + 1.03, y0 + 1.05, 'brass');
+          const hp = a1 - Math.sign(a1 - a0) * 0.065;   // a brass lever on a rose each side, its lever pointing in across the leaf
+          if (alongL) at(hp, fx + sg * 0.02, [0, sg]); else at(fx + sg * 0.02, hp, [sg, 0]);
+          { const [qx, qz] = alongL ? X(a0, fx) : X(fx, a0), [hx, hz] = alongL ? X(hp, fx) : X(fx, hp), dot = (qx - hx) * K.lx.x + (qz - hz) * K.lx.y; leverHandle(K, { y: 1.04, dir: dot >= 0 ? 1 : -1 }); }
         }
         continue;
       }
@@ -418,6 +511,6 @@ export function buildPHFitout(units, F, FH, FM) {
   const K = KM;
   const grp = new THREE.Group(); grp.name = 'phFit' + F; grp.userData.pieces = pieces;
   for (const [k, list] of Object.entries(G)) { const g = mergeGeometries(finishUV(list, M[k]), false); if (!g) continue; const me = new THREE.Mesh(g, M[k]); me.castShadow = me.receiveShadow = k !== 'glass'; me.name = 'phfit_' + k; grp.add(me); }
-  for (const [k, list] of Object.entries(K.b)) { const g = mergeGeometries(list.map(x => (x.index ? x.toNonIndexed() : x)), false), fm = FM[k] || (k === 'potstone' ? FM.stone : null); if (!g || !fm) continue; const me = new THREE.Mesh(g, fm); me.castShadow = me.receiveShadow = true; me.name = 'phfurn_' + k; grp.add(me); }
+  for (const [k, list] of Object.entries(K.b)) { const g = mergeGeometries(list.map(x => (x.index ? x.toNonIndexed() : x)), false), fm = FM[k] || (k === 'potstone' ? FM.stone : null) || mats()[k]; if (!g || !fm) continue; const me = new THREE.Mesh(g, fm); me.castShadow = me.receiveShadow = true; me.name = 'phfurn_' + k; grp.add(me); }
   return grp;
 }

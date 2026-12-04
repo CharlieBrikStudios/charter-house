@@ -5,9 +5,9 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CUT, tex } from './materials.js?v=1796400000';
-import { FLOOR_H } from './data.js?v=1796400000';
-import { Forest } from './trees.js?v=1796400000';
+import { CUT, tex } from './materials.js?v=1796410000';
+import { FLOOR_H } from './data.js?v=1796410000';
+import { Forest } from './trees.js?v=1796410000';
 
 const FH = FLOOR_H;
 const DIR = { '+x': [1, 0], '-x': [-1, 0], '+z': [0, 1], '-z': [0, -1] };
@@ -255,9 +255,11 @@ function softBed(K, { w = 1.5, len = 2.05, fab = 'navy', throwM = 'rust', pillow
   const lc = pillowGeo(Math.min(0.5, w * 0.34), 0.26, 0.13, { pinch: 0.04 }); lc.rotateX(1.0); lc.translate(-0.06, mT + 0.21, z0 + 0.66); K.put(throwM, lc);
   const sq = pillowGeo(0.42, 0.42, 0.15, { pinch: 0.09 }); sq.rotateX(1.02); sq.rotateZ(0.12); sq.translate(w * 0.22, mT + 0.25, z0 + 0.62); K.put(pillow2 === 'linenGrey' ? 'sand' : 'linenGrey', sq);
   // a channel-tufted headboard on the wall
+  // (it stands in front of the wall's brick or panelling: its back board sat 5 cm into the wall, so the brick showed between the
+  // channels, "gaps in the headboard": Charlie, 4 Dec, Apt 34)
   const n = Math.max(5, Math.round((w + 0.2) / 0.2)), pw2 = (w + 0.2) / n;
-  for (let i = 0; i < n; i++) K.put(fab, rb(pw2 - 0.012, 1.12, 0.11, 0.05, 3), -(w + 0.2) / 2 + pw2 * (i + 0.5), 0.1 + 0.56, z0 - 0.05);
-  K.put(fab, rb(w + 0.24, 1.16, 0.05, 0.02), 0, 0.1 + 0.58, z0 - 0.12);
+  K.put(fab, rb(w + 0.24, 1.16, 0.035, 0.012), 0, 0.1 + 0.58, z0 - 0.03);
+  for (let i = 0; i < n; i++) K.put(fab, rb(pw2 - 0.006, 1.12, 0.09, 0.04, 3), -(w + 0.2) / 2 + pw2 * (i + 0.5), 0.1 + 0.56, z0 + 0.025);
 }
 
 function bedside(K) {
@@ -305,7 +307,7 @@ function wardrobe(K, { len = 1.4 }) {
   }
 }
 
-function kitchen(K, { len = 3, col = 'green', sink = null, hob = null, tap = true, bowl = true, wall = false, pull = 'brass', tapM = 'brass', top = 'marble', chimney = true, swan = false, tiles = true, gaps = [] }) {
+function kitchen(K, { len = 3, col = 'green', sink = null, hob = null, tap = true, bowl = true, wall = false, pull = 'brass', tapM = 'brass', top = 'marble', chimney = true, swan = false, tiles = true, gaps = [], wallCap = null }) {
   // 6 Nov: shaker kitchens as the architect's CGIs (Charlie: proper models, not blocks): a drawer over a door in every 600 mm unit,
   // the oven built in under the hob, brass cup handles and knobs, a 30 mm marble worktop and a vertical metro-tile splashback
   K.put('plinth', rb(len, 0.1, 0.5, 0.005), 0, 0.05, -0.05);
@@ -338,10 +340,14 @@ function kitchen(K, { len = 3, col = 'green', sink = null, hob = null, tap = tru
     // wall units to the ceiling as the CGIs: 330 mm deep painted carcass, one tall shaker door per 600 mm with a knob at the
     // bottom corner, a warm LED strip under the front edge washing the tiles
     // no wall unit across a window (gaps: the windows behind the run, in the run's own x)
-    const wt = FH - 0.11 - 0.006, h = wt - WB, wd = 0.33, zb = -0.305, zw = zb + wd;
+    // (wallCap(x0, x1): the height of the ceiling over that stretch of the run, under a slope: each unit is cut down to it, and only
+    // a unit with less than 0.3 m left is left out)
+    const wt0 = FH - 0.11 - 0.006, wd = 0.33, zb = -0.305, zw = zb + wd;
     for (let i = 0; i < n; i++) {
       const x = -len / 2 + dw * (i + 0.5);
       if (gaps.some(([g0, g1]) => x + dw / 2 > g0 && x - dw / 2 < g1)) continue;
+      const wt = wallCap ? Math.min(wt0, wallCap(x - dw / 2, x + dw / 2) - 0.03) : wt0, h = wt - WB;
+      if (h < 0.3) continue;
       K.put(col, rb(dw, h, wd, 0.004), x, WB + h / 2, zb + wd / 2);
       K.put('ledGlow', new THREE.BoxGeometry(dw - 0.03, 0.006, 0.012), x, WB - 0.004, zw - 0.05);
       shaker(K, col, x, WB + h / 2, dw - 0.006, h - 0.01, zw, 0.065);
@@ -367,7 +373,7 @@ function kitchen(K, { len = 3, col = 'green', sink = null, hob = null, tap = tru
   }
   if (hob != null) {
     K.put('tv', rb(0.6, 0.006, 0.5, 0.003), hob, 0.892, 0.02);
-    if (wall && !gaps.some(([g0, g1]) => hob + 0.3 > g0 && hob - 0.3 < g1)) {   // the CGIs' kitchens have wall units right along: an integrated extractor in the unit over the hob, its slim steel visor showing
+    if (wall && !gaps.some(([g0, g1]) => hob + 0.3 > g0 && hob - 0.3 < g1) && (!wallCap || wallCap(hob - 0.3, hob + 0.3) - 0.03 - WB >= 0.3)) {   // the CGIs' kitchens have wall units right along: an integrated extractor in the unit over the hob, its slim steel visor showing
       K.put('hood', rb(0.58, 0.025, 0.3, 0.004), hob, WB - 0.014, -0.15);
       K.put('black', rb(0.5, 0.003, 0.22, 0.001), hob, WB - 0.028, -0.17);
     }
@@ -384,9 +390,47 @@ function kitchen(K, { len = 3, col = 'green', sink = null, hob = null, tap = tru
     if (Math.abs(bx) < len / 2 - 0.2) {
       const g = new THREE.SphereGeometry(0.14, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2); K.put('ceramic', g, bx, 0.99, 0.05);
       for (let i = 0; i < 4; i++) K.put('lemon', new THREE.SphereGeometry(0.04, 10, 8), bx + Math.cos(i * 1.7) * 0.06, 0.95, 0.05 + Math.sin(i * 1.7) * 0.06);
-      K.put('oak', rb(0.32, 0.4, 0.025, 0.01), bx + 0.25, 1.09, -0.27, 0, -0.12);
+      // the board leans on the tiles on the side of the bowl towards the middle of the run, so it never hangs past the worktop's end
+      // (Charlie, 4 Dec: "a chopping board hanging half off the worktop", Apt 7)
+      const cx = bx - Math.sign(bx || 1) * 0.25; if (Math.abs(cx) + 0.17 < len / 2) K.put('oak', rb(0.32, 0.4, 0.025, 0.01), cx, 1.09, -0.27, 0, -0.12);
     }
   }
+}
+
+// a round dining table as the high-end show flats: a walnut top with a softened, undercut edge on a fluted stone drum and a round
+// plinth, with a ceramic vase of eucalyptus (Charlie, 4 Dec: "improve the table and 2 chairs")
+function pedestalTable(K, { r = 0.45, top = 'walnut', base = 'travert' } = {}) {
+  const tp = [[0.001, 0.722], [r - 0.06, 0.722], [r - 0.016, 0.729], [r, 0.742], [r - 0.001, 0.752], [r - 0.01, 0.758], [0.001, 0.758]].map(([x, y]) => new THREE.Vector2(x, y));
+  K.put(top, new THREE.LatheGeometry(tp, 72), 0, 0, 0);
+  const NF = 24, R0 = 0.16, sh = new THREE.Shape();
+  for (let i = 0; i <= NF * 10; i++) { const a = i / (NF * 10) * Math.PI * 2, fr = (i % 10) / 10, rr = R0 - 0.011 * Math.sin(fr * Math.PI); i ? sh.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : sh.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+  const dr = new THREE.ExtrudeGeometry(sh, { depth: 0.66, bevelEnabled: false, curveSegments: 1 }); dr.rotateX(-Math.PI / 2); K.put(base, dr, 0, 0.04, 0);
+  K.put(base, cyl(0.2, 0.21, 0.04, 48), 0, 0.02, 0);
+  K.put(base, cyl(0.175, 0.17, 0.022, 48), 0, 0.711, 0);
+  const v = new THREE.LatheGeometry([new THREE.Vector2(0.001, 0), new THREE.Vector2(0.06, 0.005), new THREE.Vector2(0.085, 0.09), new THREE.Vector2(0.045, 0.2), new THREE.Vector2(0.05, 0.24)], 24);
+  K.put('ceramic', v, 0, 0.758, 0);
+  for (let i = 0; i < 5; i++) {
+    const a = i * 1.26, l = 0.32 + (i % 3) * 0.06;
+    K.put('stem', cyl(0.004, 0.004, l, 4), Math.cos(a) * 0.03, 0.97 + l / 2 - 0.12, Math.sin(a) * 0.03, 0, Math.cos(a) * 0.35, Math.sin(a) * 0.35);
+    for (let j = 0; j < 4; j++) K.put('stem', new THREE.SphereGeometry(0.022, 6, 4), Math.cos(a) * (0.05 + j * 0.03), 0.99 + j * 0.06, Math.sin(a) * (0.05 + j * 0.03));
+  }
+}
+
+// a curved upholstered tub dining chair: a barrel back that wraps round into low arms, a plump seat, four tapered oak legs
+// (local +z is the way the sitter faces)
+function tubChair(K, { fab = 'boucle', leg = 'oak' } = {}) {
+  const legH = 0.42;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const g = cyl(0.017, 0.011, legH, 12); g.translate(0, -legH / 2, 0); K.put(leg, g, sx * 0.17, legH, sz * 0.15, 0, sz * -0.08, sx * 0.08); }
+  K.put(fab, rb(0.47, 0.1, 0.45, 0.045, 4), 0, legH + 0.05, 0.02);
+  const shell = (Ro, Ri, span, h, y) => {   // an arc of the back round the seat's centre, extruded upward, its edges softly rounded
+    const s = new THREE.Shape(), n = 28, a0 = Math.PI / 2 - span, a1 = Math.PI / 2 + span;
+    for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; i ? s.lineTo(Math.cos(a) * Ro, Math.sin(a) * Ro) : s.moveTo(Math.cos(a) * Ro, Math.sin(a) * Ro); }
+    for (let i = n; i >= 0; i--) { const a = a0 + (a1 - a0) * i / n; s.lineTo(Math.cos(a) * Ri, Math.sin(a) * Ri); }
+    const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: true, bevelThickness: 0.022, bevelSize: 0.016, bevelSegments: 4, curveSegments: 1 });
+    g.rotateX(-Math.PI / 2); K.put(fab, g, 0, y, 0.0);
+  };
+  shell(0.255, 0.215, 1.3, 0.16, legH + 0.06);    // the low wrap, into the arms
+  shell(0.255, 0.215, 0.82, 0.33, legH + 0.06);   // the taller back
 }
 
 function chair(K, { fab = 'boucle' }) {
@@ -454,7 +498,16 @@ function media(K, { len = 1.5, tv = true }) {
   K.put('bookA', rb(0.22, 0.05, 0.16, 0.005), -len / 2 + 0.2, 0.585, 0.04, 0.15);
 }
 
-function rug(K, { w = 2, d = 1.8, m = 'rug1' }) { K.put(m, rb(w, 0.012, d, 0.004), 0, 0.006, 0); }
+function rug(K, { w = 2, d = 1.8, m = 'rug1', h = 0.012 }) { K.put(m, rb(w, h, d, Math.min(0.006, h / 2 - 0.001)), 0, h / 2, 0); }
+
+// a brass lever handle on a round rose, as on the doors (Charlie, 4 Dec: "improve the door handles in every unit... it needs to be an
+// actual handle"): local +z out of the door's face, the lever running along +x (dir = -1 the other way)
+function leverHandle(K, { y = 1.04, dir = 1, m = 'brass' } = {}) {
+  K.put(m, cyl(0.027, 0.029, 0.009, 28), 0, y, 0.0045, 0, Math.PI / 2, 0);
+  K.put(m, cyl(0.0085, 0.0105, 0.05, 16), 0, y, 0.034, 0, Math.PI / 2, 0);
+  K.put(m, rb(0.118, 0.017, 0.021, 0.008, 3), dir * 0.052, y, 0.06);
+  K.put(m, rb(0.03, 0.022, 0.024, 0.01, 3), dir * 0.106, y - 0.002, 0.06);
+}
 
 function pot(K, { big = false }) {
   const h = big ? 0.42 : 0.32, r = big ? 0.22 : 0.17;
@@ -634,4 +687,4 @@ export function buildFurniture(base, leafTex, leafAlpha, barkMat, windows = []) 
 }
 
 // shared with the Print House fit-out
-export { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, media, rug, pot };
+export { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, media, rug, pot, leverHandle, pedestalTable, tubChair };

@@ -150,3 +150,92 @@ export function rugTexture({ base = '#6e655b', band = '#8a8073', line = '#d9cdb8
     }, null);
   });
 }
+
+// ---- the high-end rugs (Charlie, 4 Dec: "put nice rugs in, nice high quality, high end rugs underneath the coffee tables")
+const vnR = (x, y) => {   // smooth value noise
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hsh(xi, yi), b = hsh(xi + 1, yi), c = hsh(xi, yi + 1), d = hsh(xi + 1, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+};
+
+// a vintage-washed Oushak: an ivory and camel field with a stepped central medallion and corner spandrels, a rust main border with
+// a rosette-and-diamond chain between indigo guard stripes; abrash banding, sun-faded wash and fibre noise; knotted on a grid
+function rugLuxPix(d, N, M) {
+  const C = { ivory: rgb('#e6dccb'), camel: rgb('#ccb28f'), rust: rgb('#b77860'), terra: rgb('#cf9a7f'), blue: rgb('#8e9ca8'), indigo: rgb('#5c6472'), mustard: rgb('#c9a771'), sand: rgb('#dccbb0') }, BASE = rgb('#e3d7c3');
+  const K = 260;   // knots across
+  for (let py = 0; py < M; py++) for (let px = 0; px < N; px++) {
+    const kx = Math.floor(px / N * K) + 0.5, ky = Math.floor(py / M * K * M / N) + 0.5, KY = K * M / N;
+    const x = kx / K, y = ky / KY;   // 0..1 across the rug, on the knot grid
+    const ex = Math.min(x, 1 - x), ey = Math.min(y, 1 - y), e = Math.min(ex * N / M > 0 ? ex : ex, ey);   // distance to the nearest edge
+    const em = Math.min(ex, ey);
+    let c = C.ivory;
+    const g1 = 0.018, g2 = 0.03, bw = 0.105, g3 = bw + 0.012, g4 = g3 + 0.014;
+    if (em < 0.006) c = C.indigo;
+    else if (em < g1) c = C.terra;
+    else if (em < g2) c = C.indigo;
+    else if (em < bw) {   // main border: rust ground, rosettes in ivory and blue linked by small diamonds
+      c = C.rust;
+      const along = ex < ey ? y : x, across = (em - g2) / (bw - g2) - 0.5, per = 0.085, t = (along / per) % 1 - 0.5;
+      const r = Math.hypot(t * per / (bw - g2), across), th = Math.atan2(across, t);
+      const petal = 0.33 + 0.08 * Math.cos(8 * th);
+      if (r < petal) c = r < 0.13 ? C.mustard : r < 0.2 ? C.indigo : C.ivory;
+      else if (Math.abs(Math.abs(t) - 0.5) * per / (bw - g2) + Math.abs(across) < 0.16) c = C.blue;
+      else if (Math.abs(across) > 0.44) c = C.terra;
+    }
+    else if (em < g3) c = C.indigo;
+    else if (em < g4) { c = C.ivory; const along = ex < ey ? y : x; if ((along * 90) % 1 < 0.35) c = C.rust; }
+    else {   // the field
+      c = C.ivory;
+      const fx = (x - 0.5) / (0.5 - g4), fy = (y - 0.5) / (0.5 - g4);   // -1..1 over the field
+      // a faint all-over lattice of small rosettes
+      const lx = fx * 6.5, ly = fy * 5.5, cx = lx - Math.round(lx), cy = ly - Math.round(ly);
+      { const ro = Math.hypot(cx, cy * 1.2), th = Math.atan2(cy, cx), pet = 0.13 + 0.06 * Math.cos(5 * th + (Math.round(lx) + Math.round(ly)) * 1.3); if (ro < 0.05) c = C.rust; else if (ro < pet) c = C.camel; else if (Math.abs(cy) < 0.018 && Math.abs(cx) > 0.2 && Math.abs(cx) < 0.42) c = C.sand; }
+      // the central medallion: a stepped lozenge in rings
+      const st = (v) => Math.round(v * 40) / 40, L = Math.pow(Math.pow(Math.abs(st(fx)) / 0.6, 1.35) + Math.pow(Math.abs(st(fy)) / 0.5, 1.35), 1 / 1.35);
+      if (L < 1.0) {
+        if (L > 0.93) c = C.indigo;
+        else if (L > 0.72) { c = C.rust; const a = Math.atan2(fy, fx), w = Math.cos(a * 16); if (w > 0.55 && L < 0.86) c = C.terra; }
+        else if (L > 0.66) c = C.ivory;
+        else if (L > 0.4) { c = C.blue; const a = Math.atan2(fy * 1.2, fx), w = Math.cos(a * 8); if (w > 0.6 && L > 0.47 && L < 0.6) c = C.ivory; }
+        else if (L > 0.34) c = C.indigo;
+        else { c = C.mustard; const r = Math.hypot(fx / 0.62, fy / 0.5), th = Math.atan2(fy, fx); if (r < 0.12 + 0.05 * Math.cos(6 * th)) c = C.rust; }
+      }
+      // corner spandrels: quarter medallions
+      const qx = 1 - Math.abs(fx), qy = 1 - Math.abs(fy), Q = Math.pow(Math.pow(st(qx) / 0.36, 1.35) + Math.pow(st(qy) / 0.32, 1.35), 1 / 1.35);
+      if (Q < 1) c = Q > 0.88 ? C.indigo : Q > 0.55 ? C.rust : (Q > 0.45 ? C.ivory : C.blue);
+    }
+    // wash: abrash bands across the warp, a sun-faded bloom, wear, fibre noise
+    const ab = 0.95 + 0.06 * vnR(y * 9, 3.1) + 0.03 * vnR(y * 31, 7.7);
+    const fade = 0.9 + 0.1 * vnR(x * 2.2 + 4, y * 1.8);
+    const wear = vnR(x * 7 + 11, y * 6 + 2) > 0.78 ? 0.08 : 0;
+    const fib = 0.9 + 0.2 * hsh(px, py) * hsh(py * 0.37, px * 0.11) + 0.05 * Math.sin(px * 2.4) * Math.sin(py * 2.4);
+    const mot = Math.min(1, Math.max(0, 0.25 + 0.55 * vnR(x * 5 + 1, y * 4 + 2) + 0.35 * vnR(x * 23, y * 19) - 0.15 * vnR(px * 0.35, py * 0.07)));
+    const str = 0.34 + 0.56 * mot;   // how much of the pattern shows through the wash
+    const o = (py * N + px) * 4;
+    for (let k = 0; k < 3; k++) { let v = BASE[k] + (c[k] - BASE[k]) * str; v *= ab * fib; v = v * fade + (1 - fade) * 228; v = v * (1 - wear) + wear * 232; d[o + k] = Math.max(0, Math.min(255, v)); }
+    d[o + 3] = 255;
+  }
+}
+
+// a cream high-low wool rug: a raised diamond trellis carved into the pile, a plain border, soft fibre noise
+function rugCreamPix(d, N, M) {
+  const B = rgb('#ebe3d4');
+  for (let py = 0; py < M; py++) for (let px = 0; px < N; px++) {
+    const x = px / N, y = py / M, em = Math.min(x, y, 1 - x, 1 - y);
+    let s = 1;
+    if (em < 0.05) s = em < 0.012 ? 0.95 : 1.0;
+    else {
+      const u = (x - 0.5) * 9, v = (y - 0.5) * 9 * M / N, a = u + v, b = u - v, ca = Math.abs(a - Math.round(a)), cb = Math.abs(b - Math.round(b));
+      const line = Math.min(ca, cb);
+      if (line < 0.045) s = 0.91 + line * 1.0;   // the carved trellis
+      else if (em < 0.065) s = 0.92;
+    }
+    const fib = 0.92 + 0.14 * hsh(px, py) + 0.04 * vnR(x * 60, y * 60);
+    const o = (py * N + px) * 4;
+    for (let k = 0; k < 3; k++) d[o + k] = Math.max(0, Math.min(255, B[k] * s * fib));
+    d[o + 3] = 255;
+  }
+}
+
+export function rugLuxTexture() { return memo('rugLux', () => canvasTex(1024, 880, (d) => rugLuxPix(d, 1024, 880), null)); }
+export function rugCreamTexture() { return memo('rugCream', () => canvasTex(1024, 760, (d) => rugCreamPix(d, 1024, 760), null)); }
