@@ -4,10 +4,10 @@
 // Built in the Print House model's plan frame (x = u, z = -v), so the group sits inside the model's transform.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CUT } from './materials.js?v=1796410000';
-import { plankTexture, weaveTexture, tileTexture, finishUV, rugLuxTexture, rugCreamTexture } from './finishes.js?v=1796410000';
-import { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, rug, pot, media, leverHandle, pedestalTable, tubChair } from './furniture.js?v=1796410000';
-import { phTopY, phSide, PH_SIDE, PH_PLAN, PH_ROOF } from './ph_data.js?v=1796410000';
+import { CUT } from './materials.js?v=1796420000';
+import { plankTexture, weaveTexture, tileTexture, finishUV, rugLuxTexture, rugCreamTexture } from './finishes.js?v=1796420000';
+import { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, rug, pot, media, leverHandle, pedestalTable, tubChair } from './furniture.js?v=1796420000';
+import { phTopY, phSide, PH_SIDE, PH_PLAN, PH_ROOF } from './ph_data.js?v=1796420000';
 
 // which side of each main-block slot its kitchen runs along (kitchens pair back to back across the party walls)
 const KSIDE = { 2: 0, 3: 1, 4: 0, 5: 1, 6: 0, 7: 1 };
@@ -17,9 +17,13 @@ const TYPES = {
   '1B': { len: 10.2, wid: 3.8, gal: [{ L: 4.95, s0: 1.2, s1: 3.72, f: -1 }, { W: 3.74, s0: 0.45, s1: 4.95, f: -1, frames: false }],
     // the hall runs on past the bedroom to the front door on the walkway, the bedroom beside it with its door off the hall (ID-1B-01)
     // and the hall door (ID-1B-04) across it by the cupboard (A817_C_201B/204B; Charlie, 4 Dec: the front door was in the bedroom)
-    walls: [[4.95, 1.1, 5.05, 3.8], [5.0, 1.05, 5.5, 1.15], [6.3, 1.05, 7.2, 1.15], [6.45, 1.1, 6.55, 3.8], [7.15, 1.1, 7.25, 3.8],
-      [7.2, 1.05, 7.45, 1.15], [8.25, 1.05, 10.2, 1.15]],
-    tile: [[5.05, 1.15, 6.45, 3.8], [6.55, 1.15, 7.15, 3.8]], carpet: [[7.25, 1.15, 10.2, 3.8]],
+    // (the cupboard (UT/ST, ID-1B-03) fills only the hall side under the shower room; beside it, on the party wall side, the bedroom
+    // has a recess with a built-in wardrobe, as every floor's plan (A817_C_201B-213B). The wardrobe was left out and the cupboard ran
+    // the full width, so the walk round did not match the plans: Charlie, 7 Dec, top-floor 1Bs)
+    walls: [[4.95, 1.1, 5.05, 3.8], [5.0, 1.05, 5.5, 1.15], [6.3, 1.05, 7.2, 1.15], [6.45, 1.1, 6.55, 3.8], [7.15, 1.1, 7.25, 2.85],
+      [6.55, 2.75, 7.25, 2.85], [7.2, 1.05, 7.45, 1.15], [8.25, 1.05, 10.2, 1.15]],
+    tile: [[5.05, 1.15, 6.45, 3.8], [6.55, 1.15, 7.15, 2.75]], carpet: [[7.25, 1.15, 10.2, 3.8], [6.55, 2.85, 7.25, 3.8]],
+    wardrobe: { at: [6.81, 3.295], face: [1, 0], len: 0.86 },
     bath: { r: [5.05, 1.15, 6.45, 3.8], shower: 'W1' },
     kitchen: [0.5, 4.3], kStart: 0.315, dining: [1.4, 1.95], sofa: { at: [3.4, 3.33], face: [0, -1], len: 2.0, back: 0.45 }, coffee: [3.4, 2.35], rug: [3.4, 2.45, 2.0, 1.7],
     beds: [{ at: [8.75, 2.77], face: [0, -1], w: 1.5 }], arm: { at: [0.75, 3.15], face: [0.6, -0.8] },
