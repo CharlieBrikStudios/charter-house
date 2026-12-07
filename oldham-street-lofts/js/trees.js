@@ -15,7 +15,7 @@ export class Forest {
   }
 
   // kind: 'oak' (big, rounded), 'sycamore', 'birch' (light, narrow), 'shrub', 'grass', 'hedge'
-  add(x, z, { h = 18, r = 7, kind = 'oak', seed = 1, density = 1, y = null, tint = null } = {}) {
+  add(x, z, { h = 18, r = 7, kind = 'oak', seed = 1, density = 1, y = null, tint = null, cut = false } = {}) {
     if (this.noGo && this.noGo(x, z, kind)) return;   // kept off new pavements (Wellington Street, 360 drafts round 1)
     const R = rng(seed * 9301 + 49297);
     const low = kind === 'shrub' || kind === 'grass' || kind === 'hedge' || kind === 'pot';
@@ -79,9 +79,17 @@ export class Forest {
         this.cards.push({
           p: [px, py, pz], s, n: [nx, ny, nz], roll: R() * Math.PI * 2,
           tile, tint: [baseTint[0] * tv, baseTint[1] * tv, baseTint[2] * tv], c: [crownC.x, kind === 'pot' ? gy + h * 0.3 : low ? gy - 0.5 : crownC.y, crownC.z],
+          cutY: cut ? gy : null,
         });
       }
     }
+  }
+
+  applyCut(yCut) {
+    if (!this._cutList || !this._cutList.length) return;
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0); let ch = false;
+    for (const e of this._cutList) { const hide = yCut < 500 && e.y > yCut - 0.3; if (e.hidden !== hide) { this._cutMesh.setMatrixAt(e.i, hide ? zero : e.m); e.hidden = hide; ch = true; } }
+    if (ch) this._cutMesh.instanceMatrix.needsUpdate = true;
   }
 
   build(castShadow = true) {
@@ -159,6 +167,10 @@ outgoingLight += diffuseColor.rgb * vec3(0.07, 0.09, 0.05);   // skylight scatte
       m4.compose(p, q, s); mesh.setMatrixAt(i, m4);
       tile[i] = c.tile; tint.set(c.tint, i * 3); cen.set(c.c, i * 3);
     });
+    // plants standing on the building (the pots by the front doors on the walkways) go with the floor cut: with the walkways cut away
+    // they hung in mid-air over the garden (Charlie, 7 Dec video: "these floating trees... floating bushes at the back")
+    this._cutList = []; this._cutMesh = mesh;
+    this.cards.forEach((c, i) => { if (c.cutY != null) { const mm = new THREE.Matrix4(); mesh.getMatrixAt(i, mm); this._cutList.push({ i, y: c.cutY, m: mm }); } });
     quad.setAttribute('aTile', new THREE.InstancedBufferAttribute(tile, 1));
     quad.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 3));
     quad.setAttribute('aCenter', new THREE.InstancedBufferAttribute(cen, 3));

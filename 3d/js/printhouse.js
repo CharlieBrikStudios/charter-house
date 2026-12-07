@@ -8,11 +8,11 @@
 // local z = -v (v runs east into the garden), so the plan coordinates read straight across.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PH_SITE, PH_FH, PH_UNITS, PH_ROOF, PH_PLAN, PH_SIDE, phSide, phTopY } from './ph_data.js?v=1796420000';
-import { roomBox } from './building.js?v=1796420000';
-import { roomMaterial, tex } from './materials.js?v=1796420000';
-import { makeFlora, floraMaterials } from './flora.js?v=1796420000';
-import { groundAtRaw, obb } from './world.js?v=1796420000';
+import { PH_SITE, PH_FH, PH_UNITS, PH_ROOF, PH_PLAN, PH_SIDE, phSide, phTopY } from './ph_data.js?v=1796440000';
+import { roomBox } from './building.js?v=1796440000';
+import { roomMaterial, tex } from './materials.js?v=1796440000';
+import { makeFlora, floraMaterials } from './flora.js?v=1796440000';
+import { groundAtRaw, obb } from './world.js?v=1796440000';
 
 const FH = PH_FH, NF = 5;
 const WS = 0.515, WH = 2.035, WW = 2.372;  // window: bottom above the floor (450 brick + 65 sill), height, width (A817_T_302A)
@@ -60,6 +60,12 @@ export function buildPrintHouse(M, opts = {}) {
   const R = PH_ROOF, SA = Math.sin(R.PITCH), CA = Math.cos(R.PITCH), RISE = R.TOP - R.KNEE, SL = RISE / SA, RUN = RISE / Math.tan(R.PITCH);
   // ---- walls with openings, per facade: a facade is a line in plan (p0 -> p1) with an outward normal
   // prof (optional): the wall's top as [[s, y], ...] from s = 0 to the far end, for a wall that follows a roof slope at its ends
+  // how far the building goes in from a point on a facade, along the inward normal: to the first other outline edge it crosses
+  let roomJit = 0;
+  const depthIn = (px, py, n) => { let best = 99; const dx = -n[0], dy = -n[1];
+    for (const E of [MAINE, COREE, SIDEE]) for (const e of E) { const ex = e.p1[0] - e.p0[0], ey = e.p1[1] - e.p0[1], den = dx * ey - dy * ex; if (Math.abs(den) < 1e-9) continue;
+      const qx = e.p0[0] - px, qy = e.p0[1] - py, t = (qx * ey - qy * ex) / den, u = (qx * dy - qy * dx) / den; if (t > 0.4 && u >= -0.01 && u <= 1.01) best = Math.min(best, t); }
+    return best; };
   const facade = (p0, p1, n, openingsAll, yTop, mat, yBase = 0, prof = null) => {
     const topAt = (a, b) => { if (!prof) return yTop; let m = yTop; for (const [sx, y] of prof) if (sx >= a - 0.1 && sx <= b + 0.1) m = Math.min(m, y); return m; };
     const openings = openingsAll.filter(o => o.y0 >= yBase - 0.01 && o.y1 <= topAt(o.a, o.b) + 0.01 - (prof ? 0.06 : 0));
@@ -117,7 +123,13 @@ export function buildPrintHouse(M, opts = {}) {
         if (o.stair) continue;
         const wp = at(c, o.y0 + h / 2, 0); windows.push({ id: o.id, plot: o.plot, floor: o.floor, local: new THREE.Vector3(wp[0], wp[1], -wp[2]), n: [n[0], n[1]], w, h });
         // the lit room behind the glass (same shader as Charter House: lights up when the floor is hovered)
-        const fy = o.floor * FH, rg = roomBox(o.a - 0.5, fy + 0.02, 0.38, o.b + 0.5, fy + FH - 0.28, 3.6, (o.y1 - o.y0) > 2 ? 0 : 1, (o.plot * 7.3) % 1);
+        // kept inside the building: 3.6 m deep stood out through the far wall of the narrow blocks and its CGI showed on blank brick
+        // (Charlie, 7 Dec video: "what the hell is that image... through the back of the wall"); and side by side the windows' rooms
+        // shared their floor, ceiling and back wall planes, which fought each other and flashed as the view moved ("the windows
+        // flash... this doesn't happen in Charter House"): each room is set a few mm off its neighbours'
+        const cxp = p0[0] + dir[0] * c, cyp = p0[1] + dir[1] * c, jj = (roomJit++ % 4) * 0.012;
+        const zb = Math.max(1.0, Math.min(3.6, depthIn(cxp, cyp, n) - 0.5)) + 3 * jj;
+        const fy = o.floor * FH, rg = roomBox(Math.max(o.a - 0.5, Math.min(o.a, 0.45)), fy + 0.035 + jj, 0.38, Math.min(o.b + 0.5, Math.max(o.b, len - 0.45)), fy + FH - 0.28 - jj, zb, (o.y1 - o.y0) > 2 ? 0 : 1, (o.plot * 7.3) % 1);
         const rm = new THREE.Matrix4().makeBasis(new THREE.Vector3(dir[0], 0, -dir[1]), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-n[0], 0, n[1]));
         rm.setPosition(p0[0], 0, -p0[1]); rg.applyMatrix4(rm);
         if (o.floor === NF - 1) { const p = rg.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.min(p.getY(i), Math.max(o.floor * FH + 0.1, phTopY(p.getX(i), -p.getZ(i)) - 0.03))); }   // kept under the mansard
@@ -388,8 +400,29 @@ export function buildPrintHouse(M, opts = {}) {
         // stopped short of each other and the slab ends and the lead showed through as a dark strip (Charlie, 3 Dec round 18 drafts:
         // Apt 39 living, Apt 35 bedrooms). A strip from the one ceiling's edge to the other's closes it (hidden inside a valley).
         const a = slopeAt((i + E.length - 1) % E.length), b = slopeAt(i), v = (f, s, t) => new THREE.Vector3(s, t, -R.TH + 0.002).applyMatrix4(f.Mx);
-        const A0 = v(a, a.len, 0), A1 = v(a, a.sq1, SL), B0 = v(b, 0, 0), B1 = v(b, b.sq0, SL), arr = [];
-        for (const [p, q, r] of [[A0, A1, B1], [A0, B1, B0], [A0, B1, A1], [A0, B0, B1]]) arr.push(...p.toArray(), ...q.toArray(), ...r.toArray());   // both sides
+        const ea = E[(i + E.length - 1) % E.length], cr = ea.d[0] * e.d[1] - ea.d[1] * e.d[0], arr = [];
+        if (cr < -1e-6) {
+          // a valley (an inside corner): each ceiling stops TH*sin(pitch) short of the line where the two ceilings meet, and the old
+          // strip from one slab end to the other cut across the corner behind them, so it showed as a recess or a dark wedge where the
+          // wing meets the main block (Charlie, 7 Dec video: "hole in the roof up here", the slot by the bed wall in Apt 35, the dark
+          // slot at the end of Apt 40's kitchen). Now each ceiling runs on in its own plane to the real valley line, so they meet in a crease.
+          const d0 = R.TH * SA, d1 = RUN + R.TH * SA, h0 = R.KNEE - R.TH * CA, h1 = R.TOP - R.TH * CA;
+          const at = (dl, h) => { const q = isect([ea.p0[0] - ea.n[0] * dl, ea.p0[1] - ea.n[1] * dl], ea.d, [e.p0[0] - e.n[0] * dl, e.p0[1] - e.n[1] * dl], e.d); return new THREE.Vector3(q[0], h, -q[1]); };
+          const w = (f, s, t) => new THREE.Vector3(s, t, -R.TH).applyMatrix4(f.Mx);
+          const Bk = at(d0, h0), Tk = at(d1, h1), A0 = w(a, a.len - 0.03, 0), A1 = w(a, a.sq1 - 0.03, SL), B0 = w(b, 0.03, 0), B1 = w(b, b.sq0 + 0.03, SL);
+          const inA = new THREE.Vector3(-ea.n[0] * SA, -CA, ea.n[1] * SA), inB = new THREE.Vector3(-e.n[0] * SA, -CA, e.n[1] * SA);   // into the room
+          for (const [p, q, r, nIn] of [[A0, A1, Tk, inA], [A0, Tk, Bk, inA], [Bk, Tk, B1, inB], [Bk, B1, B0, inB]]) {
+            const nn = q.clone().sub(p).cross(r.clone().sub(p));
+            if (nn.dot(nIn) >= 0) arr.push(...p.toArray(), ...q.toArray(), ...r.toArray()); else arr.push(...p.toArray(), ...r.toArray(), ...q.toArray());
+          }
+          // the old strip stays too, behind the new crease: it also closes the top of the party wall under the valley (without it
+          // Apts 39 and 40 saw through the party wall into each other: 7 Dec scan)
+          const S0 = v(a, a.len, 0), S1 = v(a, a.sq1, SL), S2 = v(b, 0, 0), S3 = v(b, b.sq0, SL);
+          for (const [p, q, r] of [[S0, S1, S3], [S0, S3, S2], [S0, S3, S1], [S0, S2, S3]]) arr.push(...p.toArray(), ...q.toArray(), ...r.toArray());
+        } else {
+          const A0 = v(a, a.len, 0), A1 = v(a, a.sq1, SL), B0 = v(b, 0, 0), B1 = v(b, b.sq0, SL);
+          for (const [p, q, r] of [[A0, A1, B1], [A0, B1, B0], [A0, B1, A1], [A0, B0, B1]]) arr.push(...p.toArray(), ...q.toArray(), ...r.toArray());   // both sides
+        }
         const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); hg.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(arr.length / 3 * 2).fill(0), 2)); hg.computeVertexNormals(); add('plasterIn', hg);
       }
       if (E[(i + E.length - 1) % E.length].sl && e.sl) {   // lead on the hip (or valley) from the knee to the top
@@ -773,7 +806,7 @@ export function buildPrintHouse(M, opts = {}) {
         // the way across to the end"); the flowers stay along its front
         { let k = 0; for (const bed of OAK) for (let u = bed[0] + 0.3; u <= bed[2] - 0.29; u += 0.42) { const v = (bed[1] + bed[3]) / 2; const [x, z] = B.toWorld(u, v); forest.add(x, z, { h: 0.5, r: 0.28, kind: 'shrub', seed: 5300 + k++, y: y0 + 0.47 }); } }
         for (let k = 0; k < 10; k++) { const u = RB[0] + 0.4 + rr() * (RB[2] - RB[0] - 0.8), v = RB[1] + 0.3 + rr() * 0.4; const [x, z] = B.toWorld(u, v); forest.add(x, z, { h: 0.7, r: 0.35, kind: rr() < 0.5 ? 'grass' : 'shrub', seed: 5500 + k, y: y0 + RH }); }
-        for (const [u, py, v] of pots) { const [x, z] = B.toWorld(u, v); forest.add(x, z, { h: 0.75, r: 0.32, kind: 'shrub', seed: 5700 + Math.round(u * 13 + py * 7), y: y0 + py }); }
+        for (const [u, py, v] of pots) { const [x, z] = B.toWorld(u, v); forest.add(x, z, { h: 0.75, r: 0.32, kind: 'shrub', seed: 5700 + Math.round(u * 13 + py * 7), y: y0 + py, cut: py > 1 }); }
       }
     }
   }
@@ -947,9 +980,51 @@ export function buildSeatonHouse(M, poly, groundAt, opts = {}) {
   const sg = (-dz * nx + dx * nz) > 0 ? 1 : -1;
   const fbox = (k, s0, s1, y0, y1, d0, d1) => { const g = new THREE.BoxGeometry(Math.max(0.005, s1 - s0), Math.max(0.005, y1 - y0), Math.max(0.005, Math.abs(d1 - d0))); g.translate((s0 + s1) / 2, gF + (y0 + y1) / 2, sg * (d0 + d1) / 2); g.applyMatrix4(M4); g.translate(F0[0], 0, F0[1]); add(k, g); };
   // body: the walls up to the eaves (a solid block), then a parapet ring round the roofs
+  // offices behind the big front windows (Charlie, 7 Dec video: "brick wall behind the glass... it should show offices inside"):
+  // the front OD m of the block is hollow, two open-plan office floors with bench desks, screens, chairs, linear pendants and
+  // plants, a white back wall; the rest of the block stays solid
+  const OD = Math.min(4.4, depth * 0.45), dAt = ([x, z]) => -((x - F0[0]) * nx + (z - F0[1]) * nz);
+  const clipD = (Pg, back) => { const out = []; for (let i = 0; i < Pg.length; i++) { const a = Pg[i], b = Pg[(i + 1) % Pg.length], da = dAt(a) - OD, db = dAt(b) - OD, ia = back ? da >= 0 : da <= 0, ib = back ? db >= 0 : db <= 0;
+    if (ia) out.push(a); if (ia !== ib) { const t = da / (da - db); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } return out; };
+  const backP = clipD(poly, true), frontP = clipD(poly, false);
+  const fpt = (sv, y, d) => new THREE.Vector3(sv, gF + y, sg * d).applyMatrix4(M4).add(new THREE.Vector3(F0[0], 0, F0[1]));
   {
-    const sh = new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z)));
+    const sh = new THREE.Shape(backP.map(([x, z]) => new THREE.Vector2(x, -z)));
     const g = new THREE.ExtrudeGeometry(sh, { depth: gF + EV - base, bevelEnabled: false }); g.rotateX(-Math.PI / 2); g.translate(0, base, 0); add('wall', g);
+    const slabZ = (y0, y1, k) => { const gz = new THREE.ExtrudeGeometry(new THREE.Shape(frontP.map(([x, z]) => new THREE.Vector2(x, -z))), { depth: y1 - y0, bevelEnabled: false }); gz.rotateX(-Math.PI / 2); gz.translate(0, y0, 0); add(k, gz); };
+    slabZ(base, gF + 0.13, 'wall'); slabZ(gF + 0.13, gF + 0.15, 'timber');          // the ground floor, oak boards
+    slabZ(gF + 3.6, gF + 3.85, 'white'); slabZ(gF + 3.85, gF + 3.87, 'timber');      // the first floor, hidden behind the stone band
+    slabZ(gF + 7.25, gF + EV, 'white');                                               // the top floor's ceiling, under the roof
+    // the front range's own side walls (its outline less the front and the cut), 0.3 m in from the outside face
+    let fcx = 0, fcz = 0; for (const [x, z] of frontP) { fcx += x; fcz += z; } fcx /= frontP.length; fcz /= frontP.length;
+    for (let i = 0; i < frontP.length; i++) { const a = frontP[i], b = frontP[(i + 1) % frontP.length], la = Math.hypot(b[0] - a[0], b[1] - a[1]); if (la < 0.05) continue;
+      if ((Math.abs(dAt(a)) < 0.05 && Math.abs(dAt(b)) < 0.05) || (Math.abs(dAt(a) - OD) < 0.05 && Math.abs(dAt(b) - OD) < 0.05)) continue;
+      const ux = (b[0] - a[0]) / la, uz = (b[1] - a[1]) / la; let ix = -uz, iz = ux; if ((fcx - a[0]) * ix + (fcz - a[1]) * iz < 0) { ix = -ix; iz = -iz; }
+      const wg = new THREE.BoxGeometry(la + 0.3, gF + EV - base, 0.3); wg.rotateY(-Math.atan2(uz, ux)); wg.translate((a[0] + b[0]) / 2 + ix * 0.15, (base + gF + EV) / 2, (a[1] + b[1]) / 2 + iz * 0.15); add('wall', wg); }
+    { let s0 = 1e9, s1 = -1e9; for (const q of frontP) if (Math.abs(dAt(q) - OD) < 0.05) { const sv = (q[0] - F0[0]) * dx + (q[1] - F0[1]) * dz; s0 = Math.min(s0, sv); s1 = Math.max(s1, sv); }
+      if (s1 > s0) fbox('white', s0, s1, 0.15, 7.25, -OD, -OD + 0.04); }
+    const dz0 = -OD * 0.52, bayO = Math.min(18.2, L - 6.2) / 5;
+    for (const [yF, yC] of [[0.15, 3.6], [3.87, 7.25]]) {
+      for (let i = 0; i < 5; i++) {
+        const c = bayO * (i + 0.5);
+        fbox('white', c - 0.85, c + 0.85, yF + 0.71, yF + 0.74, dz0 - 0.72, dz0 + 0.72);                                   // bench desk for four
+        for (const sx of [-0.8, 0.8]) fbox('steel', c + sx - 0.03, c + sx + 0.03, yF, yF + 0.71, dz0 - 0.66, dz0 + 0.66);
+        for (const sx of [-0.42, 0.42]) for (const sd of [-1, 1]) {
+          fbox('glassDark', c + sx - 0.27, c + sx + 0.27, yF + 0.86, yF + 1.2, dz0 + sd * 0.08 - 0.012, dz0 + sd * 0.08 + 0.012);   // screens back to back
+          fbox('steel', c + sx - 0.02, c + sx + 0.02, yF + 0.74, yF + 0.86, dz0 + sd * 0.08 - 0.01, dz0 + sd * 0.08 + 0.01);
+          const cd = dz0 + sd * 1.02;                                                                                         // task chairs
+          fbox('steel', c + sx - 0.24, c + sx + 0.24, yF + 0.44, yF + 0.52, cd - 0.23, cd + 0.23);
+          fbox('steel', c + sx - 0.23, c + sx + 0.23, yF + 0.55, yF + 1.0, cd + sd * 0.2, cd + sd * 0.26);
+          fbox('steel', c + sx - 0.03, c + sx + 0.03, yF, yF + 0.44, cd - 0.03, cd + 0.03);
+        }
+        fbox('lamp', c - 0.85, c + 0.85, yC - 0.66, yC - 0.62, dz0 - 0.05, dz0 + 0.05);                                    // a linear pendant over each desk
+        for (const sx of [-0.65, 0.65]) fbox('steel', c + sx - 0.006, c + sx + 0.006, yC - 0.62, yC, dz0 - 0.006, dz0 + 0.006);
+        fbox('timber', c - 0.9, c + 0.9, yF + 0.9, yF + 0.93, -OD + 0.04, -OD + 0.36); fbox('timber', c - 0.9, c + 0.9, yF + 1.5, yF + 1.53, -OD + 0.04, -OD + 0.36);   // shelves on the back wall
+      }
+      for (let i = 1; i < 5; i++) { const c = bayO * i;                                                                        // a big plant at each pier
+        fbox('pot', c - 0.22, c + 0.22, yF, yF + 0.5, -0.95, -0.51);
+        for (const [h, r] of [[0.95, 0.36], [1.35, 0.3], [1.65, 0.2]]) { const fg = new THREE.IcosahedronGeometry(r, 1); fg.translate(...fpt(c, yF + h, -0.73).toArray()); add('sedum', fg); } }
+    }
     const ring = new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z)));
     const inset = poly.map(([x, z]) => { const ddx = cx - x, ddz = cz - z, l = Math.hypot(ddx, ddz); return [x + ddx / l * 0.42, z + ddz / l * 0.42]; });
     ring.holes.push(new THREE.Path(inset.map(([x, z]) => new THREE.Vector2(x, -z)).reverse()));
@@ -1204,7 +1279,7 @@ export function buildSeatonHouse(M, poly, groundAt, opts = {}) {
   // the garden side and the far end, as the courtyard CGI: tall windows on the ground floor, long low strips of glazing under
   // the eaves on the first floor, a stone band below the parapet
   for (const [A, Bq] of rest) {
-    const E = edgeFrame(A, Bq); if (E.len < 6) continue;
+    const E = edgeFrame(A, Bq); if (E.len < 2.4) continue;   // the short end gets its windows too (Charlie, 7 Dec video: "no windows on the end of that building")
     const bx = (kk, a, b2, ya, yb, d0, d1) => E.box(kk, a, b2, E.g0 + ya, E.g0 + yb, d0, d1);
     // the garden side as the street front (Charlie, 26 Nov: "the windows aren't like that on the back of the offices... the big
     // square windows on both floors... they reflect the front of the building"): a big nine-pane window in each 3.6 m bay on
@@ -1213,7 +1288,7 @@ export function buildSeatonHouse(M, poly, groundAt, opts = {}) {
     const yo = gF - E.g0, BW = 3.64, nw = Math.max(1, Math.floor((E.len - 0.6) / BW)), pad = (E.len - nw * BW) / 2;
     for (let k = 0; k < nw; k++) {
       const c = pad + (k + 0.5) * BW;
-      for (const [wy0, wy1, hw] of [[0.8, 3.35, 1.42], [4.3, 6.85, 1.36]]) {
+      for (const [wy0, wy1, hw0] of [[0.8, 3.35, 1.42], [4.3, 6.85, 1.36]]) { const hw = Math.min(hw0, (E.len - 1.0) / 2);
         bx('glassDark', c - hw - 0.08, c + hw + 0.08, yo + wy0 - 0.08, yo + wy1 + 0.08, -0.02, 0.005);   // a dark reveal round the frame, so the window sits in the wall
         winFrames({ a: c - hw, b: c + hw, y0: yo + wy0, y1: yo + wy1, grid: [3, 3] }, bx);
         bx('white', c - hw - 0.12, c + hw + 0.12, yo + wy0 - 0.14, yo + wy0, 0, 0.16);

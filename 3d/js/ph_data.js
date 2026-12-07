@@ -101,15 +101,27 @@ export const PH_ROOF = {
     : ring([[C.u0, sideN(C.u0)[1]], [C.u0, C.v1], [0, C.v1], [0, P.D], [C.u1, P.D], sd(S.S, 0)], [1, 0, 0, 0, 0, 0]);
   PH_ROOF.side = ring([sd(0, S.T), sd(0, 0), sd(S.S, 0), sd(S.S, S.T)], [1, 0, 0, 1]);
   for (const [k, edges] of [['main', PH_ROOF.main], ['core', PH_ROOF.core], ['side', PH_ROOF.side]])
-    edges.forEach(([p0, p1, sl], i) => { if (sl) { const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), d = [(p1[0] - p0[0]) / len, (p1[1] - p0[1]) / len]; PH_ROOF.faces.push({ id: k + i, block: k, p0, p1, n: [d[1], -d[0]], len, d }); } });
+    edges.forEach(([p0, p1, sl], i) => { if (sl) { const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), d = [(p1[0] - p0[0]) / len, (p1[1] - p0[1]) / len];
+      // where the face's slope reaches at each end, per metre in from the eaves: at a hip (a convex corner) it stops at the hip line, at
+      // a valley (a concave corner) it runs on past the corner to the valley line; at a wall rising to the roof, it stops at the wall
+      const dir = ([a, b]) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+      const pe = edges[(i + edges.length - 1) % edges.length], ne = edges[(i + 1) % edges.length];
+      const kEnd = (da, db) => { const cr = da[0] * db[1] - da[1] * db[0], dt = da[0] * db[0] + da[1] * db[1], h = Math.tan(Math.abs(Math.atan2(cr, dt)) / 2); return cr > 0 ? -h : h; };
+      const k0 = pe[2] ? kEnd(dir(pe), d) : null, k1 = ne[2] ? kEnd(d, dir(ne)) : null;
+      PH_ROOF.faces.push({ id: k + i, block: k, p0, p1, n: [d[1], -d[0]], len, d, k0, k1 }); } });
 }
 // the highest point inside a top-floor flat at plan (u, v): the flat ceiling, or the underside of the slope near a façade
 export function phTopY(u, v) {
   const R = PH_ROOF, tn = Math.tan(R.PITCH), inset = R.TH / Math.sin(R.PITCH);
   let y = R.CEIL;
   for (const f of R.faces) {
-    const s = (u - f.p0[0]) * f.d[0] + (v - f.p0[1]) * f.d[1]; if (s < -0.4 || s > f.len + 0.4) continue;
+    const s = (u - f.p0[0]) * f.d[0] + (v - f.p0[1]) * f.d[1];
     const L = -((u - f.p0[0]) * f.n[0] + (v - f.p0[1]) * f.n[1]); if (L < -0.5 || L > 4) continue;
+    // a face counts only over the part of the plan it really roofs (Charlie, 7 Dec video: holes by the valleys where the wing meets the
+    // main block): at a valley the next face's slope is the roof past the valley line, so taking the lower of the two there cut the
+    // walls and the party wall under the valley far too low and left gaps up to the ceiling
+    const Lp = Math.max(0, L), lo = f.k0 == null ? -0.4 : -f.k0 * Lp - 0.05, hi = f.k1 == null ? f.len + 0.4 : f.len + f.k1 * Lp + 0.05;
+    if (s < lo || s > hi) continue;
     y = Math.min(y, R.KNEE + (L - inset) * tn);
   }
   return y;

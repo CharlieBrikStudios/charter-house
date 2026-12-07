@@ -4,10 +4,10 @@
 // Built in the Print House model's plan frame (x = u, z = -v), so the group sits inside the model's transform.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CUT } from './materials.js?v=1796420000';
-import { plankTexture, weaveTexture, tileTexture, finishUV, rugLuxTexture, rugCreamTexture } from './finishes.js?v=1796420000';
-import { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, rug, pot, media, leverHandle, pedestalTable, tubChair } from './furniture.js?v=1796420000';
-import { phTopY, phSide, PH_SIDE, PH_PLAN, PH_ROOF } from './ph_data.js?v=1796420000';
+import { CUT } from './materials.js?v=1796440000';
+import { plankTexture, weaveTexture, tileTexture, finishUV, rugLuxTexture, rugCreamTexture } from './finishes.js?v=1796440000';
+import { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, rug, pot, media, leverHandle, pedestalTable, tubChair } from './furniture.js?v=1796440000';
+import { phTopY, phSide, PH_SIDE, PH_PLAN, PH_ROOF } from './ph_data.js?v=1796440000';
 
 // which side of each main-block slot its kitchen runs along (kitchens pair back to back across the party walls)
 const KSIDE = { 2: 0, 3: 1, 4: 0, 5: 1, 6: 0, 7: 1 };
@@ -20,7 +20,7 @@ const TYPES = {
     // (the cupboard (UT/ST, ID-1B-03) fills only the hall side under the shower room; beside it, on the party wall side, the bedroom
     // has a recess with a built-in wardrobe, as every floor's plan (A817_C_201B-213B). The wardrobe was left out and the cupboard ran
     // the full width, so the walk round did not match the plans: Charlie, 7 Dec, top-floor 1Bs)
-    walls: [[4.95, 1.1, 5.05, 3.8], [5.0, 1.05, 5.5, 1.15], [6.3, 1.05, 7.2, 1.15], [6.45, 1.1, 6.55, 3.8], [7.15, 1.1, 7.25, 2.85],
+    walls: [[4.95, 1.1, 5.05, 3.8], [4.95, 1.05, 5.5, 1.15], [6.3, 1.05, 7.2, 1.15], [6.45, 1.1, 6.55, 3.8], [7.15, 1.1, 7.25, 2.85],
       [6.55, 2.75, 7.25, 2.85], [7.2, 1.05, 7.45, 1.15], [8.25, 1.05, 10.2, 1.15]],
     tile: [[5.05, 1.15, 6.45, 3.8], [6.55, 1.15, 7.15, 2.75]], carpet: [[7.25, 1.15, 10.2, 3.8], [6.55, 2.85, 7.25, 3.8]],
     wardrobe: { at: [6.81, 3.295], face: [1, 0], len: 0.86 },
@@ -40,7 +40,7 @@ const TYPES = {
     floors: [[0.02, 0.02, 8.5, 3.9], [8.5, 0.02, 11.55, 3.9], [0.02, 3.9, 6.12, 7.9], [2.62, 7.9, 6.12, 9.92]],
     walls: [[0.35, 3.85, 2.25, 3.95], [3.1, 3.85, 5.3, 3.95], [6.05, 3.85, 11.4, 3.95], [3.1, 3.95, 3.2, 7.6], [2.9, 7.52, 3.2, 7.98],
       [3.2, 5.05, 4.25, 5.15], [5.05, 5.05, 5.3, 5.15], [5.2, 3.95, 5.3, 5.15], [6.05, 3.95, 6.15, 9.95],
-      [8.45, 2.0, 8.55, 3.85], [8.55, 1.9, 9.3, 2.0], [10.1, 1.9, 11.4, 2.0], [5.83, 5.15, 6.05, 7.93]],
+      [8.45, 2.0, 8.55, 3.85], [8.55, 1.9, 9.3, 2.0], [10.1, 1.9, 11.4, 2.0], [5.824, 5.15, 6.05, 7.93]],
     tile: [[8.55, 2.0, 11.2, 3.85], [3.2, 3.95, 5.2, 5.05]], carpet: [[0.35, 3.95, 3.1, 7.63], [3.2, 5.15, 6.05, 9.64], [2.88, 7.98, 3.26, 9.64]],   // to the walls' real inside faces (60 mm under them): the beds stand against them
     bath: { r: [8.55, 2.0, 11.2, 3.85], shower: 'L1' }, bath2: { r: [3.2, 3.95, 5.2, 5.05], shower: 'W0' },
     kitchen: [3.6, 7.7], dining: [6.7, 2.45], sofa: { at: [1.3, 3.36], face: [0, -1], len: 1.8, back: 0.46 }, coffee: [1.3, 2.3], rug: [1.3, 2.4, 1.9, 1.7], tv: [0.45, 2.15], tvOn: true,
@@ -193,6 +193,17 @@ export function buildPHFitout(units, F, FH, FM) {
       const hit = T.beds.some(b => { const hw = b.w / 2 + 0.08, hl = 1.06, r = b.face[1] ? [b.at[0] - hw / sL, b.at[1] - hl / sW, b.at[0] + hw / sL, b.at[1] + hl / sW] : [b.at[0] - hl / sL, b.at[1] - hw / sW, b.at[0] + hl / sL, b.at[1] + hw / sW];
         return !(r[2] <= zone[0] || r[0] >= zone[2] || r[3] <= zone[1] || r[1] >= zone[3]); });
       if (hit) T.wardrobe = null; }
+    // a wardrobe stands tight to the wall at its nearer end: a 0.35 m slot beside it showed a stub of panelling and a dark corner
+    // (Charlie, 7 Dec video, Apt 35 bedroom 2: "the wardrobe should be all the way to the right hand side")
+    if (T.wardrobe) { const wa = T.wardrobe, aL = !!wa.face[1], s1 = aL ? sL : sW, c1 = aL ? wa.at[0] : wa.at[1], c2 = aL ? wa.at[1] : wa.at[0], hl = wa.len / 2 / s1;
+      const OUT0 = { '1B': [[0.31, 0.06, 9.89, 3.74]], '1A': [[0.34, 0.34, 9.26, 4.24]], '1C': [[0.39, 0.06, 9.81, 4.86]], '2A': [[0.35, 0.06, 11.22, 7.57], [2.94, 7.57, 5.83, 9.6]] }[u.type] || [];
+      const across = (r) => aL ? (c2 > r[1] && c2 < r[3]) : (c2 > r[0] && c2 < r[2]);
+      const lo = [], hi = [];
+      for (const r of T.walls) if (across(r)) { const p0 = aL ? r[0] : r[1], p1 = aL ? r[2] : r[3]; if (p1 <= c1 - hl + 0.02) lo.push(p1); if (p0 >= c1 + hl - 0.02) hi.push(p0); }
+      for (const r of OUT0) if (across(r)) { const p0 = aL ? r[0] : r[1], p1 = aL ? r[2] : r[3]; if (p0 <= c1 - hl + 0.02) lo.push(p0); if (p1 >= c1 + hl - 0.02) hi.push(p1); }
+      const gl = lo.length ? (c1 - hl - Math.max(...lo)) * s1 : 9, gh = hi.length ? (Math.min(...hi) - c1 - hl) * s1 : 9;
+      const g = Math.min(gl, gh);
+      if (g > 0.015 && g < 0.55) { const nc = gl <= gh ? Math.max(...lo) + hl + 0.006 / s1 : Math.min(...hi) - hl - 0.006 / s1; T.wardrobe = { ...wa, at: aL ? [nc, wa.at[1]] : [wa.at[0], nc] }; } }
     const box = (L0, W0, L1, W1, ya, yb, k, toKit = false) => {   // toKit: into the furniture's own meshes (its materials), not the fit-out's
       const [ax, az] = X(L0, W0), [bx, bz] = X(L1, W1);
       const sx = Math.max(0.01, Math.abs(bx - ax)), sz = Math.max(0.01, Math.abs(bz - az));
@@ -205,6 +216,10 @@ export function buildPHFitout(units, F, FH, FM) {
     const at = (L, W, face) => { const [x, z] = X(L, W); K.at(x, y0, z, D(face[0], face[1])); };
     const piece = (t, L, W, face, o = {}) => { const [x, z] = X(L, W), [fx, fz] = D(face[0], face[1]); pcs.push({ t, x, y: y0, z, fx, fz, plot: u.plot, ...o }); };
     const ceilAt = (L, W) => { if (TOP) { const [pu, pv] = P(L, W); return topAt(pu, pv) - 0.02; } return y0 + FH - 0.3; };
+    // the highest ceiling along a wall run: a brick or sage wall under the mansard went only to the ceiling at its middle, so where the
+    // ceiling rises past that it stopped short with white wall above (Charlie, 7 Dec video, Apt 35: "the brickwork just stops and goes
+    // white... it should be all the way across"); boxes under the mansard are cut to the slope anyway
+    const ceilMax = (alongL, fixed, a, b) => { let m = -1e9; for (let k = 0; k <= 12; k++) { const c = a + (b - a) * k / 12; m = Math.max(m, alongL ? ceilAt(c, fixed) : ceilAt(fixed, c)); } return TOP ? m + 0.04 : m; };
     // a large framed canvas (Apt 24) on a wall face: along L at W = fixed (or along W at L = fixed), standing out towards f
     const canvasArt = (alongL, fixed, f, c, w, seed) => {
       const yc0 = Math.min(...[-w / 2, 0, w / 2].map(d => alongL ? ceilAt(c + d, fixed) : ceilAt(fixed, c + d))), room = yc0 - 0.15 - (y0 + 1.0);   // clear of a sofa back (0.86 m)
@@ -266,8 +281,10 @@ export function buildPHFitout(units, F, FH, FM) {
       { const kc = (ka + kb) / 2, hl = len / (2 * sL); box(kc - hl, w0 + 0.004, kc + hl, w0 + 0.014, y0 + 0.905, y0 + 1.495, 'metro'); }
       // where the run stops against a wall, a plain filler from the run's end into that wall: under the mansard the knee wall's face
       // stands a few cm off the run's end, and the party wall's brick showed in the slot (Apt 40, 4 Dec drafts; Apt 8's "hole")
-      if (T.kStart != null) box(ka - 0.12, w0 - 0.02, ka + 0.002, w0 + 0.62 / sW, y0, TOP ? y0 + FH : y0 + FH - 0.3, 'wall');
-      if (T.kEnd != null) box(kb - 0.002, w0 - 0.02, kb + 0.12, w0 + 0.62 / sW, y0, TOP ? y0 + FH : y0 + FH - 0.3, 'wall');
+      // (in the kitchen's own colour, as the run's end panel, up to the wall units' top: in wall paint it stood a centimetre proud of
+      // the wall to the ceiling and drew a line up the wall: Apts 36 to 39, 7 Dec scan)
+      if (T.kStart != null) box(ka - 0.12, w0 - 0.02, ka + 0.002, w0 + 0.62 / sW, y0, TOP ? y0 + FH - 0.116 : y0 + FH - 0.3, 'greigeK', true);
+      if (T.kEnd != null) box(kb - 0.002, w0 - 0.02, kb + 0.12, w0 + 0.62 / sW, y0, TOP ? y0 + FH - 0.116 : y0 + FH - 0.3, 'greigeK', true);
     }
     // dining for two, living
     if (T.diningR) {   // a walnut table for four with cream boucle chairs (Apt 24)
@@ -304,10 +321,13 @@ export function buildPHFitout(units, F, FH, FM) {
     const faceBox = (alongL, fixed, f, a, b, d0, d1, ya, yb, k) => alongL ? box(a, fixed + f * d0 / sW, b, fixed + f * d1 / sW, ya, yb, k) : box(fixed + f * d0 / sL, a, fixed + f * d1 / sL, b, ya, yb, k);
     const headSpans = T.beds.map((bd, i) => ({ alongL: !!bd.face[1], fixed: bd.face[1] ? bd.at[1] - bd.face[1] * 1.105 / sW : bd.at[0] - bd.face[0] * 1.105 / sL, c: bd.face[1] ? bd.at[0] : bd.at[1], f: bd.face[1] || bd.face[0], i }));
     const panelRun = (alongL, fixed, f, a, b, o = {}) => {
-      if (b - a < 0.3) return;
+      if (b - a < 0.06) return;
+      // a short strip of wall (beside a wardrobe or a door) gets the skirting only: a 0.3 m stub of panelling read as a box stuck on the
+      // wall (Charlie, 7 Dec video, Apt 35 bedroom 2: "weird little thing sticking out the wall")
+      if (b - a < 0.5 && !o.up) { faceBox(alongL, fixed, f, a, b, -0.02, 0.026, y0, y0 + 0.19, o.trim || 'trim'); faceBox(alongL, fixed, f, a, b, -0.02, 0.034, y0 + 0.17, y0 + 0.2, o.trim || 'trim'); return; }
       const lo = o.lo || 'panelLo', tr = o.trim || 'trim';
       faceBox(alongL, fixed, f, a, b, -0.025, 0.006, y0, y0 + 0.98, lo);
-      if (o.up) faceBox(alongL, fixed, f, a, b, -0.025, 0.006, y0 + 0.98, alongL ? ceilAt((a + b) / 2, fixed) : ceilAt(fixed, (a + b) / 2), o.up);
+      if (o.up) faceBox(alongL, fixed, f, a, b, -0.025, 0.006, y0 + 0.98, ceilMax(alongL, fixed, a, b), o.up);
       faceBox(alongL, fixed, f, a, b, -0.02, 0.026, y0, y0 + 0.19, tr); faceBox(alongL, fixed, f, a, b, -0.02, 0.034, y0 + 0.17, y0 + 0.2, tr);
       faceBox(alongL, fixed, f, a, b, -0.02, 0.04, y0 + 0.92, y0 + 0.98, tr);
       const len = b - a, nP = Math.max(1, Math.round(len / 0.72)), pw = len / nP, t = 0.035;
@@ -363,7 +383,7 @@ export function buildPHFitout(units, F, FH, FM) {
       if (wet.some(q => inRect(mid[0], mid[1], q))) continue;
       const h = headSpans.find(q => q.alongL === r.alongL && Math.abs(q.fixed - r.fixed) < 0.15 && q.f === r.f && q.c > r.a - 0.05 && q.c < r.b + 0.05);
       if (h) { headDone.add(h.i);
-        if (h.i === 0) { const yc = r.alongL ? ceilAt((r.a + r.b) / 2, r.fixed) : ceilAt(r.fixed, (r.a + r.b) / 2); faceBox(r.alongL, r.fixed, r.f, r.a, r.b, -0.01, 0.03, y0, yc, 'brickW'); }
+        if (h.i === 0) faceBox(r.alongL, r.fixed, r.f, r.a, r.b, -0.01, 0.03, y0, ceilMax(r.alongL, r.fixed, r.a, r.b), 'brickW');
         else { panelRun(r.alongL, r.fixed, r.f, r.a, r.b, { lo: 'sageW', trim: 'sageW', up: 'sageW', noCornice: true }); cornice(r, r.a, r.b, 'sageW'); }
         continue; }
       const top = minus([[r.a, r.b]], kRect, r);
