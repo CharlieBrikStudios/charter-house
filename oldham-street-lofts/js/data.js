@@ -34,7 +34,7 @@ export const STATUS = {
   'Available': { key: 'available', label: 'Available', color: '#f4d79a' },
   'Reserved': { key: 'reserved', label: 'Reserved', color: '#e3342b' },
   'In Legals': { key: 'legals', label: 'Sale agreed', color: '#9a8f86' },
-  'Sold': { key: 'sold', label: 'Sold', color: '#e3242b' },
+  'Sold': { key: 'sold', label: 'Reserved', color: '#e3242b' },   // shown as Reserved on every unit (Charlie, 8 Dec)
 };
 
 // Churchgate pavement level along Charter House, metres relative to the ground floor (61.77 m AOD), x = metres along

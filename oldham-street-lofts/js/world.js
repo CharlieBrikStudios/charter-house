@@ -3,8 +3,8 @@
 // Terrain heights are estimates relative to Charter House's ground floor (61.77 m AOD).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CG_PAVE, HV_PAVE } from './data.js?v=1796470000';
-import { buildShopfronts } from './shopfronts.js?v=1796470000';
+import { CG_PAVE, HV_PAVE } from './data.js?v=1796480000';
+import { buildShopfronts } from './shopfronts.js?v=1796480000';
 
 // ------------------------------------------------------------------ terrain
 let TER = null, TH = null, TH_RAW = null;
@@ -697,8 +697,14 @@ export function buildWorld(W, M, base, forest, opts = {}) {
     const p = g.attributes.position, uv = g.attributes.uv;
     const span = (nx - 1) * T.cell;
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, groundAt(x, z) - 0.035); uv.setXY(i, (x - T.x0) / span, (z - T.z0) / span); }
+    // each 4 m cell split along its lower diagonal, so the ground never rises above the smooth (bilinear) level the streets are laid
+    // on: split the other way it came up through the tarmac in pale wedges where the ground bends (Charlie, 8 Dec video, Market Place)
+    { const ix = g.index, gx = nx; let k = 0; const Y = (q) => p.getY(q);
+      for (let iz = 0; iz < nz - 1; iz++) for (let ixx = 0; ixx < nx - 1; ixx++) { const a = ixx + gx * iz, b = ixx + gx * (iz + 1), c = ixx + 1 + gx * (iz + 1), d = ixx + 1 + gx * iz;
+        const tri = Y(b) + Y(d) <= Y(a) + Y(c) ? [a, b, d, b, c, d] : [a, b, c, a, c, d]; for (const q of tri) ix.setX(k++, q); }
+      ix.needsUpdate = true; }
     g.computeVertexNormals();
-    const splat = tex(base + (opts.splat || 'world_splat.png?v=1796470000'), { srgb: false, wrap: false });
+    const splat = tex(base + (opts.splat || 'world_splat.png?v=1796480000'), { srgb: false, wrap: false });
     splat.flipY = true;
     const mat = new THREE.MeshStandardMaterial({ map: M.paving.map, normalMap: M.paving.normalMap, roughness: 0.92, color: '#e6e0d8' });
     mat.onBeforeCompile = (sh) => {

@@ -1,9 +1,9 @@
 // Which development this page sells: Charter House (default) or The Print House (window.__SITE = 'ph', set by the print-house/3d page).
 // Everything the selector shows (units, floors, prices, copy) comes through here, so one engine serves both.
-import * as CHD from './data.js?v=1796470000';
-import { PH_SITE, PH_FLOORS, PH_UNITS, PH_FH } from './ph_data.js?v=1796470000';
-import { OSL_SITE, OSL_FLOORS, OSL_UNITS, OSL_FH } from './osl_data.js?v=1796470000';
-import { UBL_SITE, UBL_FLOORS, UBL_UNITS, UBL_FH } from './ubl_data.js?v=1796470000';
+import * as CHD from './data.js?v=1796480000';
+import { PH_SITE, PH_FLOORS, PH_UNITS, PH_FH } from './ph_data.js?v=1796480000';
+import { OSL_SITE, OSL_FLOORS, OSL_UNITS, OSL_FH } from './osl_data.js?v=1796480000';
+import { UBL_SITE, UBL_FLOORS, UBL_UNITS, UBL_FH } from './ubl_data.js?v=1796480000';
 
 export const IS_PH = typeof window !== 'undefined' && window.__SITE === 'ph';   // the Print House edition lives on its own link (print-house/3d) from 18 Nov; ?site=ph no longer opens it here
 // Oldham Street Lofts, Hyde (window.__SITE = 'osl' or ?site=osl): a different town, built in the same plan-frame way as The Print House
@@ -18,10 +18,10 @@ export const SITE = IS_UBL ? UBL_SITE : IS_OSL ? OSL_SITE : IS_PH ? PH_SITE : CH
 export const FLOOR_H = IS_UBL ? UBL_FH : IS_OSL ? OSL_FH : IS_PH ? PH_FH : CHD.FLOOR_H;
 export const STATUS = {
   ...CHD.STATUS,
-  'Exchanged': { key: 'sold', label: 'Sold', color: '#e3242b' },
-  'Complete': { key: 'sold', label: 'Sold', color: '#e3242b' },
+  'Exchanged': { key: 'sold', label: 'Reserved', color: '#e3242b' },   // every sold unit reads Reserved (Charlie, 8 Dec: "on all models, where it says sold on each unit, use the word reserved instead")
+  'Complete': { key: 'sold', label: 'Reserved', color: '#e3242b' },
   // the Print House shows a sale agreed as sold too (Charlie, 8 Dec: "why these say sale agreed and some of them say sold... just say sold")
-  ...(IS_PH ? { 'In Legals': { key: 'sold', label: 'Sold', color: '#e3242b' } } : {}),
+  ...(IS_PH ? { 'In Legals': { key: 'sold', label: 'Reserved', color: '#e3242b' } } : {}),
 };
 export const INTERIORS = CHD.INTERIORS;
 export const SUN = PLANF ? {} : CHD.SUN;

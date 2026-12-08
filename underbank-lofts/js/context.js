@@ -4,9 +4,9 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { boxGeom, boxUV } from './building.js?v=1796470000';
-import { groundAt, letteringTexture } from './world.js?v=1796470000';
-import { makeFlora } from './flora.js?v=1796470000';
+import { boxGeom, boxUV } from './building.js?v=1796480000';
+import { groundAt, letteringTexture } from './world.js?v=1796480000';
+import { makeFlora } from './flora.js?v=1796480000';
 // split a flat shape into a fine even mesh (no edge longer than about L), so it can follow sloping ground: Churchgate climbs
 // past the play park, and a four-corner quad would cut through the slope and the grass under it would vanish into the
 // terrain. Every triangle is cut into the same n x n pattern, so shared edges split at the same points (no cracks).
@@ -382,17 +382,28 @@ export function buildContext(M, forest, { lampHeads = [], festoon = [] } = {}) {
     const p0 = C.getPointAt(0), tg0 = C.getTangentAt(0), R0 = 6.0, cx = p0.x - tg0.x * 1.5, cz = p0.z - tg0.z * 1.5, base = Math.atan2(tg0.z, tg0.x);
     const aJ = Math.asin(Math.min(0.99, CW / R0)), A = (f) => base + aJ + (Math.PI * 2 - 2 * aJ) * f;   // from the north road edge round the far side to the south one
     const yardBox = (x, z) => x > p0.x + 0.5 && Math.abs(z - p0.z) > CW + 2.7;   // keep the outer paving off the churchyard and the pavements beside the road
-    { const g = new THREE.CircleGeometry(R0 + 0.02, 72); g.rotateX(-Math.PI / 2); g.translate(cx, 0, cz); const q = g.attributes.position;
-      for (let i = 0; i < q.count; i++) q.setY(i, groundY(q.getX(i), q.getZ(i)) + 0.03);
+    // the tarmac as a fine polar mesh (rings every half metre), so it follows the ground: a fan from the centre to the rim spanned
+    // 6 m and the ground came up through it in pale wedges (Charlie, 8 Dec video, Market Place: "this bit over here")
+    { const g = new THREE.RingGeometry(0.001, R0 + 0.02, 72, 13); g.rotateX(-Math.PI / 2); g.translate(cx, 0, cz); const q = g.attributes.position;
+      for (let i = 0; i < q.count; i++) q.setY(i, groundY(q.getX(i), q.getZ(i)) + 0.04);
       const uv = new Float32Array(q.count * 2); for (let i = 0; i < q.count; i++) { uv[2 * i] = q.getX(i) / 8; uv[2 * i + 1] = q.getZ(i) / 8; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.computeVertexNormals(); B.add('asphalt', g); }
     const N = 80, outer = [], inner = [];
     for (let i = 0; i <= N; i++) { const a = A(i / N); outer.push([cx + Math.cos(a) * R0, cz + Math.sin(a) * R0]); inner.push([cx + Math.cos(a) * (R0 + 0.15), cz + Math.sin(a) * (R0 + 0.15)]); }
     B.add('kerb', kerbStrip(outer, inner));
     // the paving ring: level at kerb height for 4 m, then down to the square over the last metre
-    const rings = [[R0 + 0.14, 0.14], [R0 + 4.0, 0.14], [R0 + 5.0, 0.02]], pos = [], uv = [], idx = [];
+    // (rows every metre, so it lies on the ground between them, then down past the square's surface so its outer edge goes under
+    // the ground: its edge stood above the square on a dark slot, a lip — Charlie, 8 Dec video)
+    const rings = [[R0 + 0.14, 0.14], [R0 + 1, 0.14], [R0 + 2, 0.14], [R0 + 3, 0.14], [R0 + 4.0, 0.13], [R0 + 5.0, 0.06], [R0 + 5.4, -0.1]], NRg = rings.length, pos = [], uv = [], idx = [];
     for (let i = 0; i <= N; i++) { const a = A(i / N);
-      for (const [r0, yy] of rings) { let r = r0; while (r > R0 + 0.3 && yardBox(cx + Math.cos(a) * r, cz + Math.sin(a) * r)) r -= 0.2; const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; pos.push(x, groundY(x, z) + yy, z); uv.push(x / 2.4, z / 2.4); }
-      if (i < N) for (let j = 0; j < rings.length - 1; j++) { const a0 = i * 3 + j; idx.push(a0, a0 + 3, a0 + 1, a0 + 1, a0 + 3, a0 + 4); } }
+      // where the churchyard side pulls the ring in, it stays level at kerb height to its edge: squeezed, the last metre's drop
+      // stood up as a step and wedge at the end of the tarmac (Charlie, 8 Dec video, Market Place: "that lip and this bit over here")
+      // over the churchyard side it now dips under the ground instead of being pulled in short: pulled in, its full-width part ended
+      // in a straight raised edge, a lip over a dark slot (Charlie, 8 Dec video: "that lip")
+      // (now each angle's rows are squeezed into the room it has before the churchyard, so the ring always ends in its slope down
+      // under the ground: no lip, no dark slot, and the lawn's edge stays clean)
+      const rIn = rings[0][0], rOut = rings[NRg - 1][0]; let rMax = rOut; for (let r = R0 + 0.3; r <= rOut; r += 0.1) if (yardBox(cx + Math.cos(a) * r, cz + Math.sin(a) * r)) { rMax = Math.max(R0 + 1.8, r - 0.1); break; }   // at least 1.6 m to ease down: a steep edge read as a ledge
+      for (const [r0, yy] of rings) { const r = rIn + (r0 - rIn) * (rMax - rIn) / (rOut - rIn), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; pos.push(x, groundY(x, z) + yy, z); uv.push(x / 2.4, z / 2.4); }
+      if (i < N) for (let j = 0; j < NRg - 1; j++) { const a0 = i * NRg + j; idx.push(a0, a0 + NRg, a0 + 1, a0 + 1, a0 + NRg, a0 + NRg + 1); } }
     const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); pg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); pg.setIndex(idx); pg.computeVertexNormals();
     if (pg.attributes.normal.getY(0) < 0) { for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; } pg.setIndex(idx); pg.computeVertexNormals(); }
     B.add('paving', pg);

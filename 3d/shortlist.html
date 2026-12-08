@@ -58,7 +58,7 @@ C.innerHTML = list.length ? list.map(u => {
   const s = STATUS[u.status] || STATUS.Available, sold = s.key === 'sold', rent = rentFor(u, false).pcm;
   return `<article class="card"><span class="lbl">${FLOORS[u.floor].name} · ${u.beds} bedroom${u.beds > 1 ? 's' : ''}</span><h2>Plot ${u.plot}</h2><div class="sub">Apartment ${u.apt} · ${u.sqft} sq ft</div>
     <img src="assets/plans/unit${u.plot}.jpg" alt="Floor plan of plot ${u.plot}" loading="lazy">
-    <div><span class="price${sold ? ' sold' : ''}">${sold ? 'Sold' : fmtGBP(u.price)}</span><span class="st ${s.key}">${s.label}</span></div>
+    <div><span class="price${sold ? ' sold' : ''}">${sold ? 'Reserved' : fmtGBP(u.price)}</span><span class="st ${s.key}">${s.label}</span></div>
     <div class="kv"><div><span>Forecast rent</span><b>${fmtGBP(rent)} pcm</b></div><div><span>Gross yield</span><b>${sold ? 'n/a' : (rent * 12 / u.price * 100).toFixed(1) + '%'}</b></div>
       <div><span>Service charge</span><b>£${SITE.serviceCharge.toFixed(2)}/sq ft</b></div><div><span>Completion</span><b>${SITE.completion}</b></div></div>
     <p class="view">${u.view}. ${u.note}.</p>

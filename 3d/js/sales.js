@@ -302,7 +302,7 @@ export function ublPitch(u) {
       'Open-plan kitchen, living and dining across the roof, a double bedroom under the eaves and a shower room.',
       '£205,000 · ready to move into in Q1 2027.'];
   } else {
-    p.head = 'Sold.'; p.points = ['Only Plot 13 remains at Underbank Lofts.'];
+    p.head = 'Reserved.'; p.points = ['Only Plot 13 remains at Underbank Lofts.'];
   }
   return p;
 }

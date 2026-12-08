@@ -1,8 +1,8 @@
 // Call mode (built 15 Nov 2026; live on the Charter House link from 18 Nov, started from the phone button by Home).
 // Charlie's stops on one key, proof billboards, the protected council land, the bollards, a see-through St Mary's Gate,
 // the one bed vs two bed compare, an honest live line and the after-call shortlist link. Nothing here changes the live page.
-import { UNITS, SITE, STATUS, FLOORS, fmtGBP } from './site.js?v=1796470000';
-import { rentFor, PICKS } from './sales.js?v=1796470000';
+import { UNITS, SITE, STATUS, FLOORS, fmtGBP } from './site.js?v=1796480000';
+import { rentFor, PICKS } from './sales.js?v=1796480000';
 
 const BASE = 'assets/';
 const $ = (s, r = document) => r.querySelector(s);
@@ -572,7 +572,7 @@ function colHTML(u, side) {
   const opts = UNITS.slice().sort((a, b) => a.beds - b.beds || a.plot - b.plot).map(x => `<option value="${x.plot}" ${x.plot === u.plot ? 'selected' : ''}>Plot ${x.plot} · ${x.beds} bed · ${x.sqft} sq ft · ${(STATUS[x.status] || STATUS.Available).label}</option>`).join('');
   return `<div class="cm-col" data-side="${side}"><select aria-label="Choose an apartment">${opts}</select>
     <img src="${BASE}plans/unit${u.plot}.jpg" alt="Floor plan of plot ${u.plot}">
-    <div><span class="pr${sold ? ' sold' : ''}">${sold ? 'Sold' : fmtGBP(u.price)}</span><span class="cm-st ${s.key}">${s.label}</span></div>
+    <div><span class="pr${sold ? ' sold' : ''}">${sold ? 'Reserved' : fmtGBP(u.price)}</span><span class="cm-st ${s.key}">${s.label}</span></div>
     <div class="cm-kv"><div><span>Forecast rent</span><b>${fmtGBP(rentOf(u))} pcm</b></div><div><span>Gross yield</span><b>${sold ? 'n/a' : yieldOf(u) + '%'}</b></div><div><span>Size</span><b>${u.sqft} sq ft</b></div><div><span>Floor</span><b>${FLOORS[u.floor].name}</b></div></div>
     <p class="vw">${u.view}. ${u.note}.</p>
     <div class="acts"><button class="main" type="button" data-a="go">Show it on the model</button><button type="button" data-a="view">View from the window</button></div></div>`;
