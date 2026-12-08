@@ -2144,7 +2144,9 @@ function buildAllPins() {
 .upin.sold i{width:5px;height:5px;background:#ff6b6b}`; document.head.appendChild(css); }
   const ws = CH.windows || [];
   for (const u of UNITS) {
-    const mine = ws.filter(w => w.plot === u.plot && w.pos && w.normal && !w.roof);
+    // roof windows count too, by the way their slope faces: the top-floor flats facing St Joseph's have only Veluxes on that side,
+    // and Show all left them with no pin from there (Charlie, 8 Dec video: "it doesn't show the Veluxes with the price")
+    const mine = ws.filter(w => w.plot === u.plot && w.pos && w.normal && Math.hypot(w.normal.x, w.normal.z) > 0.2);
     if (!mine.length) continue;
     const groups = [];
     for (const w of mine) { const n = tmpV.set(w.normal.x, 0, w.normal.z).normalize().clone(); let g = groups.find(q => q.n.dot(n) > 0.8); if (!g) { g = { n, p: new THREE.Vector3(), k: 0 }; groups.push(g); } g.p.add(w.pos); g.k++; }

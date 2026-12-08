@@ -476,6 +476,64 @@ function stainedGlass() {
   STAINED = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.32, roughness: 0.25, metalness: 0.1, side: THREE.DoubleSide }); STAINED.name = 'stj_stainedWindows';
   return STAINED;
 }
+// stained glass mapped 0..1 over each piece's own outline, so the whole design shows in the model and in the 360 renders: a
+// lancet (a coloured border, pale quarries, a medallion) and a six-foiled roundel for the tracery heads (Charlie, 8 Dec video)
+let STAINED_L = null, STAINED_R = null;
+function stainedMat(cv, name) {
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const m = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.3, roughness: 0.25, metalness: 0.1, side: THREE.DoubleSide }); m.name = name; return m;
+}
+function stainedLancet() {
+  if (STAINED_L) return STAINED_L;
+  const W = 192, H = 896, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
+  let sd = 11; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const pale = ['#e4d9b8', '#d9cf9f', '#cfd8c2', '#e8dcc0', '#c9d3d9'], deep = ['#1f3f8f', '#9e1b2b', '#2e6b3a', '#5b2d6e', '#b8452a', '#d7a531'];
+  x.fillStyle = '#18130f'; x.fillRect(0, 0, W, H);
+  for (let yy = 0; yy < H; yy += 24) for (let xx = -12; xx < W + 12; xx += 24) { const o = ((yy / 24) % 2) * 12; x.fillStyle = pale[Math.floor(R() * pale.length)];
+    x.beginPath(); x.moveTo(xx + o, yy - 1); x.lineTo(xx + o + 11, yy + 12); x.lineTo(xx + o, yy + 25); x.lineTo(xx + o - 11, yy + 12); x.closePath(); x.fill(); }
+  const B = 22; for (let yy = 0; yy < H; yy += 30) for (const xx of [0, W - B]) { x.fillStyle = deep[Math.floor(R() * 3)]; x.fillRect(xx + 2, yy + 2, B - 4, 26); }
+  for (const [cy, r] of [[H * 0.30, 58], [H * 0.62, 58]]) { x.fillStyle = '#18130f'; x.beginPath(); x.arc(W / 2, cy, r + 5, 0, Math.PI * 2); x.fill();
+    for (let k = 0; k < 8; k++) { x.beginPath(); x.moveTo(W / 2, cy); x.arc(W / 2, cy, r, k * Math.PI / 4, (k + 1) * Math.PI / 4 - 0.04); x.closePath(); x.fillStyle = deep[(k + (cy > H / 2 ? 2 : 0)) % deep.length]; x.fill(); }
+    x.beginPath(); x.arc(W / 2, cy, 18, 0, Math.PI * 2); x.fillStyle = '#d7a531'; x.fill(); }
+  x.strokeStyle = '#18130f'; x.lineWidth = 3; for (let yy = 150; yy < H; yy += 150) { x.beginPath(); x.moveTo(0, yy); x.lineTo(W, yy); x.stroke(); }   // saddle bars
+  STAINED_L = stainedMat(cv, 'stj_stainedLancet'); return STAINED_L;
+}
+function stainedRose() {
+  if (STAINED_R) return STAINED_R;
+  const S = 384, cv = document.createElement('canvas'); cv.width = S; cv.height = S; const x = cv.getContext('2d'), c = S / 2;
+  x.fillStyle = '#18130f'; x.fillRect(0, 0, S, S);
+  const deep = ['#1f3f8f', '#9e1b2b', '#d7a531', '#2e6b3a', '#5b2d6e', '#2a5aa8'];
+  for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3, px = c + Math.cos(a) * 92, py = c + Math.sin(a) * 92; x.beginPath(); x.arc(px, py, 74, 0, Math.PI * 2); x.fillStyle = deep[k]; x.fill(); x.strokeStyle = '#18130f'; x.lineWidth = 6; x.stroke(); }
+  x.beginPath(); x.arc(c, c, 66, 0, Math.PI * 2); x.fillStyle = '#e4d9b8'; x.fill(); x.lineWidth = 8; x.stroke();
+  x.beginPath(); x.arc(c, c, 26, 0, Math.PI * 2); x.fillStyle = '#9e1b2b'; x.fill();
+  STAINED_R = stainedMat(cv, 'stj_stainedRose'); return STAINED_R;
+}
+const normUV = (g) => { g.computeBoundingBox(); const b = g.boundingBox, p = g.attributes.position, uv = new Float32Array(p.count * 2), sx = b.max.x - b.min.x || 1, sy = b.max.y - b.min.y || 1;
+  for (let i = 0; i < p.count; i++) { uv[2 * i] = (p.getX(i) - b.min.x) / sx; uv[2 * i + 1] = (p.getY(i) - b.min.y) / sy; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g; };
+// a three-light window with geometric tracery, built in its own frame (x across from its centre line, y up from the sill, z out of
+// the wall face) and handed to place(): a stone plate with three pointed lancets and a roundel cut through it, the coloured glass
+// just behind, a chamfered reveal and a hood mould on the face, a sloped sill
+function traceryWindow(K, place, w, hs, { k = 1.0, reveal = 0.6 } = {}) {
+  const mw = 0.12, side = 0.08, lw = (w - 2 * side - 2 * mw) / 3, hl = hs - 0.05, zP = -reveal * 0.45, zG = zP - 0.13;
+  const rl = lw * k * Math.sin(Math.acos(Math.max(-1, Math.min(1, (lw / 2 - k * lw) / (-k * lw))))) || lw * 0.87;
+  const ctr = (i) => -w / 2 + side + lw / 2 + i * (lw + mw);
+  // the roundel: as big as fits between the lancets' heads and the main arch
+  const R = k * w, cxR = w / 2 - R, halfAt = (dy) => cxR + Math.sqrt(Math.max(0, R * R - dy * dy));
+  let r = 0.3 * w, cy = hl + rl + 0.08 + r;
+  for (let it = 0; it < 40; it++) { cy = hl + rl + 0.08 + r; let ok = true; for (let t = 0; t <= 12; t++) { const a = Math.PI * t / 12, px = Math.cos(a) * (r + 0.08), py = cy + Math.sin(a) * (r + 0.08) - hs; if (py > 0 && Math.abs(px) > halfAt(py)) ok = false; } if (ok) break; r *= 0.95; }
+  const plate = archShape(w, hs, k);
+  for (let i = 0; i < 3; i++) { const l = archShape(lw, hl, k); plate.holes.push(new THREE.Path(l.extractPoints(12).shape.map(v => new THREE.Vector2(v.x + ctr(i), v.y)))); }
+  { const c = new THREE.Path(); c.absarc(0, cy, r, 0, Math.PI * 2, false); plate.holes.push(c); }
+  const pg = new THREE.ExtrudeGeometry(plate, { depth: 0.12, bevelEnabled: false, curveSegments: 24 }); pg.translate(0, 0, zP - 0.12); K.add('dress', place(pg));
+  for (let i = 0; i < 3; i++) { const g = normUV(new THREE.ShapeGeometry(archShape(lw + 0.02, hl, k), 12)); g.translate(ctr(i), 0, zG); K.add('stainedL', place(g)); }
+  { const g = normUV(new THREE.CircleGeometry(r + 0.01, 40)); g.translate(0, cy, zG); K.add('stainedR', place(g)); }
+  // the reveal: a chamfered stone lining round the opening from the face back to the plate, then the hood mould and the sill
+  const ring = archShape(w + 0.36, hs, (k * w + 0.18) / (w + 0.36)); ring.holes.push(archShape(w - 0.16, hs, (k * w - 0.08) / (w - 0.16)));
+  { const g = new THREE.ExtrudeGeometry(ring, { depth: -zP + 0.03, bevelEnabled: false, curveSegments: 24 }); g.translate(0, 0, zP); K.add('dress', place(g)); }
+  const hood = archShape(w + 0.62, hs, (k * w + 0.31) / (w + 0.62)); hood.holes.push(archShape(w + 0.4, hs, (k * w + 0.2) / (w + 0.4)));
+  { const g = new THREE.ExtrudeGeometry(hood, { depth: 0.12, bevelEnabled: false, curveSegments: 24 }); g.translate(0, 0, 0.0); K.add('dress', place(g)); }
+  { const g = box(-w / 2 - 0.25, -0.22, zP - 0.02, w / 2 + 0.25, 0.0, 0.16); K.add('dress', place(g)); }
+}
 export function buildStJoseph(L, { x = -143, z = 212.5, y = 0, rot = 0 } = {}) {
   const K = new Kit();
   const NX = 26, NW = 5.5, NH = 13, AW = 4.5, AH = 6.6, RIDGE = 19.6;
@@ -508,12 +566,32 @@ export function buildStJoseph(L, { x = -143, z = 212.5, y = 0, rot = 0 } = {}) {
       }
     }
   }
-  // three-sided apse at the liturgical east end, slate half-pyramid roof
+  // three-sided apse at the liturgical east end (half an octagon), slate half-pyramid roof. Each of its three faces has a big
+  // three-light window with geometric tracery, as the listing ("3-light tracery clerestory and apse windows"): three pointed
+  // lancets under a roundel, set in a deep reveal in the wall (Charlie, 8 Dec video: "you need like the big arched windows with
+  // the correct shapes on each of these panels... these windows are about half rendered")
   {
-    const ax = NX, aw = NW, depth = 4.6;
-    const pts = [[ax, -aw], [ax + depth * 0.62, -aw * 0.62], [ax + depth, 0], [ax + depth * 0.62, aw * 0.62], [ax, aw]];
-    const sh = new THREE.Shape(pts.map(([px, pz]) => new THREE.Vector2(px, -pz)));
-    const g = new THREE.ExtrudeGeometry(sh, { depth: NH - 0.6, bevelEnabled: false }); g.rotateX(-Math.PI / 2); K.add('grit', g);
+    const ax = NX, aw = NW, sF = 2 * aw / (1 + Math.SQRT2), depth = sF * Math.SQRT1_2, TW = 0.7, WH = NH - 0.6;
+    const pts = [[ax, -aw], [ax + depth, -aw + depth], [ax + depth, aw - depth], [ax, aw]];
+    // the solid core sits TW behind the faces, so each face is a wall TW thick with a real window opening through it
+    const core = (() => { const n = pts.length, cxp = pts.reduce((a, q) => a + q[0], 0) / n, czp = pts.reduce((a, q) => a + q[1], 0) / n, L = [];
+      for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n], ux = b[0] - a[0], uz = b[1] - a[1], l = Math.hypot(ux, uz); let nx = -uz / l, nz = ux / l;
+        if ((cxp - a[0]) * nx + (czp - a[1]) * nz < 0) { nx = -nx; nz = -nz; } L.push([a[0] + nx * TW, a[1] + nz * TW, ux / l, uz / l]); }
+      return L.map((l0, i) => { const l1 = L[(i + n - 1) % n], det = l0[2] * -l1[3] + l0[3] * l1[2], t = ((l1[0] - l0[0]) * -l1[3] + (l1[1] - l0[1]) * l1[2]) / det; return [l0[0] + l0[2] * t, l0[1] + l0[3] * t]; }); })();
+    { const g = new THREE.ExtrudeGeometry(new THREE.Shape(core.map(([px, pz]) => new THREE.Vector2(px, -pz))), { depth: WH, bevelEnabled: false }); g.rotateX(-Math.PI / 2); K.add('grit', g); }
+    const W3 = Math.min(2.9, sF - 1.3), SILL = 2.6, HS = 6.1, KA = 1.0;
+    for (let i = 0; i < 3; i++) {
+      const [a, b] = [pts[i], pts[i + 1]], len = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / len, uz = (b[1] - a[1]) / len;
+      let nx = uz, nz = -ux; if (nx * (a[0] + b[0] - 2 * ax - depth) + nz * (a[1] + b[1]) < 0) { nx = -nx; nz = -nz; }   // out of the apse
+      const flip = (-uz) * nx + ux * nz < 0;   // keep (along, up, out) right-handed
+      const o = flip ? b : a, eu = flip ? [-ux, -uz] : [ux, uz];
+      const Mx = new THREE.Matrix4().makeBasis(new THREE.Vector3(eu[0], 0, eu[1]), new THREE.Vector3(0, 1, 0), new THREE.Vector3(nx, 0, nz)).setPosition(o[0], 0, o[1]);
+      const place = (g) => { g.applyMatrix4(Mx); return g; };
+      const wall = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(len, 0), new THREE.Vector2(len, WH), new THREE.Vector2(0, WH)]);
+      const hole = archShape(W3, HS, KA), hp = new THREE.Path(hole.extractPoints(12).shape.map(v => new THREE.Vector2(v.x + len / 2, v.y + SILL))); wall.holes.push(hp);
+      const wg = new THREE.ExtrudeGeometry(wall, { depth: TW, bevelEnabled: false, curveSegments: 12 }); wg.translate(0, 0, -TW); K.add('grit', place(wg));
+      traceryWindow(K, (g) => { g.translate(len / 2, SILL, 0); return place(g); }, W3, HS, { k: KA, reveal: TW });
+    }
     const apex = [ax, RIDGE - 0.4, 0], ring = pts.map(([px, pz]) => [ax + (px - ax) * 1.06, NH - 0.6, pz * 1.06]);
     const pos = []; for (let i = 0; i < ring.length - 1; i++) pos.push(...ring[i], ...apex, ...ring[i + 1]);
     const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); rg.computeVertexNormals();
@@ -521,15 +599,7 @@ export function buildStJoseph(L, { x = -143, z = 212.5, y = 0, rot = 0 } = {}) {
     // keep the faces pointing out and up
     { const a = rg.attributes.position.array; for (let i = 0; i < a.length; i += 9) { const ux = a[i + 3] - a[i], uz = a[i + 5] - a[i + 2], vx = a[i + 6] - a[i], vz = a[i + 8] - a[i + 2]; if (uz * vx - ux * vz < 0) for (let k = 0; k < 3; k++) { const t = a[i + 3 + k]; a[i + 3 + k] = a[i + 6 + k]; a[i + 6 + k] = t; } } rg.computeVertexNormals(); }
     K.add('slate', rg);
-    // the apse windows: tall three-light lights on the three faces
-    for (let i = 0; i < 3; i++) {
-      const a = pts[i + 1 > 3 ? 3 : i], b = pts[i + 1], [mx, mz] = [(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2];
-      const ang = Math.atan2(pts[i + 1][1] - pts[i][1], pts[i + 1][0] - pts[i][0]);
-      const wg = new THREE.ShapeGeometry(archShape(1.6, 4.2, 0.85)); wg.rotateY(-ang - Math.PI / 2 + Math.PI); wg.translate(mx + Math.cos(ang - Math.PI / 2) * -0.03, 5.0, mz + Math.sin(ang - Math.PI / 2) * -0.03); K.add('stained', wg);
-      const rr = archShape(2.1, 4.2, 0.85); rr.holes.push(archShape(1.6, 4.2, 0.85)); const sg2 = new THREE.ExtrudeGeometry(rr, { depth: 0.16, bevelEnabled: false });
-      sg2.rotateY(-ang - Math.PI / 2 + Math.PI); sg2.translate(mx, 5.0, mz); K.add('dress', sg2);
-    }
-    K.add('dress', box(ax + depth - 0.12, RIDGE - 0.6, -0.1, ax + depth + 0.12, RIDGE + 0.9, 0.1));
+    K.add('dress', box(ax - 0.12, NH - 0.75, -aw - 0.12, ax + depth + 0.12, NH - 0.55, aw + 0.12));   // a stone string course at the eaves
   }
   // the west front: crocketed gable, two lancets beside an ogee door, two three-light windows, cinquefoil roundel
   {
@@ -573,7 +643,7 @@ export function buildStJoseph(L, { x = -143, z = 212.5, y = 0, rot = 0 } = {}) {
     const g = mergeGeometries(geos.map(x => { if (!x.attributes.uv) x.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(x.attributes.position.count * 2), 2)); if (!x.attributes.normal) x.computeVertexNormals(); return x; }), false);
     if (!g) continue;
     if (k === 'grit' || k === 'dress' || k === 'sand' || k === 'stone') boxUV(g, k === 'sand' || k === 'grit' ? 2.4 : 3.0);   // coursed gritstone at its real scale
-    const mat = k === 'door' ? new THREE.MeshStandardMaterial({ color: '#3b2a20', roughness: 0.6 }) : k === 'stained' ? stainedGlass() : k === 'sand' ? L.grit : k === 'stone' ? L.dress : L[k];
+    const mat = k === 'door' ? new THREE.MeshStandardMaterial({ color: '#3b2a20', roughness: 0.6 }) : k === 'stained' ? stainedGlass() : k === 'stainedL' ? stainedLancet() : k === 'stainedR' ? stainedRose() : k === 'sand' ? L.grit : k === 'stone' ? L.dress : L[k];
     const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; m.name = 'stj_' + k; grp.add(m);   // named, so the 360 renders keep the stained glass as it is
   }
   grp.rotation.y = rot; grp.position.set(x, y, z);

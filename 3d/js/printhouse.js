@@ -991,7 +991,15 @@ export function buildSeatonHouse(M, poly, groundAt, opts = {}) {
   {
     const sh = new THREE.Shape(backP.map(([x, z]) => new THREE.Vector2(x, -z)));
     const g = new THREE.ExtrudeGeometry(sh, { depth: gF + EV - base, bevelEnabled: false }); g.rotateX(-Math.PI / 2); g.translate(0, base, 0); add('wall', g);
-    const slabZ = (y0, y1, k) => { const gz = new THREE.ExtrudeGeometry(new THREE.Shape(frontP.map(([x, z]) => new THREE.Vector2(x, -z))), { depth: y1 - y0, bevelEnabled: false }); gz.rotateX(-Math.PI / 2); gz.translate(0, y0, 0); add(k, gz); };
+    // the floor slabs stop 0.31 m inside the end walls: flush with the walls' outside faces they fought them, a white band
+    // flickering across both ends at first-floor and roof level (Charlie, 8 Dec video: "this gray layer here which flickers and
+    // flashes... another white flickering bit on the right hand side... remove them from both ends of that building")
+    const slabP = (() => { const n = frontP.length; let qx = 0, qz = 0; for (const [x, z] of frontP) { qx += x; qz += z; } qx /= n; qz /= n; const Ls = [];
+      for (let i = 0; i < n; i++) { const a = frontP[i], b = frontP[(i + 1) % n], ux = b[0] - a[0], uz = b[1] - a[1], l = Math.hypot(ux, uz) || 1; let ix = -uz / l, iz = ux / l; if ((qx - a[0]) * ix + (qz - a[1]) * iz < 0) { ix = -ix; iz = -iz; }
+        const side = !((Math.abs(dAt(a)) < 0.05 && Math.abs(dAt(b)) < 0.05) || (Math.abs(dAt(a) - OD) < 0.05 && Math.abs(dAt(b) - OD) < 0.05)) && l > 0.05, o = side ? 0.31 : 0;
+        Ls.push([a[0] + ix * o, a[1] + iz * o, ux / l, uz / l]); }
+      return Ls.map((l0, i) => { const l1 = Ls[(i + n - 1) % n], det = l0[2] * -l1[3] + l0[3] * l1[2]; if (Math.abs(det) < 1e-6) return [l0[0], l0[1]]; const t = ((l1[0] - l0[0]) * -l1[3] + (l1[1] - l0[1]) * l1[2]) / det; return [l0[0] + l0[2] * t, l0[1] + l0[3] * t]; }); })();
+    const slabZ = (y0, y1, k) => { const gz = new THREE.ExtrudeGeometry(new THREE.Shape(slabP.map(([x, z]) => new THREE.Vector2(x, -z))), { depth: y1 - y0, bevelEnabled: false }); gz.rotateX(-Math.PI / 2); gz.translate(0, y0, 0); add(k, gz); };
     slabZ(base, gF + 0.13, 'wall'); slabZ(gF + 0.13, gF + 0.15, 'timber');          // the ground floor, oak boards
     slabZ(gF + 3.6, gF + 3.85, 'white'); slabZ(gF + 3.85, gF + 3.87, 'timber');      // the first floor, hidden behind the stone band
     slabZ(gF + 7.25, gF + EV, 'white');                                               // the top floor's ceiling, under the roof
@@ -1000,9 +1008,9 @@ export function buildSeatonHouse(M, poly, groundAt, opts = {}) {
     for (let i = 0; i < frontP.length; i++) { const a = frontP[i], b = frontP[(i + 1) % frontP.length], la = Math.hypot(b[0] - a[0], b[1] - a[1]); if (la < 0.05) continue;
       if ((Math.abs(dAt(a)) < 0.05 && Math.abs(dAt(b)) < 0.05) || (Math.abs(dAt(a) - OD) < 0.05 && Math.abs(dAt(b) - OD) < 0.05)) continue;
       const ux = (b[0] - a[0]) / la, uz = (b[1] - a[1]) / la; let ix = -uz, iz = ux; if ((fcx - a[0]) * ix + (fcz - a[1]) * iz < 0) { ix = -ix; iz = -iz; }
-      const wg = new THREE.BoxGeometry(la + 0.3, gF + EV - base, 0.3); wg.rotateY(-Math.atan2(uz, ux)); wg.translate((a[0] + b[0]) / 2 + ix * 0.15, (base + gF + EV) / 2, (a[1] + b[1]) / 2 + iz * 0.15); add('wall', wg); }
+      const wg = new THREE.BoxGeometry(la + 0.3, gF + EV - base, 0.296); wg.rotateY(-Math.atan2(uz, ux)); wg.translate((a[0] + b[0]) / 2 + ix * 0.152, (base + gF + EV) / 2, (a[1] + b[1]) / 2 + iz * 0.152); add('wall', wg); }   // its outside face 4 mm in, so where it runs into the solid block it doesn't fight that face
     { let s0 = 1e9, s1 = -1e9; for (const q of frontP) if (Math.abs(dAt(q) - OD) < 0.05) { const sv = (q[0] - F0[0]) * dx + (q[1] - F0[1]) * dz; s0 = Math.min(s0, sv); s1 = Math.max(s1, sv); }
-      if (s1 > s0) fbox('white', s0, s1, 0.15, 7.25, -OD, -OD + 0.04); }
+      if (s1 > s0 + 0.7) fbox('white', s0 + 0.32, s1 - 0.32, 0.15, 7.25, -OD, -OD + 0.04); }   // inside the end walls: its ends showed as a white line down each end
     const dz0 = -OD * 0.52, bayO = Math.min(18.2, L - 6.2) / 5;
     for (const [yF, yC] of [[0.15, 3.6], [3.87, 7.25]]) {
       for (let i = 0; i < 5; i++) {
@@ -1279,14 +1287,16 @@ export function buildSeatonHouse(M, poly, groundAt, opts = {}) {
   // the garden side and the far end, as the courtyard CGI: tall windows on the ground floor, long low strips of glazing under
   // the eaves on the first floor, a stone band below the parapet
   for (const [A, Bq] of rest) {
-    const E = edgeFrame(A, Bq); if (E.len < 2.4) continue;   // the short end gets its windows too (Charlie, 7 Dec video: "no windows on the end of that building")
+    // the short end by the courtyard gate is plain brick, no windows (Charlie, 8 Dec video: "there's no windows here on this side of
+    // this building... these windows here don't exist on the side of this red brick so get rid"); only the long garden side has them
+    const E = edgeFrame(A, Bq), plainEnd = E.len < 15; if (E.len < 2.4) continue;
     const bx = (kk, a, b2, ya, yb, d0, d1) => E.box(kk, a, b2, E.g0 + ya, E.g0 + yb, d0, d1);
     // the garden side as the street front (Charlie, 26 Nov: "the windows aren't like that on the back of the offices... the big
     // square windows on both floors... they reflect the front of the building"): a big nine-pane window in each 3.6 m bay on
     // both floors, white sills, white heads over the first floor's and a white band over the ground floor's, all on the front's
     // floor levels
     const yo = gF - E.g0, BW = 3.64, nw = Math.max(1, Math.floor((E.len - 0.6) / BW)), pad = (E.len - nw * BW) / 2;
-    for (let k = 0; k < nw; k++) {
+    for (let k = 0; k < (plainEnd ? 0 : nw); k++) {   // (the bands below still run round it)
       const c = pad + (k + 0.5) * BW;
       for (const [wy0, wy1, hw0] of [[0.8, 3.35, 1.42], [4.3, 6.85, 1.36]]) { const hw = Math.min(hw0, (E.len - 1.0) / 2);
         bx('glassDark', c - hw - 0.08, c + hw + 0.08, yo + wy0 - 0.08, yo + wy1 + 0.08, -0.02, 0.005);   // a dark reveal round the frame, so the window sits in the wall
