@@ -149,7 +149,7 @@ var U={};['A','B','k','oa','ob','f','r','u','t'].forEach(function(nm){U[nm]=gl.g
 gl.uniform1i(U.A,0);gl.uniform1i(U.B,1);
 var TEX={},IMGS={};
 var K8=(gl.getParameter(gl.MAX_TEXTURE_SIZE)>=8192)&&Math.min(screen.width,screen.height)>=700;
-var IV='?v=1796450000';function SRC(p){return (K8&&p.k8?'img/8k/':'img/')+p.img+'.jpg'+IV;}
+var IV='?v=1796460000';function SRC(p){return (K8&&p.k8?'img/8k/':'img/')+p.img+'.jpg'+IV;}
 function loadTex(id,cb){if(TEX[id]){cb&&cb(TEX[id]);return;}
   var im=IMGS[id]||new Image();IMGS[id]=im;
   var done=function(){if(TEX[id]){cb&&cb(TEX[id]);return;}var tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx);
@@ -213,7 +213,7 @@ function showTab(g){tabG=g;[].forEach.call(tabsEl.children,function(b){b.setAttr
   strip.innerHTML='';PTS.filter(function(p){return p.g===g;}).forEach(function(p){var b=document.createElement('button');b.className='th';b.type='button';b.dataset.id=p.id;
     b.innerHTML='<span class="im"><img src="img/'+p.img+'_t.jpg'+IV+'" alt="" loading="lazy"></span><span class="t">'+p.name+'</span>';
     b.addEventListener('click',function(){var h=cur&&cur.hs.find(function(x){return x.to===p.id;});go(p.id,h||null);});strip.appendChild(b);});markThumbs();}
-function markThumbs(){[].forEach.call(strip.children,function(b){var on=cur&&b.dataset.id===cur.id;b.setAttribute('aria-current',on?'true':'false');if(on&&b.scrollIntoView)b.scrollIntoView({block:'nearest',inline:'nearest'});});}
+function markThumbs(){[].forEach.call(strip.children,function(b){var on=cur&&b.dataset.id===cur.id;b.setAttribute('aria-current',on?'true':'false');if(on){var sl=b.offsetLeft-strip.offsetLeft,sr=sl+b.offsetWidth;if(sl<strip.scrollLeft)strip.scrollLeft=sl-8;else if(sr>strip.scrollLeft+strip.clientWidth)strip.scrollLeft=sr-strip.clientWidth+8;}});}
 /* ---- the site plan: a dot per point, the current one gold with a cone for the way you are looking */
 var NS='http://www.w3.org/2000/svg',dotsG=document.getElementById('dots'),DOT={},cone=null;
 (function(){cone=document.createElementNS(NS,'path');cone.setAttribute('class','cone');cone.setAttribute('d','M0 0 L9 -4.6 A10 10 0 0 1 9 4.6 Z');dotsG.appendChild(cone);
@@ -253,5 +253,6 @@ var start=(location.hash||'').slice(1);if(!BY[start])start=BY['smg']?'smg':PTS[0
 showTab(BY[start].g);V.fov=fovBase();V.yaw=(BY[start].y0||0)*Math.PI/180;
 loadTex(start,function(tx){texA=tx;setPoint(start);veil.style.opacity=0;requestAnimationFrame(loop);setTimeout(hideHint,5000);});
 </script>
+<script>(function(){var a=document.getElementById('app');function z(){if(a.scrollTop||a.scrollLeft){a.scrollTop=0;a.scrollLeft=0;}var d=document.scrollingElement;if(d&&(d.scrollTop||d.scrollLeft)){d.scrollTop=0;d.scrollLeft=0;}}a.addEventListener('scroll',z);addEventListener('scroll',z);addEventListener('resize',z);})();</script>
 </body>
 </html>
