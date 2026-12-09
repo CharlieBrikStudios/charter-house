@@ -4,10 +4,10 @@
 // Built in the Print House model's plan frame (x = u, z = -v), so the group sits inside the model's transform.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CUT } from './materials.js?v=1796490000';
-import { plankTexture, weaveTexture, tileTexture, finishUV, rugLuxTexture, rugCreamTexture, rugCheckTexture, rugPlaidTexture, rugGridRustTexture, rugGridNavyTexture } from './finishes.js?v=1796490000';
-import { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, rug, pot, media, leverHandle, pedestalTable, tubChair, tubeTable } from './furniture.js?v=1796490000';
-import { phTopY, phSide, PH_SIDE, PH_PLAN, PH_ROOF } from './ph_data.js?v=1796490000';
+import { CUT } from './materials.js?v=1796500000';
+import { plankTexture, weaveTexture, tileTexture, finishUV, rugLuxTexture, rugCreamTexture, rugCheckTexture, rugPlaidTexture, rugGridRustTexture, rugGridNavyTexture } from './finishes.js?v=1796500000';
+import { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, rug, pot, media, leverHandle, pedestalTable, tubChair, tubeTable } from './furniture.js?v=1796500000';
+import { phTopY, phSide, PH_SIDE, PH_PLAN, PH_ROOF } from './ph_data.js?v=1796500000';
 
 // which side of each main-block slot its kitchen runs along (kitchens pair back to back across the party walls)
 const KSIDE = { 2: 0, 3: 1, 4: 0, 5: 1, 6: 0, 7: 1 };
@@ -60,11 +60,14 @@ const TYPES = {
     // the view out (Charlie, 1 Dec: "blocked windows... no view out the window")
     beds: [{ at: [8.18, 3.7], face: [-1, 0], w: 1.4 }], wardrobe: { at: [7.95, 2.15], face: [0, 1], len: 1.0 },
     fig: [0.67, 3.48], doors: [{ at: [3.45, 3.0, 4.4, 3.0] }, { at: [6.2, 1.8, 7.2, 1.8] }] },   // the armchair and the fig stand clear of the 45° chamfer at the street corner
-  '1A': { len: 9.6, wid: 4.3, gal: [{ endW: true, s0: 0.5, s1: 4.8, f: -1, c: 3.2 }],   // W set per flat: the end wall (Plot 1 slot) or the party wall
+  '1A': { len: 9.6, wid: 4.3, gal: [{ endW: true, s0: 0.5, s1: 4.8, f: -1, c: 1.22 }],   // W set per flat: the end wall (Plot 1 slot) or the party wall
     walls: [[4.85, 0, 4.95, 1.45], [4.85, 2.25, 4.95, 3.05], [4.9, 3.0, 5.3, 3.1], [6.0, 3.0, 6.5, 3.1], [6.45, 0, 6.55, 3.1], [4.9, 0.85, 6.5, 0.95], [6.5, 3.05, 8.6, 3.15]],
     tile: [[4.95, 0.95, 6.45, 3.0]], carpet: [[6.55, 0, 9.6, 3.05]],
     bath: { r: [4.95, 0.95, 6.45, 3.0], shower: 'W1' },
-    kitchen: [1.8, 4.7], kEnd: 4.825, dining: [0.85, 1.7], sofa: { at: [3.2, 3.85], face: [0, -1], len: 2.0, back: 0.43 }, coffee: [3.2, 2.85], rug: [3.2, 2.9, 1.9, 1.6],
+    // the kitchen keeps its full run; a walnut TV bench stands on the same wall in the gap by the window, the sofa faces it from the
+    // party wall at the window end, and the table for two moves to the middle of the room in front of the kitchen (Charlie, 9 Dec:
+    // yes to a new layout so the 1As have the TV cabinet in front of the couch, as the 1Bs; the sofa faced the sink)
+    kitchen: [1.8, 4.7], kEnd: 4.825, tv: [0.44, 1.74], tvOn: true, dining: [3.4, 2.95], sofa: { at: [1.22, 3.85], face: [0, -1], len: 1.7, back: 0.43 }, coffee: [1.22, 2.8], rug: [1.22, 2.9, 1.4, 1.6],
     // the bed's head on the party (or gable) wall: against the walkway wall its sage wall and print covered the bedroom window
     beds: [{ at: [8.1, 1.17], face: [0, 1], w: 1.4 }], wardrobe: { at: [7.2, 2.75], face: [0, -1], len: 1.0 },
     doors: [{ at: [4.9, 1.45, 4.9, 2.25], hingeA: true }, { at: [5.3, 3.05, 6.0, 3.05] }, { at: [8.6, 3.1, 9.5, 3.1] }] },
