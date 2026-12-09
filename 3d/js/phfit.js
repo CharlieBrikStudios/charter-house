@@ -4,10 +4,10 @@
 // Built in the Print House model's plan frame (x = u, z = -v), so the group sits inside the model's transform.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CUT } from './materials.js?v=1796480000';
-import { plankTexture, weaveTexture, tileTexture, finishUV, rugLuxTexture, rugCreamTexture } from './finishes.js?v=1796480000';
-import { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, rug, pot, media, leverHandle, pedestalTable, tubChair } from './furniture.js?v=1796480000';
-import { phTopY, phSide, PH_SIDE, PH_PLAN, PH_ROOF } from './ph_data.js?v=1796480000';
+import { CUT } from './materials.js?v=1796490000';
+import { plankTexture, weaveTexture, tileTexture, finishUV, rugLuxTexture, rugCreamTexture, rugCheckTexture, rugPlaidTexture, rugGridRustTexture, rugGridNavyTexture } from './finishes.js?v=1796490000';
+import { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, rug, pot, media, leverHandle, pedestalTable, tubChair, tubeTable } from './furniture.js?v=1796490000';
+import { phTopY, phSide, PH_SIDE, PH_PLAN, PH_ROOF } from './ph_data.js?v=1796490000';
 
 // which side of each main-block slot its kitchen runs along (kitchens pair back to back across the party walls)
 const KSIDE = { 2: 0, 3: 1, 4: 0, 5: 1, 6: 0, 7: 1 };
@@ -25,7 +25,10 @@ const TYPES = {
     tile: [[5.05, 1.15, 6.45, 3.8], [6.55, 1.15, 7.15, 2.75]], carpet: [[7.25, 1.15, 10.2, 3.8], [6.55, 2.85, 7.25, 3.8]],
     wardrobe: { at: [6.81, 3.295], face: [1, 0], len: 0.86 },
     bath: { r: [5.05, 1.15, 6.45, 3.8], shower: 'W1' },
-    kitchen: [0.5, 4.3], kStart: 0.315, dining: [1.4, 1.95], sofa: { at: [3.4, 3.33], face: [0, -1], len: 2.0, back: 0.45 }, coffee: [3.4, 2.35], rug: [3.4, 2.45, 2.0, 1.7],
+    // the kitchen stops at 3.0 and a long walnut TV bench stands on the rest of that wall, with the sofa square to it, as the top-floor
+    // 1Bs (Charlie, 7 Dec voice note: "the ground floor units... don't have the TV cabinet in front of the couch like the top floor
+    // one beds do... at the minute it's just got the couch sat in front of the sink")
+    kitchen: [0.5, 3.0], kStart: 0.315, tv: [3.2, 4.85], tvOn: true, dining: [1.4, 1.95], sofa: { at: [4.0, 3.33], face: [0, -1], len: 2.0, back: 0.45 }, coffee: [4.0, 2.3], rug: [4.0, 2.4, 2.0, 1.6],
     beds: [{ at: [8.75, 2.77], face: [0, -1], w: 1.5 }], arm: { at: [0.75, 3.15], face: [0.6, -0.8] },
     doors: [{ at: [7.2, 0.12, 7.2, 1.1], hingeA: true, wd: 0.74 }, { at: [5.5, 1.1, 6.3, 1.1] }, { at: [7.45, 1.1, 8.25, 1.1], hingeA: true }] },
   // the end two bed, redrawn from the type plan (Charlie, 18 Nov: the corner by the gable is the plant room, not the flat): L is the
@@ -103,7 +106,8 @@ function mats() {
     // bedrooms, white panelled doors, an exposed brick wall behind the main bed and a sage panelled wall behind the second
     trim: m('#f1ede6', 0.55), panelLo: m('#e2dacf', 0.8),
     // the high-end rugs and the dining table's fluted stone drum (Charlie, 4 Dec)
-    rugLux: m('#ffffff', 1, 0, { map: rugLuxTexture() }), rugCream: m('#ffffff', 1, 0, { map: rugCreamTexture() }), travert: m('#d9cdb9', 0.72),
+    rugLux: m('#ffffff', 1, 0, { map: rugLuxTexture() }), rugCream: m('#ffffff', 1, 0, { map: rugCreamTexture() }),
+    rugCheck: m('#ffffff', 1, 0, { map: rugCheckTexture() }), rugPlaid: m('#ffffff', 1, 0, { map: rugPlaidTexture() }), rugGridRust: m('#ffffff', 1, 0, { map: rugGridRustTexture() }), rugGridNavy: m('#ffffff', 1, 0, { map: rugGridNavyTexture() }), travert: m('#d9cdb9', 0.72),
     plankCH: m('#ffffff', 0.5, 0, { map: plankTexture({ base: '#d6b894', w: 0.19, len: 4.4, seed: 5 }) }),
     herr: m('#ffffff', 0.42, 0, { map: herringbone([72, 50, 46]) }),
     brickW: m('#ffffff', 0.88, 0, { map: tileTexture({ base: '#a35f48', grout: '#cdbfae', w: 0.215, h: 0.065, nx: 4, ny: 12, joint: 0.01, bond: true }) }),
@@ -153,6 +157,15 @@ function tripod(K) {
   K.put('shade', new THREE.CylinderGeometry(0.2, 0.22, 0.32, 24, 1, true), 0, 1.52, 0);
 }
 
+// the living rooms in James's picks (Pinterest board "furniture for model", Charlie, 8 Dec): four looks, one per flat in turn, each a
+// sofa, its cushions and a bold wool rug, all with the cobalt tube glass coffee table
+const LOOKS = [
+  { style: 'frame', fab: 'cordBlue', cushions: ['burgundy', 'mustard'], rug: 'rugCheck' },    // pale blue cord in a dark timber frame, the checked Berber rug
+  { style: 'tube', fab: 'rustW', cushions: ['cordBlue', 'mustard'], rug: 'rugGridNavy' },     // rust wool on a red steel frame, the cobalt lattice rug
+  { style: 'modular', fab: 'oliveV', cushions: [], rug: 'rugGridRust' },                       // olive velvet modules, the rust grid rug
+  { style: 'tube', fab: 'rustW', cushions: ['burgundy', 'cordBlue'], rug: 'rugPlaid' },       // rust on red steel, the burgundy check rug
+];
+const lookOf = (plot) => LOOKS[plot % LOOKS.length];
 export function buildPHFitout(units, F, FH, FM) {
   const M = mats();
   const G = {}, G2 = {}; const addM = (k, g) => (G[k] ||= []).push(g.index ? g.toNonIndexed() : g), addS = (k, g) => (G2[k] ||= []).push(g.index ? g.toNonIndexed() : g);
@@ -291,7 +304,7 @@ export function buildPHFitout(units, F, FH, FM) {
       const [L, W] = T.diningR; at(L, W, [1, 0]); diningTable(K, { w: 0.78, d: 1.2, top: 'walnut' });
       for (const dl of [-0.3, 0.3]) { at(L + dl, W - 0.62, [0, 1]); tubChair(K, { fab: 'boucle' }); at(L + dl, W + 0.62, [0, -1]); tubChair(K, { fab: 'boucle' }); }   // the curved boucle tub chairs (Charlie, 4 Dec)
     } else { const [L, W] = T.dining; at(L, W, [1, 0]); pedestalTable(K, { r: 0.42, top: 'walnut', base: 'travert' }); at(L, W - 0.6 / sW, [0, 1]); tubChair(K, { fab: 'boucle' }); at(L, W + 0.6 / sW, [0, -1]); tubChair(K, { fab: 'boucle' }); }   // a walnut pedestal table on a fluted stone drum and two curved boucle tub chairs (Charlie, 4 Dec: "improve the table and 2 chairs")
-    { const [L, W, w, d] = T.rug; at(L, W, [1, 0]); rug(K, { w: (d + 0.2) * sW, d: (w + 0.2) * sL, m: 'rugLux', h: 0.016 }); }   // a vintage washed wool rug under the coffee table
+    { const [L, W, w, d] = T.rug; at(L, W, [1, 0]); rug(K, { w: (d + 0.2) * sW, d: (w + 0.2) * sL, m: lookOf(u.plot).rug, h: 0.016 }); }   // James's bold wool rugs under the coffee table (was a vintage washed Oushak)
     // a cream high-low wool rug under each bed: from below the bedsides to past the foot, kept clear of the walls and wardrobe
     for (const b of T.beds) { const r = T.carpet.find(q => inRect(b.at[0], b.at[1], q)); if (!r) continue;
       const aL = !!b.face[1], s1 = aL ? sL : sW, s2 = aL ? sW : sL, f = aL ? b.face[1] : b.face[0], c1 = aL ? b.at[0] : b.at[1], c2 = aL ? b.at[1] : b.at[0];
@@ -302,7 +315,7 @@ export function buildPHFitout(units, F, FH, FM) {
       if (b1 - a1 < (b.w + 0.3) / s1 || q2 - p2 < 1.2 / s2) continue;
       const Lc = aL ? (a1 + b1) / 2 : (p2 + q2) / 2, Wc = aL ? (p2 + q2) / 2 : (a1 + b1) / 2, dW = aL ? (q2 - p2) * sW : (b1 - a1) * sW, dL = aL ? (b1 - a1) * sL : (q2 - p2) * sL;
       at(Lc, Wc, [1, 0]); rug(K, { w: dW, d: dL, m: 'rugCream', h: 0.018 }); }
-    { const s = T.sofa; at(s.at[0], s.at[1], s.face); sofa(K, { len: s.len, fab: 'taupe' });   // the taupe velvet sofa with rust and mustard cushions (Apt 24)
+    { const s = T.sofa, lk = lookOf(u.plot); at(s.at[0], s.at[1], s.face); sofa(K, { len: s.len, fab: lk.fab, style: lk.style, cushions: lk.cushions });   // James's sofas (was the Apt 24 taupe velvet)
       piece('sofa', s.at[0], s.at[1], s.face, { len: s.len });
       if (T.art3) {   // one large framed canvas over the sofa (Apt 24), on the wall behind it
         const wf = T.artW ?? (s.face[1] < 0 ? T.wid - 0.06 / sW : 0.06 / sW), Lc = T.art3.reduce((q, v) => q + v, 0) / T.art3.length;
@@ -455,7 +468,7 @@ export function buildPHFitout(units, F, FH, FM) {
     }
     for (const w of T.walls) box(w[0] - 0.012, w[1] - 0.012, w[2] + 0.012, w[3] + 0.012, y0, y0 + 0.12, 'trim');   // white skirting round the partition ends
     if (T.tv) { const [ta, tb] = T.tv; at((ta + tb) / 2, w0 + 0.24, [0, 1]); media(K, { len: Math.min(1.6, (tb - ta) * sL), tv: !!T.tvOn }); }   // a low fluted walnut sideboard (Apt 24), with the TV where the sofa faces it
-    { const [L, W] = T.coffee; at(L, W, [1, 0]); coffeeTable(K, {}); piece('coffee', L, W, [1, 0]); }
+    { const [L, W] = T.coffee; at(L, W, [1, 0]); tubeTable(K, {}); piece('coffee', L, W, [1, 0]); }   // James's glass top on a cobalt tube frame
     if (T.cams) for (const [kind, [L, W]] of Object.entries(T.cams)) piece('cam', L, W, [0, 1], { kind });
     // white four-panel doors standing open in white architraves (Apt 24): an opening A -> B in a wall, hinged at B (or A), swung open into the
     // side of increasing L or W, the leaf against the jamb's wall

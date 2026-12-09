@@ -5,9 +5,9 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CUT, tex } from './materials.js?v=1796480000';
-import { FLOOR_H } from './data.js?v=1796480000';
-import { Forest } from './trees.js?v=1796480000';
+import { CUT, tex } from './materials.js?v=1796490000';
+import { FLOOR_H } from './data.js?v=1796490000';
+import { Forest } from './trees.js?v=1796490000';
 
 const FH = FLOOR_H;
 const DIR = { '+x': [1, 0], '-x': [-1, 0], '+z': [0, 1], '-z': [0, -1] };
@@ -79,6 +79,15 @@ export function furnitureMaterials(base) {
     bronzeP: new THREE.MeshStandardMaterial({ color: '#3b2f27', metalness: 0.75, roughness: 0.38 }),
     matBlack: new THREE.MeshStandardMaterial({ color: '#1b1b1b', metalness: 0.35, roughness: 0.5 }),
     ledGlow: new THREE.MeshStandardMaterial({ color: '#fff1d8', emissive: new THREE.Color('#ffd9a3'), emissiveIntensity: 2.4, roughness: 0.5 }),
+    // James's Pinterest board (8 Dec): pale blue cord, rust wool, olive velvet; burgundy and mustard cushions; powder-coated
+    // tube frames in red, cobalt and orange; a dark stained timber frame
+    cordBlue: new THREE.MeshPhysicalMaterial({ color: '#9fb7cc', roughness: 0.86, sheen: 0.8, sheenColor: new THREE.Color('#e4eef6'), sheenRoughness: 0.5, normalMap: fabricN, normalScale: new THREE.Vector2(0.55, 0.55) }),
+    rustW: velvet('#a4532f', '#e7b294'), oliveV: velvet('#4b5331', '#a9b37f'), burgundy: velvet('#7a1f2c', '#d6a0a8'), blush: velvet('#d9a493', '#f6dcd2'),
+    redTube: new THREE.MeshPhysicalMaterial({ color: '#b5201d', roughness: 0.3, metalness: 0.2, clearcoat: 0.6, clearcoatRoughness: 0.2 }),
+    blueTube: new THREE.MeshPhysicalMaterial({ color: '#1f4fd6', roughness: 0.28, metalness: 0.2, clearcoat: 0.7, clearcoatRoughness: 0.15 }),
+    orangeTube: new THREE.MeshPhysicalMaterial({ color: '#e8561f', roughness: 0.3, metalness: 0.15, clearcoat: 0.6, clearcoatRoughness: 0.2 }),
+    frameDark: new THREE.MeshPhysicalMaterial({ map: timber, color: '#4a2c24', roughness: 0.38, clearcoat: 0.35, clearcoatRoughness: 0.25 }),
+    mirrorG: new THREE.MeshStandardMaterial({ color: '#dfe6ea', roughness: 0.03, metalness: 1 }),
   };
   for (const m of Object.values(F)) capped(m);
   return F;
@@ -135,7 +144,57 @@ class Kit {
 }
 
 // ------------------------------------------------------------------ pieces (local: front = +z, floor at y = 0)
-function sofa(K, { len = 2.1, dep = 0.92, fab = 'taupe', chaise = null, cushions = ['rust', 'mustard'] }) {
+// James's sofas (Pinterest, 8 Dec): 'frame' a long low cord sofa in a dark timber tray frame; 'tube' a boxy wool sofa with soft
+// arms on a slim red steel frame; 'modular' an olive velvet Camaleonda-style run of deep, tufted, pillowy modules
+function sofaFrame(K, { len, dep, fab, cushions }) {
+  const fr = 'frameDark', hB = 0.2, t = 0.05;
+  K.put(fr, rb(len, hB, dep, 0.012), 0, hB / 2 + 0.03, 0);                                     // the timber tray, a shadow gap under it
+  K.put(fr, rb(len - 0.1, 0.03, dep - 0.1, 0.006), 0, 0.015, 0);
+  for (const sx of [-1, 1]) K.put(fr, rb(t, 0.58, dep, 0.012), sx * (len / 2 - t / 2), 0.29 + 0.03, 0);   // timber end panels
+  K.put(fr, rb(len, 0.5, t, 0.012), 0, 0.25 + 0.23, -dep / 2 + t / 2);                          // and back
+  const inner = len - 2 * t - 0.02, n = 3, cw = inner / n;
+  for (let i = 0; i < n; i++) { const x = -inner / 2 + cw * (i + 0.5);
+    K.put(fab, puff(cw - 0.012, 0.2, dep - t - 0.24, 0.07, { top: 0.03, front: 0.015, side: 0.012 }), x, hB + 0.03 + 0.1, 0.12);
+    K.put(fab, puff(cw - 0.016, 0.44, 0.22, 0.09, { both: 0.045, top: 0.02, side: 0.012 }), x, hB + 0.03 + 0.2 + 0.2, -dep / 2 + t + 0.13, 0, -0.12); }
+  const seatT = hB + 0.03 + 0.2, [c1, c2] = cushions;
+  K.put(c1, puff(0.46, 0.46, 0.11, 0.05, { both: 0.035, side: 0.01 }), -len / 2 + 0.42, seatT + 0.25, -dep / 2 + 0.5, 0.06, -0.2);
+  K.put(c2, puff(0.42, 0.42, 0.1, 0.05, { both: 0.032, side: 0.01 }), len / 2 - 0.42, seatT + 0.23, -dep / 2 + 0.49, -0.08, -0.2);
+}
+function sofaTube(K, { len, dep, fab, cushions }) {
+  const tb = 'redTube', r = 0.016, legH = 0.2;
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) K.put(tb, cyl(r, r, legH, 12), sx * (len / 2 - 0.05), legH / 2, sz * (dep / 2 - 0.06));
+    K.put(tb, cyl(r, r, dep - 0.12, 12), sx * (len / 2 - 0.05), 0.04, 0, 0, Math.PI / 2);        // side rails low down
+    K.put(fab, puff(0.2, 0.42, dep, 0.09, { top: 0.025, side: 0.012 }), sx * (len / 2 - 0.1), legH + 0.21, 0);   // soft square arms
+  }
+  K.put(tb, cyl(r, r, len - 0.1, 12), 0, legH - 0.01, dep / 2 - 0.06, 0, 0, Math.PI / 2);
+  K.put(tb, cyl(r, r, len - 0.1, 12), 0, legH - 0.01, -dep / 2 + 0.06, 0, 0, Math.PI / 2);
+  K.put(fab, puff(len - 0.4, 0.16, dep - 0.04, 0.05, { side: 0.006 }), 0, legH + 0.08, 0);          // the seat deck
+  const inner = len - 0.4, n = inner > 1.6 ? 3 : 2, cw = inner / n;
+  for (let i = 0; i < n; i++) { const x = -inner / 2 + cw * (i + 0.5);
+    K.put(fab, puff(cw - 0.012, 0.16, dep - 0.28, 0.06, { top: 0.03, front: 0.014, side: 0.01 }), x, legH + 0.16 + 0.08, 0.12);
+    K.put(fab, puff(cw - 0.014, 0.42, 0.22, 0.09, { both: 0.05, top: 0.025, side: 0.014 }), x, legH + 0.16 + 0.16 + 0.19, -dep / 2 + 0.15, 0, -0.14); }
+  const seatT = legH + 0.32, [c1, c2] = cushions;
+  K.put(c1, puff(0.44, 0.44, 0.1, 0.05, { both: 0.035, side: 0.01 }), -len / 2 + 0.47, seatT + 0.25, -dep / 2 + 0.5, 0.08, -0.2);
+  K.put(c2, puff(0.4, 0.4, 0.09, 0.05, { both: 0.032, side: 0.01 }), len / 2 - 0.46, seatT + 0.23, -dep / 2 + 0.49, -0.07, -0.2);
+}
+function sofaModular(K, { len, dep, fab }) {
+  // deep tufted modules: each a square seat of four pillowy pads on a pillowy base, a pillowy back roll, rolls at the ends
+  const n = Math.max(2, Math.round(len / 0.95)), mw = len / n, base = 0.18;
+  for (let i = 0; i < n; i++) { const x = -len / 2 + mw * (i + 0.5);
+    K.put(fab, puff(mw - 0.01, base, dep, 0.07, { side: 0.02, top: 0.01 }), x, base / 2, 0);
+    for (const ox of [-0.25, 0.25]) for (const oz of [-0.2, 0.2]) K.put(fab, puff(mw / 2 - 0.006, 0.17, (dep - 0.24) / 2 - 0.004, 0.07, { top: 0.045, side: 0.02 }), x + ox * mw, base + 0.07, 0.1 + oz * (dep - 0.24));
+    for (const ox of [-0.25, 0.25]) K.put(fab, puff(mw / 2 - 0.008, 0.36, 0.26, 0.1, { both: 0.05, top: 0.04, side: 0.02 }), x + ox * mw, base + 0.26, -dep / 2 + 0.15, 0, -0.08); }
+  for (const sx of [-1, 1]) K.put(fab, puff(0.24, 0.3, dep - 0.04, 0.1, { top: 0.05, side: 0.03 }), sx * (len / 2 - 0.1), base + 0.15, 0.02);
+}
+function sofa(K, opts) {
+  const o = { len: 2.1, dep: 0.92, fab: 'taupe', chaise: null, cushions: ['rust', 'mustard'], style: null, ...opts };
+  if (o.style === 'frame') return sofaFrame(K, o);
+  if (o.style === 'tube') return sofaTube(K, o);
+  if (o.style === 'modular') return sofaModular(K, o);
+  return sofaClassic(K, o);
+}
+function sofaClassic(K, { len = 2.1, dep = 0.92, fab = 'taupe', chaise = null, cushions = ['rust', 'mustard'] }) {
   // a deep contemporary sofa (Charlie, 7 Dec video: "improve in general the quality of the sofas"): a soft plinth on tapered walnut
   // legs, rounded track arms, crowned seat cushions with a soft front roll, plump back cushions that lean back, and filled scatter
   // cushions; same footprint and seat height (0.47 m) as before, so nothing round it moves
@@ -513,6 +572,27 @@ function coffeeTable(K, { r = 0.38 }) {
   K.put('ceramic', new THREE.SphereGeometry(0.08, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 0.1, 0.517, -0.08);
 }
 
+// James's coffee table (Pinterest, 8 Dec): a round glass top on a bent cobalt tube frame, a loop on the floor and a loop under the top
+// joined by four bends, with a book and a bowl on it
+function tubeTable(K, { r = 0.38 } = {}) {
+  const tr = 0.017, ring = (rad, y) => { const g = new THREE.TorusGeometry(rad, tr, 10, 48); g.rotateX(Math.PI / 2); g.translate(0, y, 0); return g; };
+  K.put('blueTube', ring(r * 0.72, tr), 0, 0, 0); K.put('blueTube', ring(r * 0.62, 0.4 - tr), 0, 0, 0);
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4, p0 = new THREE.Vector3(Math.cos(a) * r * 0.72, tr, Math.sin(a) * r * 0.72), p1 = new THREE.Vector3(Math.cos(a) * r * 0.62, 0.4 - tr, Math.sin(a) * r * 0.62);
+    const mid = p0.clone().lerp(p1, 0.5).add(new THREE.Vector3(Math.cos(a) * 0.07, 0, Math.sin(a) * 0.07));
+    K.put('blueTube', new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(p0, mid, p1), 16, tr, 8, false), 0, 0, 0); }
+  K.put('glassM', cyl(r, r, 0.012, 48), 0, 0.406, 0);
+  K.put('bookA', rb(0.27, 0.035, 0.2, 0.004), -0.1, 0.43, 0.06, 0.3); K.put('bookB', rb(0.24, 0.03, 0.18, 0.004), -0.1, 0.462, 0.06, 0.12);
+  K.put('ceramic', new THREE.SphereGeometry(0.075, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 0.12, 0.487, -0.08);
+  K.put('lemon', new THREE.SphereGeometry(0.03, 12, 8), 0.12, 0.43, -0.08);
+}
+// a tall orange tube-framed mirror leaning on the wall (local back = -z against the wall)
+function tubeMirror(K, { w = 0.62, h = 1.75 } = {}) {
+  const tr = 0.022, sh = new THREE.Shape(), rr = w / 2 - tr;
+  sh.absarc(0, h - rr, rr, 0, Math.PI, false); sh.lineTo(-rr, rr); sh.absarc(0, rr, rr, Math.PI, 0, false); sh.lineTo(rr, h - rr);
+  const pts = sh.getSpacedPoints(80).map(p => new THREE.Vector3(p.x, p.y, 0));
+  const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 160, tr, 8, true); g.rotateX(-0.08); K.put('orangeTube', g, 0, 0.02, -0.08);
+  const gl = new THREE.ShapeGeometry(sh, 24); gl.rotateX(-0.08); K.put('mirrorG', gl, 0, 0.02, -0.088);
+}
 function media(K, { len = 1.5, tv = true }) {
   K.put('walnut', rb(len, 0.46, 0.42, 0.012), 0, 0.1 + 0.23, 0);
   // fluted front
@@ -717,4 +797,4 @@ export function buildFurniture(base, leafTex, leafAlpha, barkMat, windows = []) 
 }
 
 // shared with the Print House fit-out
-export { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, media, rug, pot, leverHandle, pedestalTable, tubChair };
+export { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, media, rug, pot, leverHandle, pedestalTable, tubChair, tubeTable, tubeMirror };

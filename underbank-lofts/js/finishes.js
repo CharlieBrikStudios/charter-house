@@ -239,3 +239,60 @@ function rugCreamPix(d, N, M) {
 
 export function rugLuxTexture() { return memo('rugLux', () => canvasTex(1024, 880, (d) => rugLuxPix(d, 1024, 880), null)); }
 export function rugCreamTexture() { return memo('rugCream', () => canvasTex(1024, 760, (d) => rugCreamPix(d, 1024, 760), null)); }
+
+// ---- James's rug picks (Pinterest board "furniture for model", 8 Dec): four bold, hand-made-looking wool rugs, each with fibre
+// noise and a slightly wobbly hand-drawn line so they read as tufted wool, not print
+const jh = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+const jvn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g);
+  return (jh(i, j) * (1 - u) + jh(i + 1, j) * u) * (1 - v) + (jh(i, j + 1) * (1 - u) + jh(i + 1, j + 1) * u) * v; };
+function woolPut(d, i, c, px, py, shag) {   // fibre noise: fine tufts, a soft abrash wash, a little shading in a shag pile
+  const n = jh(px * 0.71, py * 0.53) * 0.12 - 0.06, w = jvn(px / 90, py / 140) * 0.08 - 0.04, s = shag ? (jvn(px / 6, py / 6) - 0.5) * 0.18 : 0, k = 1 + n + w + s;
+  d[i] = Math.max(0, Math.min(255, c[0] * k)); d[i + 1] = Math.max(0, Math.min(255, c[1] * k)); d[i + 2] = Math.max(0, Math.min(255, c[2] * k)); d[i + 3] = 255;
+}
+// a pale blue shag field in a burgundy and blue checkerboard border (the Berber "checked" rug)
+function rugCheckPix(d, N, M) {
+  const blue = rgb('#9fb5c2'), bur = rgb('#6a1726'), pale = rgb('#a3b8c4');
+  const sq = N / 26;
+  for (let py = 0; py < M; py++) for (let px = 0; px < N; px++) {
+    const ex = Math.min(px, N - 1 - px), ey = Math.min(py, M - 1 - py), e = Math.min(ex, ey), wob = (jvn(px / 40, py / 40) - 0.5) * 6;
+    let c = blue, shag = true;
+    if (e < 2 * sq + wob) { const a = Math.floor((px + wob) / sq), b = Math.floor((py + wob) / sq); c = (a + b) % 2 ? bur : pale; shag = false; }
+    woolPut(d, (py * N + px) * 4, c, px, py, shag);
+  }
+}
+// cream with burgundy bars: pairs of wide burgundy stripes crossed by burgundy bands, a check, with mustard flecks where they cross
+function rugPlaidPix(d, N, M) {
+  const cream = rgb('#efe5d4'), bur = rgb('#7d2133'), mus = rgb('#c99a3a');
+  for (let py = 0; py < M; py++) for (let px = 0; px < N; px++) {
+    const x = px / N, y = py / M, wx = (jvn(px / 30, py / 50) - 0.5) * 0.006, wy = (jvn(px / 50, py / 30) - 0.5) * 0.006;
+    const cx = ((x + wx) * 5) % 1, cy = ((y + wy) * 7) % 1, vx = cx > 0.12 && cx < 0.42, hy = cy > 0.1 && cy < 0.38;
+    let c = cream; if (vx || hy) c = bur; if (vx && hy && cx > 0.24 && cx < 0.3) c = mus;
+    if (Math.min(x, 1 - x, y, 1 - y) < 0.02) c = bur;
+    woolPut(d, (py * N + px) * 4, c, px, py, false);
+  }
+}
+// pale blue with an irregular hand-drawn grid of thick rust lines
+function rugGridRustPix(d, N, M) {
+  const blue = rgb('#a6bdca'), rust = rgb('#8a3820');
+  const cols = [0.08, 0.27, 0.43, 0.6, 0.79, 0.93], rows = [0.06, 0.2, 0.33, 0.47, 0.59, 0.74, 0.86, 0.95];
+  for (let py = 0; py < M; py++) for (let px = 0; px < N; px++) {
+    const x = px / N, y = py / M; let c = blue;
+    for (const cx of cols) if (Math.abs(x - cx - (jvn(py / 70, cx * 9) - 0.5) * 0.03) < 0.018 + (jvn(py / 25, cx * 5) - 0.5) * 0.008) c = rust;
+    for (const ry of rows) if (Math.abs(y - ry - (jvn(px / 70, ry * 9) - 0.5) * 0.025) < 0.014 + (jvn(px / 25, ry * 5) - 0.5) * 0.006) c = rust;
+    woolPut(d, (py * N + px) * 4, c, px, py, false);
+  }
+}
+// oatmeal wool crossed by thin cobalt lines at an angle, a big lattice
+function rugGridNavyPix(d, N, M) {
+  const oat = rgb('#d8c1a3'), navy = rgb('#1f36a8');
+  const a = 0.38, ca = Math.cos(a), sa = Math.sin(a), sp = 0.2;
+  for (let py = 0; py < M; py++) for (let px = 0; px < N; px++) {
+    const x = px / N, y = py / N, u = x * ca + y * sa, v = -x * sa + y * ca, du = Math.abs(((u / sp) % 1 + 1) % 1 - 0.5), dv = Math.abs(((v / (sp * 1.6)) % 1 + 1) % 1 - 0.5);
+    const c = (0.5 - du) * sp < 0.006 || (0.5 - dv) * sp * 1.6 < 0.006 ? navy : oat;
+    woolPut(d, (py * N + px) * 4, c, px, py, false);
+  }
+}
+export function rugCheckTexture() { return memo('rugCheck', () => canvasTex(1024, 820, (d) => rugCheckPix(d, 1024, 820), null)); }
+export function rugPlaidTexture() { return memo('rugPlaid', () => canvasTex(1024, 820, (d) => rugPlaidPix(d, 1024, 820), null)); }
+export function rugGridRustTexture() { return memo('rugGridRust', () => canvasTex(1024, 820, (d) => rugGridRustPix(d, 1024, 820), null)); }
+export function rugGridNavyTexture() { return memo('rugGridNavy', () => canvasTex(1024, 820, (d) => rugGridNavyPix(d, 1024, 820), null)); }
