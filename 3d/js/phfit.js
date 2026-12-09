@@ -4,10 +4,10 @@
 // Built in the Print House model's plan frame (x = u, z = -v), so the group sits inside the model's transform.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CUT } from './materials.js?v=1796500000';
-import { plankTexture, weaveTexture, tileTexture, finishUV, rugLuxTexture, rugCreamTexture, rugCheckTexture, rugPlaidTexture, rugGridRustTexture, rugGridNavyTexture } from './finishes.js?v=1796500000';
-import { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, rug, pot, media, leverHandle, pedestalTable, tubChair, tubeTable } from './furniture.js?v=1796500000';
-import { phTopY, phSide, PH_SIDE, PH_PLAN, PH_ROOF } from './ph_data.js?v=1796500000';
+import { CUT } from './materials.js?v=1796510000';
+import { plankTexture, weaveTexture, tileTexture, finishUV, rugLuxTexture, rugCreamTexture, rugCheckTexture, rugPlaidTexture, rugGridRustTexture, rugGridNavyTexture, rugBerberTexture, rugJuteTexture, rugOatTexture } from './finishes.js?v=1796510000';
+import { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, rug, pot, media, leverHandle, pedestalTable, tubChair, tubeTable } from './furniture.js?v=1796510000';
+import { phTopY, phSide, PH_SIDE, PH_PLAN, PH_ROOF } from './ph_data.js?v=1796510000';
 
 // which side of each main-block slot its kitchen runs along (kitchens pair back to back across the party walls)
 const KSIDE = { 2: 0, 3: 1, 4: 0, 5: 1, 6: 0, 7: 1 };
@@ -110,7 +110,7 @@ function mats() {
     trim: m('#f1ede6', 0.55), panelLo: m('#e2dacf', 0.8),
     // the high-end rugs and the dining table's fluted stone drum (Charlie, 4 Dec)
     rugLux: m('#ffffff', 1, 0, { map: rugLuxTexture() }), rugCream: m('#ffffff', 1, 0, { map: rugCreamTexture() }),
-    rugCheck: m('#ffffff', 1, 0, { map: rugCheckTexture() }), rugPlaid: m('#ffffff', 1, 0, { map: rugPlaidTexture() }), rugGridRust: m('#ffffff', 1, 0, { map: rugGridRustTexture() }), rugGridNavy: m('#ffffff', 1, 0, { map: rugGridNavyTexture() }), travert: m('#d9cdb9', 0.72),
+    rugCheck: m('#ffffff', 1, 0, { map: rugCheckTexture() }), rugPlaid: m('#ffffff', 1, 0, { map: rugPlaidTexture() }), rugGridRust: m('#ffffff', 1, 0, { map: rugGridRustTexture() }), rugGridNavy: m('#ffffff', 1, 0, { map: rugGridNavyTexture() }), rugBerber: m('#ffffff', 1, 0, { map: rugBerberTexture() }), rugJute: m('#ffffff', 1, 0, { map: rugJuteTexture() }), rugOat: m('#ffffff', 1, 0, { map: rugOatTexture() }), travert: m('#d9cdb9', 0.72),
     plankCH: m('#ffffff', 0.5, 0, { map: plankTexture({ base: '#d6b894', w: 0.19, len: 4.4, seed: 5 }) }),
     herr: m('#ffffff', 0.42, 0, { map: herringbone([72, 50, 46]) }),
     brickW: m('#ffffff', 0.88, 0, { map: tileTexture({ base: '#a35f48', grout: '#cdbfae', w: 0.215, h: 0.065, nx: 4, ny: 12, joint: 0.01, bond: true }) }),
@@ -163,10 +163,13 @@ function tripod(K) {
 // the living rooms in James's picks (Pinterest board "furniture for model", Charlie, 8 Dec): four looks, one per flat in turn, each a
 // sofa, its cushions and a bold wool rug, all with the cobalt tube glass coffee table
 const LOOKS = [
-  { style: 'frame', fab: 'cordBlue', cushions: ['burgundy', 'mustard'], rug: 'rugCheck' },    // pale blue cord in a dark timber frame, the checked Berber rug
-  { style: 'tube', fab: 'rustW', cushions: ['cordBlue', 'mustard'], rug: 'rugGridNavy' },     // rust wool on a red steel frame, the cobalt lattice rug
-  { style: 'modular', fab: 'oliveV', cushions: [], rug: 'rugGridRust' },                       // olive velvet modules, the rust grid rug
-  { style: 'tube', fab: 'rustW', cushions: ['burgundy', 'cordBlue'], rug: 'rugPlaid' },       // rust on red steel, the burgundy check rug
+  // (Charlie, 9 Dec: "sofa is still shit and the blue line rug looks shit too, change them": every sofa is now a well-made modern
+  // three-seater with track arms, welted cushions and filled scatters, in James's fabrics; the two line-grid rugs became a cream
+  // Berber with a soft charcoal diamond and a jute rug in a cream border)
+  { style: 'real', legs: 'timber', fab: 'cordBlue', cushions: ['burgundy', 'mustard'], rug: 'rugCheck' },   // pale blue cord on dark timber legs, the checked Berber rug
+  { style: 'real', legs: 'metal', fab: 'rustW', cushions: ['cordBlue', 'mustard'], rug: 'rugBerber' },     // rust wool on slim black legs, the cream diamond Berber
+  { style: 'real', legs: 'timber', fab: 'oliveV', cushions: ['mustard', 'blush'], rug: 'rugJute' },     // olive velvet on timber legs, the jute rug (the modules read as foam: 9 Dec)
+  { style: 'real', legs: 'timber', fab: 'rustW', cushions: ['burgundy', 'cordBlue'], rug: 'rugOat' },      // rust wool on timber legs, an oatmeal wool rug (the plaid read as a picnic rug: 9 Dec)
 ];
 const lookOf = (plot) => LOOKS[plot % LOOKS.length];
 export function buildPHFitout(units, F, FH, FM) {
@@ -318,13 +321,13 @@ export function buildPHFitout(units, F, FH, FM) {
       if (b1 - a1 < (b.w + 0.3) / s1 || q2 - p2 < 1.2 / s2) continue;
       const Lc = aL ? (a1 + b1) / 2 : (p2 + q2) / 2, Wc = aL ? (p2 + q2) / 2 : (a1 + b1) / 2, dW = aL ? (q2 - p2) * sW : (b1 - a1) * sW, dL = aL ? (b1 - a1) * sL : (q2 - p2) * sL;
       at(Lc, Wc, [1, 0]); rug(K, { w: dW, d: dL, m: 'rugCream', h: 0.018 }); }
-    { const s = T.sofa, lk = lookOf(u.plot); at(s.at[0], s.at[1], s.face); sofa(K, { len: s.len, fab: lk.fab, style: lk.style, cushions: lk.cushions });   // James's sofas (was the Apt 24 taupe velvet)
+    { const s = T.sofa, lk = lookOf(u.plot); at(s.at[0], s.at[1], s.face); sofa(K, { len: s.len, fab: lk.fab, style: lk.style, cushions: lk.cushions, legs: lk.legs });   // James's sofas (was the Apt 24 taupe velvet)
       piece('sofa', s.at[0], s.at[1], s.face, { len: s.len });
       if (T.art3) {   // one large framed canvas over the sofa (Apt 24), on the wall behind it
         const wf = T.artW ?? (s.face[1] < 0 ? T.wid - 0.06 / sW : 0.06 / sW), Lc = T.art3.reduce((q, v) => q + v, 0) / T.art3.length;
         canvasArt(true, wf, s.face[1], Lc, 1.1, u.plot);
       } else if (!(T.gal || []).some(g => g.frames !== false)) piece('art', s.at[0] - s.face[0] * s.back, s.at[1] - s.face[1] * s.back, s.face, { w: 1.1, h: 0.8, yc: 1.55 });
-      const pa = T.fig || { '1B': [4.62, 3.45], '1C': [1.0, 4.8], '1A': [4.55, 3.95] }[u.type]; if (pa) { piece('plant', pa[0], pa[1], [0, 1], { big: true }); at(pa[0], pa[1], [0, 1]); K.put('potstone', new THREE.CylinderGeometry(0.24, 0.19, 0.42, 24), 0, 0.21, 0); } }   // a stone pot the photoreal renders grow into a real potted plant (every floor, as the CGI's palm)
+      const pa = T.fig || { '1B': [2.82, 3.5], '1C': [1.0, 4.8], '1A': [4.55, 3.95] }[u.type]; if (pa) { piece('plant', pa[0], pa[1], [0, 1], { big: true }); at(pa[0], pa[1], [0, 1]); K.put('potstone', new THREE.CylinderGeometry(0.24, 0.19, 0.42, 24), 0, 0.21, 0); } }   // a stone pot the photoreal renders grow into a real potted plant (every floor, as the CGI's palm)
     // ---- character (Charlie, 19 Nov: "so plain and white... give it more character, make it feel more homely"), from the A817
     // Specification & Finishes mood boards: a near-black wall below a black dado rail with a gallery of black-framed prints above,
     // black enamel pendants with filament bulbs over the table and the bed, black skirting

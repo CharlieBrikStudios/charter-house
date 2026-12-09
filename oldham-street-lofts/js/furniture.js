@@ -4,10 +4,10 @@
 // channel-tufted headboards, shaker kitchens with marble worktops, plants.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CUT, tex } from './materials.js?v=1796500000';
-import { FLOOR_H } from './data.js?v=1796500000';
-import { Forest } from './trees.js?v=1796500000';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { CUT, tex } from './materials.js?v=1796510000';
+import { FLOOR_H } from './data.js?v=1796510000';
+import { Forest } from './trees.js?v=1796510000';
 
 const FH = FLOOR_H;
 const DIR = { '+x': [1, 0], '-x': [-1, 0], '+z': [0, 1], '-z': [0, -1] };
@@ -187,8 +187,61 @@ function sofaModular(K, { len, dep, fab }) {
     for (const ox of [-0.25, 0.25]) K.put(fab, puff(mw / 2 - 0.008, 0.36, 0.26, 0.1, { both: 0.05, top: 0.04, side: 0.02 }), x + ox * mw, base + 0.26, -dep / 2 + 0.15, 0, -0.08); }
   for (const sx of [-1, 1]) K.put(fab, puff(0.24, 0.3, dep - 0.04, 0.1, { top: 0.05, side: 0.03 }), sx * (len / 2 - 0.1), base + 0.15, 0.02);
 }
+// a filled scatter cushion: two domed faces sewn at a seam, thick in the middle and thin at the edge, its corners drawn in to
+// the familiar pinched points (local: the face is the x-y plane, thickness along z)
+const pillow = (w, h, t, seg = 18) => {
+  const half = (s) => { const g = new THREE.PlaneGeometry(w, h, seg, seg), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), u = 2 * x / w, v = 2 * y / h;
+      const pinch = 1 - 0.07 * Math.abs(u * v) ** 1.5, bulge = Math.pow(Math.max(0, 1 - u * u), 0.45) * Math.pow(Math.max(0, 1 - v * v), 0.45);
+      p.setXYZ(i, x * pinch, y * pinch, s * (t / 2) * bulge); }
+    if (s < 0) { const ix = g.index.array; for (let k = 0; k < ix.length; k += 3) { const q = ix[k]; ix[k] = ix[k + 1]; ix[k + 1] = q; } }
+    return g; };
+  const g = mergeVertices(mergeGeometries([half(1), half(-1)]).deleteAttribute('uv').deleteAttribute('normal'), 1e-4);
+  g.computeVertexNormals(); const p = g.attributes.position, uv = new Float32Array(p.count * 2);   // texture coordinates, as every other piece in its bucket
+  for (let i = 0; i < p.count; i++) { uv[2 * i] = p.getX(i) / w + 0.5; uv[2 * i + 1] = p.getY(i) / h + 0.5; }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g;
+};
+// a welt (piping) round a rounded rectangle: hw, hd half sizes, r corner radius, in the x-z plane at y = 0
+const pipeLoop = (hw, hd, r, tr = 0.0055) => {
+  const pts = [], q = 6; r = Math.min(r, hw - 1e-3, hd - 1e-3);
+  for (const [cx, cz, a0] of [[hw - r, hd - r, 0], [-(hw - r), hd - r, Math.PI / 2], [-(hw - r), -(hd - r), Math.PI], [hw - r, -(hd - r), 1.5 * Math.PI]])
+    for (let k = 0; k <= q; k++) { const a = a0 + (Math.PI / 2) * k / q; pts.push(new THREE.Vector3(cx + r * Math.cos(a), 0, cz + r * Math.sin(a))); }
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true, 'centripetal'), 96, tr, 6, true);
+};
+// a well-made modern three-seater (Charlie, 9 Dec: "sofa is still shit"): narrow track arms, a fabric base on timber or slim black
+// legs, loose crowned seat cushions and plump back cushions, each with a welt at its seams, filled scatter cushions with pinched
+// corners; proportions of a real sofa (seat 0.45 m, arms 0.6 m, back 0.8 m)
+function sofaReal(K, { len, dep, fab, cushions, legs = 'timber' }) {
+  const legH = legs === 'metal' ? 0.15 : 0.11, aw = 0.15, baseT = 0.3, seatH = 0.15, backZ = -dep / 2;
+  const lm = legs === 'metal' ? 'matBlack' : 'frameDark';
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    if (legs === 'metal') K.put(lm, cyl(0.009, 0.009, legH, 12), sx * (len / 2 - 0.07), legH / 2, sz * (dep / 2 - 0.08));
+    else K.put(lm, cyl(0.022, 0.015, legH, 16), sx * (len / 2 - 0.06), legH / 2, sz * (dep / 2 - 0.07), 0, sz * 0.08, -sx * 0.08); }
+  K.put(fab, puff(len - 0.012, baseT - legH, dep - 0.02, 0.022, { side: 0.004 }), 0, (legH + baseT) / 2, 0);              // the upholstered base
+  for (const sx of [-1, 1]) {                                                                                                // track arms
+    const ax = sx * (len / 2 - aw / 2), aT = 0.62;
+    K.put(fab, puff(aw, aT - legH, dep, 0.035, { top: 0.012, side: 0.005 }), ax, (legH + aT) / 2, 0);
+    for (const ex of [-1, 1]) { const g = cyl(0.0055, 0.0055, dep - 0.07, 6); K.put(fab, g, ax + ex * (aw / 2 - 0.01), aT - 0.01, 0, 0, Math.PI / 2); }
+  }
+  const inner = len - 2 * aw, n = inner > 1.45 ? 3 : 2, cw = inner / n;
+  K.put(fab, puff(inner + 0.01, 0.5, 0.17, 0.04, { both: 0.012, top: 0.01 }), 0, baseT + 0.25, backZ + 0.085);             // back frame
+  const sd = dep - 0.19, sz0 = backZ + 0.17 + sd / 2;
+  for (let i = 0; i < n; i++) { const x = -inner / 2 + cw * (i + 0.5), j = (i % 2 ? 1 : -1) * 0.004;
+    K.put(fab, puff(cw - 0.012, seatH, sd, 0.04, { top: 0.024, front: 0.012, side: 0.008 }), x, baseT + seatH / 2 + j, sz0);   // seat cushion
+    for (const yy of [seatH / 2 - 0.013, -seatH / 2 + 0.013]) K.put(fab, pipeLoop((cw - 0.012) / 2 - 0.006, sd / 2 - 0.006, 0.03), x, baseT + seatH / 2 + yy + j, sz0);
+    // back cushion, leaning back, with a welt round its front face
+    const bh = 0.46, bt = 0.18, by = baseT + seatH + bh / 2 - 0.02, bz = backZ + 0.17 + bt / 2 - 0.02, tilt = -0.17;
+    K.put(fab, puff(cw - 0.014, bh, bt, 0.075, { both: 0.055, top: 0.03, side: 0.016 }), x, by, bz, 0, tilt);
+    const wl = pipeLoop((cw - 0.014) / 2 - 0.012, bh / 2 - 0.012, 0.05); wl.rotateX(Math.PI / 2); wl.translate(0, 0, bt / 2 - 0.01);
+    K.put(fab, wl, x, by, bz, 0, tilt);
+  }
+  const top = baseT + seatH, [c1, c2] = cushions || [];
+  if (c1) K.put(c1, pillow(0.46, 0.46, 0.16), -inner / 2 + 0.3, top + 0.24, backZ + 0.43, 0.25, -0.3, 0.06);
+  if (c2) K.put(c2, pillow(0.42, 0.42, 0.15), inner / 2 - 0.29, top + 0.22, backZ + 0.42, -0.3, -0.28, -0.05);
+}
 function sofa(K, opts) {
   const o = { len: 2.1, dep: 0.92, fab: 'taupe', chaise: null, cushions: ['rust', 'mustard'], style: null, ...opts };
+  if (o.style === 'real') return sofaReal(K, o);
   if (o.style === 'frame') return sofaFrame(K, o);
   if (o.style === 'tube') return sofaTube(K, o);
   if (o.style === 'modular') return sofaModular(K, o);
