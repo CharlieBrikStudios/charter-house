@@ -4,10 +4,10 @@
 // Built in the Print House model's plan frame (x = u, z = -v), so the group sits inside the model's transform.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CUT } from './materials.js?v=1796520000';
-import { plankTexture, weaveTexture, tileTexture, finishUV, rugLuxTexture, rugCreamTexture, rugCheckTexture, rugPlaidTexture, rugGridRustTexture, rugGridNavyTexture, rugBerberTexture, rugJuteTexture, rugOatTexture } from './finishes.js?v=1796520000';
-import { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, rug, pot, media, leverHandle, pedestalTable, tubChair, tubeTable } from './furniture.js?v=1796520000';
-import { phTopY, phSide, PH_SIDE, PH_PLAN, PH_ROOF } from './ph_data.js?v=1796520000';
+import { CUT } from './materials.js?v=1796530000';
+import { plankTexture, weaveTexture, tileTexture, finishUV, rugLuxTexture, rugCreamTexture, rugCheckTexture, rugPlaidTexture, rugGridRustTexture, rugGridNavyTexture, rugBerberTexture, rugJuteTexture, rugOatTexture } from './finishes.js?v=1796530000';
+import { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, rug, pot, media, leverHandle, pedestalTable, tubChair, tubeTable, coffeeTable2 } from './furniture.js?v=1796530000';
+import { phTopY, phSide, PH_SIDE, PH_PLAN, PH_ROOF } from './ph_data.js?v=1796530000';
 
 // which side of each main-block slot its kitchen runs along (kitchens pair back to back across the party walls)
 const KSIDE = { 2: 0, 3: 1, 4: 0, 5: 1, 6: 0, 7: 1 };
@@ -166,10 +166,10 @@ const LOOKS = [
   // (Charlie, 9 Dec: "sofa is still shit and the blue line rug looks shit too, change them": every sofa is now a well-made modern
   // three-seater with track arms, welted cushions and filled scatters, in James's fabrics; the two line-grid rugs became a cream
   // Berber with a soft charcoal diamond and a jute rug in a cream border)
-  { style: 'real', legs: 'timber', fab: 'cordBlue', cushions: ['burgundy', 'mustard'], rug: 'rugCheck' },   // pale blue cord on dark timber legs, the checked Berber rug
-  { style: 'real', legs: 'metal', fab: 'rustW', cushions: ['cordBlue', 'mustard'], rug: 'rugBerber' },     // rust wool on slim black legs, the cream diamond Berber
-  { style: 'real', legs: 'timber', fab: 'oliveV', cushions: ['mustard', 'blush'], rug: 'rugJute' },     // olive velvet on timber legs, the jute rug (the modules read as foam: 9 Dec)
-  { style: 'real', legs: 'timber', fab: 'rustW', cushions: ['burgundy', 'cordBlue'], rug: 'rugOat' },      // rust wool on timber legs, an oatmeal wool rug (the plaid read as a picnic rug: 9 Dec)
+  { style: 'real', legs: 'timber', fab: 'cordBlue', cushions: ['burgundy', 'mustard'], rug: 'rugCheck', table: 'oval' },   // pale blue cord on dark timber legs, the checked Berber rug
+  { style: 'real', legs: 'metal', fab: 'rustW', cushions: ['cordBlue', 'mustard'], rug: 'rugBerber', table: 'drum' },     // rust wool on slim black legs, the cream diamond Berber
+  { style: 'real', legs: 'timber', fab: 'oliveV', cushions: ['cordBlue', 'blush'], rug: 'rugJute', table: 'slab' },     // olive velvet on timber legs, the jute rug (the modules read as foam: 9 Dec)
+  { style: 'real', legs: 'timber', fab: 'burgundy', cushions: ['mustard', 'blush'], rug: 'rugOat', table: 'marble' },      // burgundy velvet on timber legs (10 Dec: a different colour in each look), an oatmeal wool rug
 ];
 const lookOf = (plot) => LOOKS[plot % LOOKS.length];
 export function buildPHFitout(units, F, FH, FM) {
@@ -474,7 +474,7 @@ export function buildPHFitout(units, F, FH, FM) {
     }
     for (const w of T.walls) box(w[0] - 0.012, w[1] - 0.012, w[2] + 0.012, w[3] + 0.012, y0, y0 + 0.12, 'trim');   // white skirting round the partition ends
     if (T.tv) { const [ta, tb] = T.tv; at((ta + tb) / 2, w0 + 0.24, [0, 1]); media(K, { len: Math.min(1.6, (tb - ta) * sL), tv: !!T.tvOn }); }   // a low fluted walnut sideboard (Apt 24), with the TV where the sofa faces it
-    { const [L, W] = T.coffee; at(L, W, [1, 0]); tubeTable(K, {}); piece('coffee', L, W, [1, 0]); }   // James's glass top on a cobalt tube frame
+    { const [L, W] = T.coffee, f = (T.sofa && T.sofa.face) || [1, 0]; at(L, W, f); coffeeTable2(K, { style: lookOf(u.plot).table }); piece('coffee', L, W, f); }   // a coffee table per look (10 Dec)
     if (T.cams) for (const [kind, [L, W]] of Object.entries(T.cams)) piece('cam', L, W, [0, 1], { kind });
     // white four-panel doors standing open in white architraves (Apt 24): an opening A -> B in a wall, hinged at B (or A), swung open into the
     // side of increasing L or W, the leaf against the jamb's wall

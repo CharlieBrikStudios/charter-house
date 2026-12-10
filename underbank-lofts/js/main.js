@@ -9,32 +9,32 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { UNITS, FLOORS, STATUS, SITE, INTERIORS, SUN, fmtGBP, sqm, FLOOR_H, IS_PH, START_AREA, IS_OSL, IS_UBL, PLANF } from './site.js?v=1796520000';
-import { buildUBL } from './ublbuild.js?v=1796520000';
-import { buildUBLFitout } from './ublfit.js?v=1796520000';
-import { UBL_LEVELS } from './ubl_data.js?v=1796520000';
-import { buildPrintHouse, buildSeatonSign, buildSeatonHouse } from './printhouse.js?v=1796520000';
-import { buildPHStreets, buildPHExtras, setBackFromStreet, trimToCorners, snapToKerbs } from './phstreets.js?v=1796520000';
-import { buildOSL } from './oslbuild.js?v=1796520000';
-import { buildOSLFitout } from './oslfit.js?v=1796520000';
-import { makeMaterials, CUT, setAniso, tex } from './materials.js?v=1796520000';
-import { buildCharterHouse, buildFloorPlates } from './building.js?v=1796520000';
-import { buildContext, buildCourtyard, groundY, buildBreweryFront, buildCars, buildBrickWalls, buildParkingLots } from './context.js?v=1796520000';
-import { setTerrain, setMid, buildWorld, obb, groundAt, groundAtRaw, townUniforms, setGroundHole, insetPoly, wellingtonFar, WELL_FAR } from './world.js?v=1796520000';
-import { buildFar, hazeUniforms } from './far.js?v=1796520000';
-import { buildRailway } from './railway.js?v=1796520000';
-import { buildExchange, EXCHANGE_IDS } from './exchange.js?v=1796520000';
+import { UNITS, FLOORS, STATUS, SITE, INTERIORS, SUN, fmtGBP, sqm, FLOOR_H, IS_PH, START_AREA, IS_OSL, IS_UBL, PLANF } from './site.js?v=1796530000';
+import { buildUBL } from './ublbuild.js?v=1796530000';
+import { buildUBLFitout } from './ublfit.js?v=1796530000';
+import { UBL_LEVELS } from './ubl_data.js?v=1796530000';
+import { buildPrintHouse, buildSeatonSign, buildSeatonHouse } from './printhouse.js?v=1796530000';
+import { buildPHStreets, buildPHExtras, setBackFromStreet, trimToCorners, snapToKerbs } from './phstreets.js?v=1796530000';
+import { buildOSL } from './oslbuild.js?v=1796530000';
+import { buildOSLFitout } from './oslfit.js?v=1796530000';
+import { makeMaterials, CUT, setAniso, tex } from './materials.js?v=1796530000';
+import { buildCharterHouse, buildFloorPlates } from './building.js?v=1796530000';
+import { buildContext, buildCourtyard, groundY, buildBreweryFront, buildCars, buildBrickWalls, buildParkingLots } from './context.js?v=1796530000';
+import { setTerrain, setMid, buildWorld, obb, groundAt, groundAtRaw, townUniforms, setGroundHole, insetPoly, wellingtonFar, WELL_FAR } from './world.js?v=1796530000';
+import { buildFar, hazeUniforms } from './far.js?v=1796530000';
+import { buildRailway } from './railway.js?v=1796530000';
+import { buildExchange, EXCHANGE_IDS } from './exchange.js?v=1796530000';
 const TOUR_WORLD = new URLSearchParams(location.search).get('world') === 'tour';   // the wide world for the Stockport tour renders
-import { Forest, windUniforms } from './trees.js?v=1796520000';
-import { Interior } from './interior.js?v=1796520000';
-import { buildFurniture, LAYOUTS, furnitureMaterials } from './furniture.js?v=1796520000';
-import { buildPHFitout } from './phfit.js?v=1796520000';
-import { PH_PLAN, phSide } from './ph_data.js?v=1796520000';
-import { walkMaterials, buildApartment, Walker } from './walk.js?v=1796520000';
-import { landmarkMaterials, buildStMarys, buildMarketHallOSM, buildStJoseph } from './landmarks.js?v=1796520000';
-import { createTour } from './tour.js?v=1796520000';
-import { buildCrowd } from './crowd.js?v=1796520000';
-import { pitch as chPitch, phPitch, PICKS as CH_PICKS, PH_PICKS, PROOF, RESERVE, CHARLIE, AREA_CARDS as ALL_CARDS, REGEN, AREA_HEADLINE, rentFor, oslPitch, OSL_PICKS, OSL_PROOF, ublPitch, UBL_PICKS, UBL_PROOF } from './sales.js?v=1796520000';
+import { Forest, windUniforms } from './trees.js?v=1796530000';
+import { Interior } from './interior.js?v=1796530000';
+import { buildFurniture, LAYOUTS, furnitureMaterials } from './furniture.js?v=1796530000';
+import { buildPHFitout } from './phfit.js?v=1796530000';
+import { PH_PLAN, phSide } from './ph_data.js?v=1796530000';
+import { walkMaterials, buildApartment, Walker } from './walk.js?v=1796530000';
+import { landmarkMaterials, buildStMarys, buildMarketHallOSM, buildStJoseph } from './landmarks.js?v=1796530000';
+import { createTour } from './tour.js?v=1796530000';
+import { buildCrowd } from './crowd.js?v=1796530000';
+import { pitch as chPitch, phPitch, PICKS as CH_PICKS, PH_PICKS, PROOF, RESERVE, CHARLIE, AREA_CARDS as ALL_CARDS, REGEN, AREA_HEADLINE, rentFor, oslPitch, OSL_PICKS, OSL_PROOF, ublPitch, UBL_PICKS, UBL_PROOF } from './sales.js?v=1796530000';
 const pitch = IS_UBL ? ublPitch : IS_OSL ? oslPitch : IS_PH ? phPitch : chPitch, PICKS = IS_UBL ? UBL_PICKS : IS_OSL ? OSL_PICKS : IS_PH ? PH_PICKS : CH_PICKS;
 const RK = IS_UBL ? 'ubl' : IS_OSL ? 'osl' : IS_PH;   // which site's rents
 const PROOFS = IS_UBL ? UBL_PROOF : IS_OSL ? OSL_PROOF : PROOF;
@@ -272,7 +272,7 @@ const CHURCHGATE = [[-145, -11.5], [-121, -8.9], [-104, -7.5], [-85, -6.8], [-62
 const roadZ = (x) => { for (let i = 0; i < CHURCHGATE.length - 1; i++) { const a = CHURCHGATE[i], b = CHURCHGATE[i + 1]; if (x >= a[0] && x <= b[0]) return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); } return null; };
 async function build() {
   if (IS_OSL) return buildOSLScene();
-  const [wallsJson, W, F, RJT] = await Promise.all([fetch(BASE + 'plans/walls.json').then(r => r.json()), fetch(BASE + (TOUR_WORLD ? 'tour/world_tour.json' : 'world.json?v=1796520000')).then(r => r.json()), fetch(BASE + 'far.json').then(r => r.json()), fetch(BASE + 'roads.json').then(r => r.json()).catch(() => null)]);
+  const [wallsJson, W, F, RJT] = await Promise.all([fetch(BASE + 'plans/walls.json').then(r => r.json()), fetch(BASE + (TOUR_WORLD ? 'tour/world_tour.json' : 'world.json?v=1796530000')).then(r => r.json()), fetch(BASE + 'far.json').then(r => r.json()), fetch(BASE + 'roads.json').then(r => r.json()).catch(() => null)]);
   setTerrain(W.terrain, false, RJT && RJT.roads); setMid(F.mid); wallsData = wallsJson;
   W.bld.push(...(F.bld || []).filter(b => !TOUR_WORLD || ![561905, 561914, 561919].includes(b.id)));   // tour: the station is built by railway.js
   const exchangeBld = TOUR_WORLD ? W.bld.filter(b => EXCHANGE_IDS.includes(b.id)) : [];
@@ -1363,6 +1363,7 @@ function renderPanel() {
         ${IS_UBL ? '' : `<div><span>Forecast rent (Brik estimate)</span><span class="num">${fmtGBP(rent)} pcm</span></div>
         <div><span>Gross yield at that rent</span><span class="num">${yld}%</span></div>`}
         <div><span>${scw} (estimate)</span><span class="num">about ${fmtGBP(scm)} a month</span></div>
+        ${IS_PH ? `<div><span>Ceiling height</span><span class="num">${u.floor === 4 ? '2.7 m (the top floor only)' : '2.4 m'}</span></div>` : ''}
         <div><span>Notes</span><span>${u.note}</span></div>
       </div>
       <div class="contact"><span>Charlie Baxter, Co-founder and Sales Director</span><b>${SITE.phone}</b><b>${SITE.email}</b></div>`;
@@ -1380,7 +1381,9 @@ function renderPanel() {
         <div><b class="num">${u.beds}</b><span>Bedroom${u.beds > 1 ? 's' : ''}</span></div>
         <div><b class="num">${u.sqft}</b><span>sq ft · ${sqm(u.sqft)} m²</span></div>
         <div><b class="num">${fmtGBP(R.pcm)}</b><span>rent pcm${sold ? '' : ' · ' + (R.pcm * 12 / u.price * 100).toFixed(1) + '% yield'}</span></div>
+        <div><b class="num${u.floor === 4 ? ' hi' : ''}">${u.floor === 4 ? '2.7' : '2.4'} m</b><span>ceiling height</span></div>
       </div>
+      ${u.floor === 4 ? '<div class="kfeat"><b class="num">2.7 m</b><span><strong>ceilings</strong> · the top floor only, 2.4 m on the floors below</span></div>' : ''}
       <div class="acts uacts">
         ${p360 ? '<button class="btn brass wide" data-act="p360">Go inside · photoreal 360°</button>' : ''}
         <button class="btn ${p360 ? 'ghost' : 'brass'}" data-act="view">View from the window</button><button class="btn ghost" data-act="plan">Floor plan</button>
@@ -2473,7 +2476,7 @@ function buildSpots() {
       { id: 'garden', name: 'Residents’ garden', at: L(13.6, 1.65, 21.4), look: L(14, 4.5, 11.6), note: 'The private garden, with the walkways and front doors wrapped round it.' },
       { id: 'garden2', name: 'By the side block', at: L(10.4, 1.65, 15.2), look: L(21, 5, 12), note: 'Gravel paths, birch trees and loose planting, as in the 21 Living CGIs.' },
       { id: 'walk1', name: 'First-floor walkway', at: L(22.2, F * 2 + 1.65, 12.3), look: L(6.5, F * 2 + 1.4, 12.3), note: 'Your own front door off an open steel walkway, looking down into the garden.', glide: false },
-      { id: 'walktop', name: 'Top-floor walkway', at: L(7.4, F * 4 + 1.65, 12.3), look: L(22, F * 4 + 1.0, 13.4), note: 'The top floor: 2.65 m ceilings and twin roof windows in every apartment.', glide: false },
+      { id: 'walktop', name: 'Top-floor walkway', at: L(7.4, F * 4 + 1.65, 12.3), look: L(22, F * 4 + 1.0, 13.4), note: 'The top floor: 2.7 m ceilings (2.4 m below) and twin roof windows in every apartment.', glide: false },
       { id: 'stjoseph', name: 'St Joseph’s side', at: L(13.5, 1.65, -11), look: L(16, 1.5, 0), note: 'Every apartment’s big 8 ft window faces this way: St Joseph’s Church and the primary school.' },
       { id: 'fletcher', name: 'Fletcher Street', at: L(-9.5, 1.65, 19), look: L(-1, 6, 21), note: 'The side block sits back behind a hedge and a cobbled wall.' },
       { id: 'roof', name: 'Above the roof', at: L(14, F * 5 + 12, 8), look: L(-60, 10, -40), note: 'Drag round: the viaduct, the town centre and the hills beyond.', glide: false },
@@ -2509,7 +2512,7 @@ function buildSpots() {
   // the street spots with a photoreal 360 get a picture (assets/spots/<id>.jpg, from spot_thumbs.py) in the strip on the landing view
   // and on their chip in the walk-around
   const THUMBS = ['corner', 'park', 'arch', 'courtyard', 'walkway', 'harvey', 'brewery', 'church', 'market', 'junction', 'stjoseph'];   // (smg: its 360 needs re-rendering first)
-  const thumb = (sp) => sp.pano && THUMBS.includes(sp.id) ? `assets/spots/${sp.id}.jpg?v=1796520000` : null;
+  const thumb = (sp) => sp.pano && THUMBS.includes(sp.id) ? `assets/spots/${sp.id}.jpg?v=1796530000` : null;
   // the strip lists the street and courtyard 360s only: a home's rooms are reached from its own room buttons, never another
   // home's (Charlie, 19 Nov: "you'd never jump into another apartment's living room on a call")
   $('#t-spots').innerHTML = SPOTS.map((sp, i) => sp.plot != null ? '' : `<button data-spot="${i}" aria-pressed="false">${thumb(sp) ? `<img src="${thumb(sp)}" alt="" loading="lazy">` : '<i></i>'}${sp.name}</button>`).join('');
@@ -2951,7 +2954,7 @@ function loop() {
     await build();
     placeLandmarks();
     fixNormals(scene);
-    try { const j = await fetch(BASE + 'pano/index.json?v=1796520000').then(r => r.ok ? r.json() : []); PANO_INDEX = (j || []).filter(p => !!p.type === true && (IS_UBL ? p.site === 'ubl' : IS_OSL ? p.site === 'osl' : IS_PH ? p.site === 'ph' : p.site !== 'ph' && p.site !== 'osl' && p.site !== 'ubl')); } catch (e) { PANO_INDEX = []; }
+    try { const j = await fetch(BASE + 'pano/index.json?v=1796530000').then(r => r.ok ? r.json() : []); PANO_INDEX = (j || []).filter(p => !!p.type === true && (IS_UBL ? p.site === 'ubl' : IS_OSL ? p.site === 'osl' : IS_PH ? p.site === 'ph' : p.site !== 'ph' && p.site !== 'osl' && p.site !== 'ubl')); } catch (e) { PANO_INDEX = []; }
     buildSpots();
   } catch (e) { console.error(e); lmsg.textContent = 'Something went wrong loading the model. Please refresh.'; return; }
   applyTOD('day');
@@ -3048,4 +3051,4 @@ if (EDITION === 'ch' || EDITION === 'ph' || IS_OSL || IS_UBL) {   // Oldham Stre
 }
 // call mode: live on the Charter House link from 18 Nov 2026 (Charlie), started from the phone button by Home; ?call and /call still load it
 // on the other editions. A failure there never touches the rest of the page.
-if (EDITION === 'ch' || /[?&]call\b/.test(location.search) || /\/call\/?$/.test(location.pathname)) import('./callmode.js?v=1796520000').then((m) => m.init(window.__CH)).catch((e) => console.warn('call mode', e));
+if (EDITION === 'ch' || /[?&]call\b/.test(location.search) || /\/call\/?$/.test(location.pathname)) import('./callmode.js?v=1796530000').then((m) => m.init(window.__CH)).catch((e) => console.warn('call mode', e));

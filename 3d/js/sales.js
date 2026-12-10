@@ -109,7 +109,7 @@ export function phPitch(u) {
       'Closest apartment to the lift and stairs, so the shortest walk along the gallery.',
     ];
   } else {
-    p.head = u.plot === 37 ? 'My top pick for a one-bed: the top-floor loft, with 2.65 m ceilings and a big twin roof window looking out to the viaducts.' : 'Kitchen-living to St Joseph’s, bedroom to the garden: the quietest plot in Stockport.';
+    p.head = u.plot === 37 ? 'My top pick for a one-bed: the top-floor loft, with 2.7 m ceilings and a big twin roof window looking out to the viaducts.' : 'Kitchen-living to St Joseph’s, bedroom to the garden: the quietest plot in Stockport.';
     p.points = [
       top ? 'The big twin roof window in the slate mansard gives loads of light: a much better set-up than the small Velux rooflights you see in most top-floor flats.'
         : 'Your 8 ft by 8 ft window runs from shin height right up to the ceiling. Loads of light, makes the room feel big and airy.',
@@ -117,7 +117,8 @@ export function phPitch(u) {
       'Front door and bedroom at the back on the steel walkway, looking down into the garden every day.',
     ];
   }
-  if (top && u.type !== '2A') p.points.push('Top floor in the slate mansard: the only floor with 2.65 m ceilings, and nobody above you.');
+  // the top floor's ceilings, from the drawings (Charlie, 10 Dec: 2.7 m on the top floor against 2.4 m below; make it a feature)
+  if (top) p.points.unshift('2.7 m ceilings: the top floor is the only one with them (2.4 m on the floors below), up in the slate mansard with nobody above you.');
   if (lg) p.points.push('Ground floor, at garden level: the most affordable way in.');
   p.points.push('Six and a half to eight minutes’ walk straight down to the station, and 30 seconds to the Underbanks.');
   return p;

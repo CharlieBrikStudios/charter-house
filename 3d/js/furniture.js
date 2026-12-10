@@ -5,9 +5,9 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CUT, tex } from './materials.js?v=1796520000';
-import { FLOOR_H } from './data.js?v=1796520000';
-import { Forest } from './trees.js?v=1796520000';
+import { CUT, tex } from './materials.js?v=1796530000';
+import { FLOOR_H } from './data.js?v=1796530000';
+import { Forest } from './trees.js?v=1796530000';
 
 const FH = FLOOR_H;
 const DIR = { '+x': [1, 0], '-x': [-1, 0], '+z': [0, 1], '-z': [0, -1] };
@@ -44,6 +44,7 @@ export function furnitureMaterials(base) {
     mustard: new THREE.MeshStandardMaterial({ color: '#c39a3e', roughness: 0.85, normalMap: fabricN, normalScale: new THREE.Vector2(0.5, 0.5) }),
     walnut: new THREE.MeshPhysicalMaterial({ map: timber, color: '#7d5538', roughness: 0.4, clearcoat: 0.3, clearcoatRoughness: 0.25 }),
     oak: new THREE.MeshStandardMaterial({ map: timber, color: '#e2c09a', roughness: 0.5 }),
+    travert: new THREE.MeshPhysicalMaterial({ map: T('marble.jpg'), color: '#e6d4bc', roughness: 0.55, clearcoat: 0.15, clearcoatRoughness: 0.5 }),   // honed travertine
     marble: new THREE.MeshPhysicalMaterial({ map: T('marble.jpg'), roughness: 0.12, clearcoat: 0.8, clearcoatRoughness: 0.07 }),
     brass: new THREE.MeshStandardMaterial({ color: '#c9a35d', metalness: 1, roughness: 0.24 }),
     black: new THREE.MeshStandardMaterial({ color: '#1c1b1a', metalness: 0.6, roughness: 0.42 }),
@@ -381,13 +382,14 @@ function softBed(K, { w = 1.5, len = 2.05, fab = 'navy', throwM = 'rust', pillow
   K.put('linen', rb(w, 0.24, len - 0.02, 0.07, 3), 0, baseT + 0.12, 0.01);
   // the duvet over the lower three quarters, turned back at the top; the fold sits on it as a second, shorter layer
   const dz0 = z0 + 0.5, dd = len / 2 - dz0;
-  const dv = drape(w, dd, 0.15, { seed: 2, puff: 0.022, flare: 0.03 });
+  const dv = drape(w, dd, 0.15, { seed: 2, puff: 0.022, flare: 0.03, folds: 0.006 });   // a calmer hem (10 Dec inspection)
   for (const g of dv) { g.translate(0, mT + 0.012, dz0 + dd / 2); K.put('duvet', g); }
   const fv = drape(w + 0.02, 0.3, 0.1, { foot: false, head: false, seed: 5, puff: 0.012, folds: 0.006, flare: 0.02, th: 0.025 });
   for (const g of fv) { g.translate(0, mT + 0.05, dz0 + 0.15); K.put('duvet', g); }
   // a knitted throw folded across the foot, hanging lower than the duvet
-  const tv = drape(w + 0.08, 0.5, 0.24, { foot: false, seed: 7, puff: 0.006, folds: 0.016, flare: 0.03, th: 0.018 });
-  for (const g of tv) { g.rotateY(0.03); g.translate(0.03, mT + 0.066, len / 2 - 0.5); K.put(throwM, g); }
+  // centred and a little wider than before, so the duvet's folds never show through it at the side (10 Dec inspection: white holes)
+  const tv = drape(w + 0.16, 0.5, 0.24, { foot: false, seed: 7, puff: 0.006, folds: 0.012, flare: 0.03, th: 0.018 });
+  for (const g of tv) { g.rotateY(0.015); g.translate(0, mT + 0.07, len / 2 - 0.5); K.put(throwM, g); }
   // two big square shams upright against the headboard, two sleeping pillows leaning in front, a long cushion and a small square one
   const ew = Math.min(0.62, (w - 0.06) / 2);
   for (const sx of [-1, 1]) {
@@ -638,6 +640,31 @@ function tubeTable(K, { r = 0.38 } = {}) {
   K.put('ceramic', new THREE.SphereGeometry(0.075, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 0.12, 0.487, -0.08);
   K.put('lemon', new THREE.SphereGeometry(0.03, 12, 8), 0.12, 0.43, -0.08);
 }
+// the coffee tables (Charlie, 10 Dec: "change the blue coffee table to whatever you think", with variation from flat to flat); local
+// +z faces the way the sofa faces, so the long tables lie along the sofa
+const dressTop = (K, y, s = 1) => {
+  K.put('bookC', rb(0.28, 0.035, 0.21, 0.004), -0.14 * s, y + 0.018, 0.04, 0.25); K.put('bookB', rb(0.25, 0.03, 0.19, 0.004), -0.14 * s, y + 0.05, 0.04, 0.1);
+  K.put('ceramic', new THREE.SphereGeometry(0.08, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 0.13 * s, y + 0.08, -0.05);
+};
+function coffeeTable2(K, { style = 'drum' } = {}) {
+  if (style === 'marble') return coffeeTable(K, { r: 0.4 });
+  if (style === 'drum') {                                                       // a round travertine drum, soft-edged, honed
+    const r = 0.42, h = 0.37, g = new THREE.LatheGeometry([[0.001, 0], [r - 0.006, 0], [r, 0.008], [r, h - 0.02], [r - 0.02, h], [0.001, h]].map(([a, b]) => new THREE.Vector2(a, b)), 64);
+    K.put('travert', g, 0, 0, 0); return dressTop(K, h);
+  }
+  if (style === 'oval') {                                                       // a walnut oval on four splayed tapered legs
+    const top = new THREE.LatheGeometry([[0.001, 0], [0.285, 0], [0.3, 0.012], [0.3, 0.024], [0.288, 0.034], [0.001, 0.034]].map(([a, b]) => new THREE.Vector2(a, b)), 64);
+    top.scale(1.85, 1, 1); K.put('walnut', top, 0, 0.37, 0);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) K.put('walnut', cyl(0.018, 0.012, 0.38, 12), sx * 0.36, 0.185, sz * 0.16, 0, -sz * 0.1, sx * 0.12);
+    return dressTop(K, 0.404);
+  }
+  // a light oak slab: a thick top on two solid end panels, a shelf between them
+  K.put('oak', rb(1.05, 0.045, 0.55, 0.008), 0, 0.335, 0);
+  for (const sx of [-1, 1]) K.put('oak', rb(0.045, 0.315, 0.5, 0.006), sx * 0.46, 0.157, 0);
+  K.put('oak', rb(0.88, 0.025, 0.46, 0.005), 0, 0.09, 0);
+  K.put('bookA', rb(0.3, 0.04, 0.22, 0.004), 0.25, 0.122, 0.02, 0.05);
+  return dressTop(K, 0.358);
+}
 // a tall orange tube-framed mirror leaning on the wall (local back = -z against the wall)
 function tubeMirror(K, { w = 0.62, h = 1.75 } = {}) {
   const tr = 0.022, sh = new THREE.Shape(), rr = w / 2 - tr;
@@ -850,4 +877,4 @@ export function buildFurniture(base, leafTex, leafAlpha, barkMat, windows = []) 
 }
 
 // shared with the Print House fit-out
-export { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, media, rug, pot, leverHandle, pedestalTable, tubChair, tubeTable, tubeMirror };
+export { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, media, rug, pot, leverHandle, pedestalTable, tubChair, tubeTable, tubeMirror, coffeeTable2 };
