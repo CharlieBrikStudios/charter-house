@@ -4,10 +4,10 @@
 // Built in the Print House model's plan frame (x = u, z = -v), so the group sits inside the model's transform.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CUT } from './materials.js?v=1796530000';
-import { plankTexture, weaveTexture, tileTexture, finishUV, rugLuxTexture, rugCreamTexture, rugCheckTexture, rugPlaidTexture, rugGridRustTexture, rugGridNavyTexture, rugBerberTexture, rugJuteTexture, rugOatTexture } from './finishes.js?v=1796530000';
-import { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, rug, pot, media, leverHandle, pedestalTable, tubChair, tubeTable, coffeeTable2 } from './furniture.js?v=1796530000';
-import { phTopY, phSide, PH_SIDE, PH_PLAN, PH_ROOF } from './ph_data.js?v=1796530000';
+import { CUT } from './materials.js?v=1796560000';
+import { plankTexture, weaveTexture, tileTexture, finishUV, rugLuxTexture, rugCreamTexture, rugCheckTexture, rugPlaidTexture, rugGridRustTexture, rugGridNavyTexture, rugBerberTexture, rugJuteTexture, rugOatTexture } from './finishes.js?v=1796560000';
+import { Kit, sofa, armchair, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable, rug, pot, media, leverHandle, pedestalTable, tubChair, tubeTable, coffeeTable2 } from './furniture.js?v=1796560000';
+import { phTopY, phSide, PH_SIDE, PH_PLAN, PH_ROOF } from './ph_data.js?v=1796560000';
 
 // which side of each main-block slot its kitchen runs along (kitchens pair back to back across the party walls)
 const KSIDE = { 2: 0, 3: 1, 4: 0, 5: 1, 6: 0, 7: 1 };
@@ -86,6 +86,10 @@ const TOPT = {
     cams: { living: [3.0, 1.55], bedroom: [7.75, 1.55] } },
 };
 
+// kdark=1 in the page address: the developer's CGI kitchen (Charlie, 10 Dec: "the cupboards in the kitchen are like black. The feature
+// wall behind the kitchen..."): a charcoal feature wall along the kitchen side of the living room, floor to ceiling with no panels,
+// matt charcoal units and dark vertical tiles. Charlie approved it on 10 Dec ("yes do it"), so it is on by default; ?kdark=0 shows the old greige kitchen.
+const KDARK = !(typeof location !== 'undefined' && /[?&]kdark=0(&|$)/.test(location.search));
 let MATS = null;
 function mats() {
   if (MATS) return MATS;
@@ -116,6 +120,7 @@ function mats() {
     brickW: m('#ffffff', 0.88, 0, { map: tileTexture({ base: '#a35f48', grout: '#cdbfae', w: 0.215, h: 0.065, nx: 4, ny: 12, joint: 0.01, bond: true }) }),
     sageW: m('#8b967f', 0.85), doorW: m('#efebe4', 0.45), archW: m('#e5dfd4', 0.5),
     metro: m('#ffffff', 0.2, 0, { map: tileTexture({ base: '#f4f2ed', grout: '#d2cbc0', w: 0.075, h: 0.3, nx: 8, ny: 2, gloss: true }) }),
+    metroDark: m('#ffffff', 0.25, 0, { map: tileTexture({ base: '#2e3032', grout: '#1f2022', w: 0.075, h: 0.3, nx: 8, ny: 2, gloss: true }) }), charcoalW: m('#2d302f', 0.92),
     marbleT: m('#ffffff', 0.2, 0, { map: tileTexture({ base: '#ebe8e3', grout: '#d9d4cc', w: 0.6, h: 1.2, nx: 2, ny: 1 }) }),
     brass: m('#d1ab66', 0.22, 1),
     opal: new THREE.MeshStandardMaterial({ color: '#fbf6ee', emissive: new THREE.Color('#ffd7a3'), emissiveIntensity: 1.6, roughness: 0.25, clippingPlanes: [CUT] }),
@@ -286,24 +291,24 @@ export function buildPHFitout(units, F, FH, FM) {
           smp.push([K.localX(qx, qz), Math.min(topAt(pu, pv), topAt(pu2, pv2)) - y0]); }
         wallCap = (x0, x1) => { let m = Infinity; for (const [lx, c] of smp) if (lx >= Math.min(x0, x1) - 0.03 && lx <= Math.max(x0, x1) + 0.03) m = Math.min(m, c); return m; }; }
       const gaps = [], wallOK = true;
-      kitchen(K, { len, col: 'greigeK', sink: K.localX(sx, sz), hob: K.localX(hx, hz), wall: wallOK && !TOP, pull: 'bronzeP', tapM: 'matBlack', top: 'marbleDark', chimney: false, swan: true, tiles: false, gaps, wallCap });
+      kitchen(K, { len, col: KDARK ? 'charcoalK' : 'greigeK', sink: K.localX(sx, sz), hob: K.localX(hx, hz), wall: wallOK && !TOP, pull: KDARK ? 'matBlack' : 'bronzeP', tapM: 'matBlack', top: 'marbleDark', chimney: false, swan: true, tiles: false, gaps, wallCap });
       // under the mansard the wall units are built here, each carcass and door cut to the slope over it (a wedge where the roof comes
       // down to the wall), so the run of wall units goes the full length as on the other floors (Charlie, 4 Dec, Apt 34)
       if (TOP) { const nU = Math.max(1, Math.round(len / 0.6)), dLu = (kb - ka) / nU, wF = w0 + 0.33 / sW, yWB = y0 + 1.495, yT = y0 + FH - 0.116;
         for (let i = 0; i < nU; i++) { const a = ka + dLu * i, b = a + dLu;
-          box(a + 0.002, w0 + 0.002, b - 0.002, wF, yWB, yT, 'greigeK', true);
-          box(a + 0.008, wF, b - 0.008, wF + 0.02 / sW, yWB + 0.004, yT, 'greigeK', true);
-          const kn = i % 2 ? b - 0.07 : a + 0.07; box(kn - 0.012, wF + 0.02 / sW, kn + 0.012, wF + 0.042 / sW, yWB + 0.07, yWB + 0.094, 'bronzeP', true);
+          box(a + 0.002, w0 + 0.002, b - 0.002, wF, yWB, yT, KDARK ? 'charcoalK' : 'greigeK', true);
+          box(a + 0.008, wF, b - 0.008, wF + 0.02 / sW, yWB + 0.004, yT, KDARK ? 'charcoalK' : 'greigeK', true);
+          const kn = i % 2 ? b - 0.07 : a + 0.07; box(kn - 0.012, wF + 0.02 / sW, kn + 0.012, wF + 0.042 / sW, yWB + 0.07, yWB + 0.094, KDARK ? 'matBlack' : 'bronzeP', true);
           box(a + 0.02, wF - 0.055 / sW, b - 0.02, wF - 0.045 / sW, yWB - 0.008, yWB - 0.002, 'ledGlow', true); } }
       // the tiles as long as the units (len is in metres; the type plan is stretched by sL along the flat, so ka..kb ran past the
       // end of the run as a bare tiled panel: Apt 4, 3 Dec round 18 drafts)
-      { const kc = (ka + kb) / 2, hl = len / (2 * sL); box(kc - hl, w0 + 0.004, kc + hl, w0 + 0.014, y0 + 0.905, y0 + 1.495, 'metro'); }
+      { const kc = (ka + kb) / 2, hl = len / (2 * sL); box(kc - hl, w0 + 0.004, kc + hl, w0 + 0.014, y0 + 0.905, y0 + 1.495, KDARK ? 'metroDark' : 'metro'); }
       // where the run stops against a wall, a plain filler from the run's end into that wall: under the mansard the knee wall's face
       // stands a few cm off the run's end, and the party wall's brick showed in the slot (Apt 40, 4 Dec drafts; Apt 8's "hole")
       // (in the kitchen's own colour, as the run's end panel, up to the wall units' top: in wall paint it stood a centimetre proud of
       // the wall to the ceiling and drew a line up the wall: Apts 36 to 39, 7 Dec scan)
-      if (T.kStart != null) box(ka - 0.12, w0 - 0.02, ka + 0.002, w0 + 0.62 / sW, y0, TOP ? y0 + FH - 0.116 : y0 + FH - 0.3, 'greigeK', true);
-      if (T.kEnd != null) box(kb - 0.002, w0 - 0.02, kb + 0.12, w0 + 0.62 / sW, y0, TOP ? y0 + FH - 0.116 : y0 + FH - 0.3, 'greigeK', true);
+      if (T.kStart != null) box(ka - 0.12, w0 - 0.02, ka + 0.002, w0 + 0.62 / sW, y0, TOP ? y0 + FH - 0.116 : y0 + FH - 0.3, KDARK ? 'charcoalK' : 'greigeK', true);
+      if (T.kEnd != null) box(kb - 0.002, w0 - 0.02, kb + 0.12, w0 + 0.62 / sW, y0, TOP ? y0 + FH - 0.116 : y0 + FH - 0.3, KDARK ? 'charcoalK' : 'greigeK', true);
     }
     // dining for two, living
     if (T.diningR) {   // a walnut table for four with cream boucle chairs (Apt 24)
@@ -405,7 +410,14 @@ export function buildPHFitout(units, F, FH, FM) {
         if (h.i === 0) faceBox(r.alongL, r.fixed, r.f, r.a, r.b, -0.01, 0.03, y0, ceilMax(r.alongL, r.fixed, r.a, r.b), 'brickW');
         else { panelRun(r.alongL, r.fixed, r.f, r.a, r.b, { lo: 'sageW', trim: 'sageW', up: 'sageW', noCornice: true }); cornice(r, r.a, r.b, 'sageW'); }
         continue; }
-      const top = minus([[r.a, r.b]], kRect, r);
+      let span = [[r.a, r.b]];
+      if (KDARK && r.alongL && r.f === 1 && Math.abs(r.fixed - w0) < 0.12 && r.a < kB && r.b > kA) {
+        const fa = r.a, fb = Math.min(r.b, Math.max(kB, T.tv ? T.tv[1] : kB) + 0.12);
+        faceBox(true, r.fixed, 1, fa, fb, -0.02, 0.007, y0, ceilMax(true, r.fixed, fa, fb), 'charcoalW');
+        faceBox(true, r.fixed, 1, fa, fb, -0.02, 0.022, y0, y0 + 0.12, 'charcoalW');   // a slim skirting in the wall colour
+        span = fb < r.b - 0.02 ? [[fb, r.b]] : [];
+      }
+      const top = span.flatMap(sp => minus([sp], kRect, r));
       for (const [p, q] of top) cornice(r, p, q);
       if (winWall(r)) continue;
       for (const [p, q] of minus(top, wRect, r)) panelRun(r.alongL, r.fixed, r.f, p, q, { noCornice: true });

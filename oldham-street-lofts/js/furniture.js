@@ -5,9 +5,9 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CUT, tex } from './materials.js?v=1796530000';
-import { FLOOR_H } from './data.js?v=1796530000';
-import { Forest } from './trees.js?v=1796530000';
+import { CUT, tex } from './materials.js?v=1796560000';
+import { FLOOR_H } from './data.js?v=1796560000';
+import { Forest } from './trees.js?v=1796560000';
 
 const FH = FLOOR_H;
 const DIR = { '+x': [1, 0], '-x': [-1, 0], '+z': [0, 1], '-z': [0, -1] };
@@ -76,6 +76,7 @@ export function furnitureMaterials(base) {
     // Charter House kitchens as the developer's CGIs (Charlie, 11 Nov): warm greige shaker, dark marble-effect quartz
     // worktop with white and gold veining, dark bronze knobs and cup pulls, matt black swan-neck tap, LED under the wall units
     greigeK: new THREE.MeshStandardMaterial({ color: '#b5a79b', roughness: 0.5 }),
+    charcoalK: new THREE.MeshStandardMaterial({ color: '#35383a', roughness: 0.48 }),   // the CGIs' matt charcoal units (10 Dec draft)
     marbleDark: new THREE.MeshPhysicalMaterial({ map: T('marble_dark.jpg'), roughness: 0.14, clearcoat: 0.85, clearcoatRoughness: 0.08 }),
     bronzeP: new THREE.MeshStandardMaterial({ color: '#3b2f27', metalness: 0.75, roughness: 0.38 }),
     matBlack: new THREE.MeshStandardMaterial({ color: '#1b1b1b', metalness: 0.35, roughness: 0.5 }),
