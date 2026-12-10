@@ -3317,7 +3317,7 @@ function buildingTab(){return `<div class="pane"><section class="sec first herit
   <div class="case ledger dark">${whyHTML()}</div></div>`}
 function whyHTML(){return `<span class="cap">Why here</span><h3>A minute from the Underbanks.</h3><div class="g">
     <div><div class="serif">8 min</div><p>Trains to Manchester, eleven an hour. London in under two hours.</p></div>
-    <div><div class="serif">£1bn</div><p>Town-centre masterplan, with a new station, interchange and Metrolink on the way.</p></div>
+    <div><div class="serif">£2bn</div><p>Town-centre masterplan to 2040, with a new station, interchange and Metrolink on the way.</p></div>
     <div><div class="serif">999 years</div><p>Lease length, with nil ground rent and a 10-year build warranty.</p></div>
     <div><div class="serif">Capped supply</div><p>The Underbanks is a conservation area. Nothing over four storeys can be built, so future supply is hard-capped.</p></div></div>`}
 const IC={
@@ -3338,7 +3338,7 @@ function hqHTML(){return `<div class="hq own"><div class="hqv ownv"><div class="
 const SK=[["var(--skunderbanks)","The Underbanks"],["var(--skbridge)","Underbank bridge"],["var(--skmarket)","Stockport Market"],["var(--skviaduct)","The viaduct"],["var(--skhat)","Hat Works"],["var(--skarch)","Under the arches"],["var(--skroofs)","Old Town rooftops"],["var(--skpyramid)","The Pyramid"]];
 function skStrip(){return `<section class="sec skwrap"><div class="cap"><span>Stockport, through our lens</span><span>Our own photography</span></div>
   <div class="sk">${SK.map(([s,c],i)=>`<button class="skt ${i===0?"big":""}" style="background-image:${s}" data-sk="${i}" aria-label="${c}"><span>${c}</span></button>`).join("")}</div></section>`}
-function whyStockport(){const F=[["£1bn","Regeneration masterplan","New homes, workspace and leisure reshaping the town centre."],["£550m","Station redevelopment","Plus the £160m interchange, opened in 2024, and a Metrolink extension."],["8 min","To Manchester by train","Eleven trains an hour, and London in under two hours."],["League One","Stockport County","Back-to-back promotions and sold-out season tickets."]];
+function whyStockport(){const F=[["£2bn","Regeneration masterplan to 2040","New homes, workspace and leisure reshaping the town centre."],["£550m","Station redevelopment","Plus the £160m interchange, opened in 2024, and a Metrolink extension."],["8 min","To Manchester by train","Eleven trains an hour, and London in under two hours."],["League One","Stockport County","Back-to-back promotions and sold-out season tickets."]];
   return `<section class="sec wsx"><div class="ws"><div class="wsl"><span class="wsv" aria-hidden="true">STOCKPORT</span><div class="warch" role="img" aria-label="Hat Works chimney, Stockport"></div><span class="wsb logo mask" aria-hidden="true"></span></div>
    <div class="wsr"><div class="cap">Why Stockport</div><h3 class="sh">A town on the rise.</h3><p class="lead">Ambitious regeneration, a new transport hub and some of the best independents in the North West, eight minutes from Manchester.</p>
     <div class="wsg">${F.map(([a,b,c])=>`<div class="wsf rise"><b>${a}</b><span class="wst">${b}</span><span class="wsd">${c}</span></div>`).join("")}</div></div></div></section>`}
@@ -3593,7 +3593,7 @@ function buildingPanel(){const p=$("#pBld"),exp=p.dataset.exp==="1";
     <div class="body" style="margin-top:16px"><div class="${exp?"":"clamp"}">
      <p>Charter House leans into its setting: conservation-led design, period brick detailing and the kind of craftsmanship that gets harder to find every year. Apartments are arranged around a landscaped residents' courtyard, with front doors on gallery walkways overlooking it.</p>
      <p>It's built by Hall &amp; Co, a family-run developer with 13 completed schemes, and designed by Ollier Smurthwaite, the architects Stockport Council chose to lead the Underbanks' regeneration. With nothing over four storeys allowed in the conservation area, new homes like these are rare.</p>
-     <p>Churchgate sits a minute from the Underbanks' independents and ten minutes' walk from the station, inside Stockport's £1bn town-centre masterplan. BRIK's head office at The Print House is two minutes away.</p></div>
+     <p>Churchgate sits a minute from the Underbanks' independents and ten minutes' walk from the station, inside Stockport's £2bn town-centre masterplan. BRIK's head office at The Print House is two minutes away.</p></div>
      <button class="txt" id="expand">${exp?"Show less":"Read more"}</button></div></div>
    <div class="sec"><div class="cap"><span>The essentials</span></div>
     <div class="spec">${ESS.map(([k,v])=>`<div><span class="cap">${k}</span><span>${v}</span></div>`).join("")}</div></div>

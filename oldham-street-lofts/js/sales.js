@@ -199,7 +199,7 @@ export const REGEN = [
     lines: ['Built 1839–40 with around 11 million bricks', '34 m high, Grade II* listed', 'The skyline Print House plot 37 looks out on'],
   },
   {
-    id: 'tcw', name: 'Town Centre West', pos: [-560, 25, 640], cam: [-420, 160, 420], tag: '£1bn plan',
+    id: 'tcw', name: 'Town Centre West', pos: [-560, 25, 640], cam: [-420, 160, 420], tag: 'Part of £2bn plan',
     lines: ['Up to 4,000 new homes and 1m sq ft of workspace over 15 years', 'Stockport 8: £350m, about 1,300 homes', 'Weir Mill: 253 homes in a restored mill on the Mersey'],
   },
   {
@@ -209,7 +209,7 @@ export const REGEN = [
 ];
 
 export const AREA_HEADLINE = [
-  ['£1bn', 'town centre regeneration'],
+  ['£2bn', 'town centre regeneration by 2040'],
   ['8 min', 'to Manchester Piccadilly'],
   ['1h 56m', 'to London Euston'],
   ['2024', 'Sunday Times best place to live in the North West'],
