@@ -4,10 +4,10 @@
 // Built in the sheet frame (local x = s along Syddall Street, z = t back from the frontage), inside the model's transform.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CUT } from './materials.js?v=1796560000';
-import { plankTexture, weaveTexture, tileTexture, finishUV } from './finishes.js?v=1796560000';
-import { Kit, sofa, armchair, bed, bedside, kitchen, chair, diningTable, coffeeTable, rug } from './furniture.js?v=1796560000';
-import { OSL_KEAST } from './osl_data.js?v=1796560000';
+import { CUT } from './materials.js?v=1796570000';
+import { plankTexture, weaveTexture, tileTexture, finishUV } from './finishes.js?v=1796570000';
+import { Kit, sofa, armchair, bed, bedside, kitchen, chair, diningTable, coffeeTable, rug } from './furniture.js?v=1796570000';
+import { OSL_KEAST } from './osl_data.js?v=1796570000';
 
 let MATS = null;
 function mats() {
@@ -140,6 +140,6 @@ export function buildOSLFitout(units, F, FH, FM, houseFloors = [0, 0, 0]) {
   }
   const grp = new THREE.Group(); grp.name = 'oslFit' + F; grp.userData.pieces = pieces;
   for (const [k, list] of Object.entries(G)) { const g = mergeGeometries(finishUV(list, M[k]), false); if (!g) continue; const me = new THREE.Mesh(g, M[k]); me.castShadow = me.receiveShadow = k !== 'glass'; me.name = 'oslfit_' + k; grp.add(me); }
-  for (const [k, list] of Object.entries(K.b)) { const g = mergeGeometries(list.map(x => (x.index ? x.toNonIndexed() : x)), false); if (!g || !FM[k]) continue; const me = new THREE.Mesh(g, FM[k]); me.castShadow = me.receiveShadow = true; me.name = 'oslfurn_' + k; grp.add(me); }
+  for (const [k, list] of Object.entries(K.b)) { const g = mergeGeometries(list.map(x => (x.index ? x.toNonIndexed() : x)), false); if (!g || !FM[k.split('@')[0]]) continue; const me = new THREE.Mesh(g, FM[k.split('@')[0]]); me.castShadow = me.receiveShadow = true; me.name = 'oslfurn_' + k; grp.add(me); }
   return grp;
 }

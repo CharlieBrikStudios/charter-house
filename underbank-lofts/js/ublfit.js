@@ -7,11 +7,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { CUT } from './materials.js?v=1796560000';
-import { Kit, bed, bedside, chair, rug, coffeeTable } from './furniture.js?v=1796560000';
-import { UBL_LEVELS } from './ubl_data.js?v=1796560000';
-import { UBL_VELUX } from './ublbuild.js?v=1796560000';
-import { plankTexture, weaveTexture, tileTexture, stoneTexture, rugTexture, finishUV } from './finishes.js?v=1796560000';
+import { CUT } from './materials.js?v=1796570000';
+import { Kit, bed, bedside, chair, rug, coffeeTable } from './furniture.js?v=1796570000';
+import { UBL_LEVELS } from './ubl_data.js?v=1796570000';
+import { UBL_VELUX } from './ublbuild.js?v=1796570000';
+import { plankTexture, weaveTexture, tileTexture, stoneTexture, rugTexture, finishUV } from './finishes.js?v=1796570000';
 
 let MATS = null;
 function mats() {
@@ -395,6 +395,6 @@ export function buildUBLFitout(units, F, FH, FM) {
   }
   const grp = new THREE.Group(); grp.name = 'ublFit' + F; grp.userData.pieces = pieces;
   for (const [k, list] of Object.entries(G)) { const g = mergeGeometries(finishUV(list.map(x => x.index ? x.toNonIndexed() : x), M[k]).map(x => { if (!x.attributes.uv) x.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(x.attributes.position.count * 2), 2)); if (!x.attributes.normal) x.computeVertexNormals(); return x; }), false); if (!g) continue; const me = new THREE.Mesh(g, M[k]); me.castShadow = me.receiveShadow = !['glassT', 'sky', 'led'].includes(k); me.name = 'ublfit_' + k; grp.add(me); }
-  for (const [k, list] of Object.entries(K.b)) { const g = mergeGeometries(list.map(x => (x.index ? x.toNonIndexed() : x)), false); if (!g || !FM[k]) continue; const me = new THREE.Mesh(g, FM[k]); me.castShadow = me.receiveShadow = true; me.name = 'ublfurn_' + k; grp.add(me); }
+  for (const [k, list] of Object.entries(K.b)) { const g = mergeGeometries(list.map(x => (x.index ? x.toNonIndexed() : x)), false); if (!g || !FM[k.split('@')[0]]) continue; const me = new THREE.Mesh(g, FM[k.split('@')[0]]); me.castShadow = me.receiveShadow = true; me.name = 'ublfurn_' + k; grp.add(me); }
   return grp;
 }

@@ -5,9 +5,9 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CUT, tex } from './materials.js?v=1796560000';
-import { FLOOR_H } from './data.js?v=1796560000';
-import { Forest } from './trees.js?v=1796560000';
+import { CUT, tex } from './materials.js?v=1796570000';
+import { FLOOR_H } from './data.js?v=1796570000';
+import { Forest } from './trees.js?v=1796570000';
 
 const FH = FLOOR_H;
 const DIR = { '+x': [1, 0], '-x': [-1, 0], '+z': [0, 1], '-z': [0, -1] };
@@ -229,17 +229,17 @@ function sofaReal(K, { len, dep, fab, cushions, legs = 'timber' }) {
   K.put(fab, puff(inner + 0.01, 0.5, 0.17, 0.04, { both: 0.012, top: 0.01 }), 0, baseT + 0.25, backZ + 0.085);             // back frame
   const sd = dep - 0.19, sz0 = backZ + 0.17 + sd / 2;
   for (let i = 0; i < n; i++) { const x = -inner / 2 + cw * (i + 0.5), j = (i % 2 ? 1 : -1) * 0.004;
-    K.put(fab, puff(cw - 0.012, seatH, sd, 0.04, { top: 0.024, front: 0.012, side: 0.008 }), x, baseT + seatH / 2 + j, sz0);   // seat cushion
+    K.put(fab + '@seat', puff(cw - 0.012, seatH, sd, 0.04, { top: 0.024, front: 0.012, side: 0.008 }), x, baseT + seatH / 2 + j, sz0);   // seat cushion
     for (const yy of [seatH / 2 - 0.013, -seatH / 2 + 0.013]) K.put(fab, pipeLoop((cw - 0.012) / 2 - 0.006, sd / 2 - 0.006, 0.03), x, baseT + seatH / 2 + yy + j, sz0);
     // back cushion, leaning back, with a welt round its front face
     const bh = 0.46, bt = 0.18, by = baseT + seatH + bh / 2 - 0.02, bz = backZ + 0.17 + bt / 2 - 0.02, tilt = -0.17;
-    K.put(fab, puff(cw - 0.014, bh, bt, 0.075, { both: 0.055, top: 0.03, side: 0.016 }), x, by, bz, 0, tilt);
+    K.put(fab + '@back', puff(cw - 0.014, bh, bt, 0.075, { both: 0.055, top: 0.03, side: 0.016 }), x, by, bz, 0, tilt);
     const wl = pipeLoop((cw - 0.014) / 2 - 0.012, bh / 2 - 0.012, 0.05); wl.rotateX(Math.PI / 2); wl.translate(0, 0, bt / 2 - 0.01);
     K.put(fab, wl, x, by, bz, 0, tilt);
   }
   const top = baseT + seatH, [c1, c2] = cushions || [];
-  if (c1) K.put(c1, pillow(0.46, 0.46, 0.16), -inner / 2 + 0.3, top + 0.24, backZ + 0.43, 0.25, -0.3, 0.06);
-  if (c2) K.put(c2, pillow(0.42, 0.42, 0.15), inner / 2 - 0.29, top + 0.22, backZ + 0.42, -0.3, -0.28, -0.05);
+  if (c1) K.put(c1 + '@pil', pillow(0.46, 0.46, 0.16), -inner / 2 + 0.3, top + 0.24, backZ + 0.43, 0.25, -0.3, 0.06);
+  if (c2) K.put(c2 + '@pil', pillow(0.42, 0.42, 0.15), inner / 2 - 0.29, top + 0.22, backZ + 0.42, -0.3, -0.28, -0.05);
 }
 function sofa(K, opts) {
   const o = { len: 2.1, dep: 0.92, fab: 'taupe', chaise: null, cushions: ['rust', 'mustard'], style: null, ...opts };
@@ -375,6 +375,9 @@ function pillowGeo(w, d, h, { nx = 12, nz = 9, pinch = 0.07, sag = 0.25 } = {}) 
   const pp = g.attributes.position, uv = new Float32Array(pp.count * 2); for (let k = 0; k < pp.count; k++) { uv[2 * k] = pp.getX(k) * 2; uv[2 * k + 1] = pp.getZ(k) * 2; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   return g;
 }
+// soft parts carry a tag after '@' (@pil pillows and cushions, @duv the duvet, @thr the throw, @seat and @back the sofa's cushions),
+// so the 8K renderer can swap them for scanned pillows and add cloth folds (Charlie, 11 Dec: make the bedding and cushions real);
+// the tag never changes the material
 function softBed(K, { w = 1.5, len = 2.05, fab = 'navy', throwM = 'rust', pillow2 = 'linenGrey' }) {
   const z0 = -len / 2, legH = 0.07, baseT = legH + 0.25, mT = baseT + 0.24;
   // an upholstered base a little wider than the mattress, short walnut legs, the mattress in a white fitted sheet
@@ -383,22 +386,25 @@ function softBed(K, { w = 1.5, len = 2.05, fab = 'navy', throwM = 'rust', pillow
   K.put('linen', rb(w, 0.24, len - 0.02, 0.07, 3), 0, baseT + 0.12, 0.01);
   // the duvet over the lower three quarters, turned back at the top; the fold sits on it as a second, shorter layer
   const dz0 = z0 + 0.5, dd = len / 2 - dz0;
-  const dv = drape(w, dd, 0.15, { seed: 2, puff: 0.022, flare: 0.03, folds: 0.006 });   // a calmer hem (10 Dec inspection)
-  for (const g of dv) { g.translate(0, mT + 0.012, dz0 + dd / 2); K.put('duvet', g); }
+  // a calmer hem (10 Dec inspection); the roll only just bigger than the duvet's thickness, so it hangs against the mattress side, not off it
+  const dv = drape(w, dd, 0.15, { seed: 2, puff: 0.022, flare: 0.03, folds: 0.006, r: 0.036 });
+  for (const g of dv) { g.translate(0, mT + 0.012, dz0 + dd / 2); K.put('duvet@duv', g); }
   const fv = drape(w + 0.02, 0.3, 0.1, { foot: false, head: false, seed: 5, puff: 0.012, folds: 0.006, flare: 0.02, th: 0.025 });
-  for (const g of fv) { g.translate(0, mT + 0.05, dz0 + 0.15); K.put('duvet', g); }
+  // the fold's top sheet is tagged @fold and its underside and hem @foldx: the 8K renderer drops the sheet onto the duvet as cloth and
+  // gives it its own thickness (14 Dec: "the cushions and bedding look like they're floating")
+  fv.forEach((g, i) => { g.translate(0, mT + 0.05, dz0 + 0.15); K.put(i ? 'duvet@foldx' : 'duvet@fold', g); });
   // a knitted throw folded across the foot, hanging lower than the duvet
   // centred and a little wider than before, so the duvet's folds never show through it at the side (10 Dec inspection: white holes)
   const tv = drape(w + 0.16, 0.5, 0.24, { foot: false, seed: 7, puff: 0.006, folds: 0.012, flare: 0.03, th: 0.018 });
-  for (const g of tv) { g.rotateY(0.015); g.translate(0, mT + 0.07, len / 2 - 0.5); K.put(throwM, g); }
+  tv.forEach((g, i) => { g.rotateY(0.015); g.translate(0, mT + 0.07, len / 2 - 0.5); K.put(throwM + (i ? '@thrx' : '@thr'), g); });
   // two big square shams upright against the headboard, two sleeping pillows leaning in front, a long cushion and a small square one
   const ew = Math.min(0.62, (w - 0.06) / 2);
   for (const sx of [-1, 1]) {
-    const e = pillowGeo(ew, ew * 0.95, 0.2, { pinch: 0.05 }); e.rotateX(1.32); e.rotateZ(sx * 0.03); e.translate(sx * (ew / 2 + 0.015), mT + ew * 0.47, z0 + 0.17); K.put(pillow2, e);
-    const p = pillowGeo(Math.min(0.68, w / 2 - 0.02), 0.46, 0.17); p.rotateX(0.62); p.rotateY(sx * -0.04); p.translate(sx * (w / 4 + 0.005), mT + 0.2, z0 + 0.42); K.put('duvet', p);
+    const e = pillowGeo(ew, ew * 0.95, 0.2, { pinch: 0.05 }); e.rotateX(1.32); e.rotateZ(sx * 0.03); e.translate(sx * (ew / 2 + 0.015), mT + ew * 0.47, z0 + 0.17); K.put(pillow2 + '@pil', e);
+    const p = pillowGeo(Math.min(0.68, w / 2 - 0.02), 0.46, 0.17); p.rotateX(0.62); p.rotateY(sx * -0.04); p.translate(sx * (w / 4 + 0.005), mT + 0.2, z0 + 0.42); K.put('duvet@pil', p);
   }
-  const lc = pillowGeo(Math.min(0.5, w * 0.34), 0.26, 0.13, { pinch: 0.04 }); lc.rotateX(1.0); lc.translate(-0.06, mT + 0.21, z0 + 0.66); K.put(throwM, lc);
-  const sq = pillowGeo(0.42, 0.42, 0.15, { pinch: 0.09 }); sq.rotateX(1.02); sq.rotateZ(0.12); sq.translate(w * 0.22, mT + 0.25, z0 + 0.62); K.put(pillow2 === 'linenGrey' ? 'sand' : 'linenGrey', sq);
+  const lc = pillowGeo(Math.min(0.5, w * 0.34), 0.26, 0.13, { pinch: 0.04 }); lc.rotateX(1.0); lc.translate(-0.06, mT + 0.21, z0 + 0.66); K.put(throwM + '@pil', lc);
+  const sq = pillowGeo(0.42, 0.42, 0.15, { pinch: 0.09 }); sq.rotateX(1.02); sq.rotateZ(0.12); sq.translate(w * 0.22, mT + 0.25, z0 + 0.62); K.put((pillow2 === 'linenGrey' ? 'sand' : 'linenGrey') + '@pil', sq);
   // a channel-tufted headboard on the wall
   // (it stands in front of the wall's brick or panelling: its back board sat 5 cm into the wall, so the brick showed between the
   // channels, "gaps in the headboard": Charlie, 4 Dec, Apt 34)
@@ -868,7 +874,7 @@ export function buildFurniture(base, leafTex, leafAlpha, barkMat, windows = []) 
     const grp = new THREE.Group(); grp.name = 'furniture' + f; grp.visible = false;
     for (const [key, geos] of Object.entries(K.b)) {
       const g = mergeGeometries(geos, false); g.computeBoundingSphere();
-      const mesh = new THREE.Mesh(g, F[key]); mesh.castShadow = true; mesh.receiveShadow = true; mesh.name = 'furn_' + key;
+      const mesh = new THREE.Mesh(g, F[key.split('@')[0]]); mesh.castShadow = true; mesh.receiveShadow = true; mesh.name = 'furn_' + key;
       grp.add(mesh);
     }
     const pg = plants.build(true); pg.traverse(o => { if (o.material) { o.material.clippingPlanes = [CUT]; } }); grp.add(pg);
