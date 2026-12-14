@@ -5,9 +5,9 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CUT, tex } from './materials.js?v=1796570000';
-import { FLOOR_H } from './data.js?v=1796570000';
-import { Forest } from './trees.js?v=1796570000';
+import { CUT, tex } from './materials.js?v=1796600000';
+import { FLOOR_H } from './data.js?v=1796600000';
+import { Forest } from './trees.js?v=1796600000';
 
 const FH = FLOOR_H;
 const DIR = { '+x': [1, 0], '-x': [-1, 0], '+z': [0, 1], '-z': [0, -1] };
@@ -263,18 +263,20 @@ function sofaClassic(K, { len = 2.1, dep = 0.92, fab = 'taupe', chaise = null, c
   const inner = len - 0.4, n = inner > 1.7 ? 3 : 2, cw = inner / n;
   for (let i = 0; i < n; i++) {
     const x = -inner / 2 + cw * (i + 0.5);
-    K.put(fab, puff(cw - 0.014, 0.15, dep - 0.26, 0.06, { top: 0.028, front: 0.012, side: 0.01 }), x, legH + 0.24 + 0.075, 0.1);
-    K.put(fab, puff(cw - 0.02, 0.42, 0.18, 0.08, { both: 0.04, top: 0.02, side: 0.012 }), x, legH + 0.24 + 0.15 + 0.21, -dep / 2 + 0.28, 0, -0.16);
+    K.put(fab + '@seat', puff(cw - 0.014, 0.15, dep - 0.26, 0.06, { top: 0.028, front: 0.012, side: 0.01 }), x, legH + 0.24 + 0.075, 0.1);
+    K.put(fab + '@back', puff(cw - 0.02, 0.42, 0.18, 0.08, { both: 0.04, top: 0.02, side: 0.012 }), x, legH + 0.24 + 0.15 + 0.21, -dep / 2 + 0.28, 0, -0.16);
   }
+  // the tags after '@' tell the photoreal renderer which piece is a seat, a back or a scatter cushion, so it can crease them and
+  // swap the scatter cushions for scanned ones that sit flush (Charlie, 14 Dec: the soft furnishings for Charter House too)
   // scatter cushions sit on the seat and lean on the back cushions, clear of both (Charlie, 3 Dec round 18: "these cushions are
   // glitching inside the sofa"): the seat top is at 0.47 m (0.5 at the crown), the back cushions' faces about 0.36 m in from the back
   const [c1, c2] = cushions, seatT = legH + 0.24 + 0.15;
-  K.put(c1, puff(0.44, 0.44, 0.1, 0.05, { both: 0.035, side: 0.01 }), -len / 2 + 0.47, seatT + 0.25, -dep / 2 + 0.52, 0.08, -0.2);
-  K.put(c2, puff(0.4, 0.4, 0.09, 0.05, { both: 0.032, side: 0.01 }), len / 2 - 0.46, seatT + 0.23, -dep / 2 + 0.51, -0.07, -0.2);
+  K.put(c1 + '@pil', puff(0.44, 0.44, 0.1, 0.05, { both: 0.035, side: 0.01 }), -len / 2 + 0.47, seatT + 0.25, -dep / 2 + 0.52, 0.08, -0.2);
+  K.put(c2 + '@pil', puff(0.4, 0.4, 0.09, 0.05, { both: 0.032, side: 0.01 }), len / 2 - 0.46, seatT + 0.23, -dep / 2 + 0.51, -0.07, -0.2);
   if (chaise) {
     const sx = chaise.side, cl = chaise.len, x = sx * (len / 2 - 0.42);
     K.put(fab, puff(0.84, 0.24, cl + 0.05, 0.06, { side: 0.006 }), x, legH + 0.12, dep / 2 + cl / 2 - 0.03);
-    K.put(fab, puff(0.8, 0.15, cl, 0.06, { top: 0.028, front: 0.012, side: 0.01 }), x, legH + 0.24 + 0.075, dep / 2 + cl / 2 - 0.05);
+    K.put(fab + '@seat', puff(0.8, 0.15, cl, 0.06, { top: 0.028, front: 0.012, side: 0.01 }), x, legH + 0.24 + 0.075, dep / 2 + cl / 2 - 0.05);
     K.put('walnut', cyl(0.024, 0.014, legH, 14), x + sx * 0.34, legH / 2, dep / 2 + cl - 0.08);
   }
 }
@@ -285,7 +287,7 @@ function armchair(K, { fab = 'cognac' }) {
   for (const sx of [-1, 1]) K.put(fab, rb(0.14, 0.42, 0.74, 0.06), sx * 0.33, 0.45, 0.02);
   K.put(fab, rb(0.54, 0.12, 0.58, 0.05), 0, 0.4, 0.06);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) K.put('brass', cyl(0.016, 0.012, 0.09, 8), sx * 0.34, 0.045, sz * 0.32);
-  K.put('linenGrey', rb(0.4, 0.38, 0.12, 0.05), 0.05, 0.62, -0.18, 0.2, -0.25);
+  K.put('linenGrey@pil', rb(0.4, 0.38, 0.12, 0.05), 0.05, 0.62, -0.18, 0.2, -0.25);
 }
 
 function bed(K, { w = 1.5, len = 2.05, fab = 'navy', throwM = 'rust', pillow2 = 'linenGrey', soft = false }) {
