@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { floraMaterials } from './flora.js?v=1796610000';
+import { floraMaterials } from './flora.js?v=1796630000';
 
 // Global horizontal section plane used for the floor cut-away. Keeps everything with y <= constant.
 export const CUT = new THREE.Plane(new THREE.Vector3(0, -1, 0), 999);
@@ -10,10 +10,36 @@ let maxAniso = 8;
 export function setAniso(a) { maxAniso = a; }
 
 const texCache = {};
+// Andy, 15 Dec: "all the gaffs around Charter have gone black". A texture with no picture yet draws black, so until each picture
+// arrives (or if it never does) it shows a plain colour of its kind instead; a picture that fails is fetched again, twice; and on a
+// phone or tablet every picture is cut to 1024 px, which needs a quarter of the graphics memory (a full set of 2048 px brick, stone
+// and slate pictures can run a phone out of it, and the pictures it cannot hold draw black)
+const COARSE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+const TEX_MAX = COARSE ? 1024 : 8192;
+const FILL = [[/_normal\./, '#8080ff'], [/_orm\./, '#ffd100'], [/grass|lawn/i, '#5f7a3a'], [/asph|tarmac|road/i, '#3b3b3d'], [/slate|roof|lead/i, '#3e4552'],
+  [/brick/i, '#8c4c3a'], [/pav|stone|kerb|cobble|flag/i, '#a39e96'], [/timber|wood|deck|oak/i, '#8a6a48']];
+function fillCanvas(path) {
+  const c = document.createElement('canvas'); c.width = c.height = 4; const x = c.getContext('2d');
+  x.fillStyle = (FILL.find(([re]) => re.test(path)) || [0, '#9a8f86'])[1]; x.fillRect(0, 0, 4, 4); return c;
+}
+function fitImage(t) {
+  const im = t.image; if (!im || !im.width || (im.width <= TEX_MAX && im.height <= TEX_MAX)) return;
+  const s = TEX_MAX / Math.max(im.width, im.height), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s));
+  try { c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true; } catch (e) {}
+}
+// the picture has a new size (the stand-in colour was 4 px): free the old graphics copy so the next frame makes one at the right size
+function fresh(t) { t.dispose(); t.needsUpdate = true; }
 export function tex(path, { srgb = true, repeat = 1, wrap = true } = {}) {
   const key = path + srgb;
   if (texCache[key]) return texCache[key];
-  const t = loader.load(path);
+  let tries = 0, t = null;
+  const retry = () => {
+    if (++tries > 2) return;
+    setTimeout(() => loader.load(path + (path.includes('?') ? '&' : '?') + 'retry=' + tries, (t2) => { t.image = t2.image; fitImage(t); fresh(t); }, undefined, retry), 1500 * tries);
+  };
+  t = loader.load(path, (tt) => { fitImage(tt); fresh(tt); }, undefined, retry);
+  if (!t.image) { t.image = fillCanvas(path); t.needsUpdate = true; }
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   if (wrap) { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
   t.anisotropy = maxAniso;
