@@ -56,7 +56,8 @@ const P = (plot, apt, floor, type, beds, sqft, price, status, note, windows, fp,
   ({ plot, apt, floor, type, beds, sqft, price, status, note, windows, fp, view });
 
 export const UNITS = [
-  P(1, 'G.01', 0, '1E', 1, 414, 186000, 'Available', 'Inside facing only', ['GC3', 'GC4'], [16.6, 3.4, 22.6, 11.0], 'Faces the residents’ courtyard garden'),
+  // Apt 1 reserved (Charlie, 15 Dec): 'Sold' reads Reserved on every model and hides the flat's room 360s
+  P(1, 'G.01', 0, '1E', 1, 414, 186000, 'Sold', 'Inside facing only', ['GC3', 'GC4'], [16.6, 3.4, 22.6, 11.0], 'Faces the residents’ courtyard garden'),
   P(2, 'G.02', 0, '1E', 1, 414, 186000, 'Sold', 'Inside facing only', ['GC1', 'GC2'], [10.9, 3.4, 16.6, 11.0], 'Faces the residents’ courtyard garden'),
   P(3, 'G.03', 0, '1D', 1, 435, 196000, 'Sold', 'Corner, 4 windows', ['CG1', 'CG2', 'HV1', 'HV2'], [0, 0, 7.4, 6.2], 'Corner apartment onto Churchgate and Harvey Street'),
   P(4, 'G.04', 0, '1C', 1, 410, 188000, 'Available', 'Facing St Mary’s Gate, square layout', ['HV3', 'HV4'], [0, 6.2, 6.7, 13.3], 'Faces St Mary’s Gate across Harvey Street'),

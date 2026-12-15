@@ -4,9 +4,9 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { boxGeom, boxUV } from './building.js?v=1796600000';
-import { groundAt, letteringTexture } from './world.js?v=1796600000';
-import { makeFlora } from './flora.js?v=1796600000';
+import { boxGeom, boxUV } from './building.js?v=1796610000';
+import { groundAt, letteringTexture } from './world.js?v=1796610000';
+import { makeFlora } from './flora.js?v=1796610000';
 // split a flat shape into a fine even mesh (no edge longer than about L), so it can follow sloping ground: Churchgate climbs
 // past the play park, and a four-corner quad would cut through the slope and the grass under it would vanish into the
 // terrain. Every triangle is cut into the same n x n pattern, so shared edges split at the same points (no cracks).
@@ -42,7 +42,7 @@ class Buckets {
       for (const g of list) if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
       const g = mergeGeometries(list, false); if (!g) continue;
       const mat = typeof k === 'string' ? M[k] : k;
-      const mesh = new THREE.Mesh(g, mat); mesh.castShadow = shadows; mesh.receiveShadow = true; mesh.name = 'ctx_' + (typeof k === 'string' ? k : 'mat');
+      const mesh = new THREE.Mesh(g, mat); mesh.castShadow = shadows; mesh.receiveShadow = true; mesh.name = 'ctx_' + (typeof k === 'string' ? k : (k.userData && k.userData.tag) || 'mat');
       parent.add(mesh);
     }
   }
@@ -1122,6 +1122,10 @@ export function buildCourtyard(M, forest, festoon) {
   // L-shaped bench with cushions, two lounge chairs round a low table on an outdoor rug, lanterns, and flowers and planters round it
   const SOFT = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 });
   const cushOat = SOFT('#d9cdb8'), cushSage = SOFT('#9aa98c'), cushMustard = SOFT('#c7a052'), cushRust = SOFT('#b56a4c'), cushCream = SOFT('#efe8da');
+  // tags for the photoreal renderer: seat and back cushions get creased, scatter cushions are swapped for scanned ones that sit
+  // flush on the seat and back (Charlie, 15 Dec: "yes fix cushions charter", the courtyard pergola's cushions)
+  cushOat.userData.tag = 'cushOat@seat'; cushCream.userData.tag = 'cushCream@back';
+  cushMustard.userData.tag = 'cushMustard@pil'; cushSage.userData.tag = 'cushSage@pil'; cushRust.userData.tag = 'cushRust@pil';
   const rugM = SOFT('#cbbca2'), rugEdge = SOFT('#6f5c48');
   const potClay = new THREE.MeshStandardMaterial({ color: '#b46a45', roughness: 0.85 }), potStone = new THREE.MeshStandardMaterial({ color: '#cfc8bb', roughness: 0.9 });
   const glowM = new THREE.MeshStandardMaterial({ color: '#4a4237', emissive: '#ffcf86', emissiveIntensity: 0.9, roughness: 0.3 });
