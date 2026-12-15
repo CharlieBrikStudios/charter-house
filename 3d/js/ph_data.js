@@ -19,7 +19,7 @@ export const PH_SITE = {
   rent1: 1250, rent2: 1525,          // Brik forecast Oct 2026: 1 bed £1,250, 2 bed £1,500–1,550
   reservation: 2500,                 // Print House reservation deposit (ROI deck)
   whatsapp: '447353164480', phone: '07353 164480', email: 'charlie@brik-studios.com',
-  updated: '18 Nov 2026',
+  updated: '15 Dec 2026',
   // placement in the town model: the main block's long axis runs 11.7° off Seaton House's side (OpenStreetMap), as the GA
   // plans, which also lays it parallel to Fletcher Street; origin set so the side block's Fletcher face is 3.5 m off that
   // road's centre line and it stands 1 m clear of Seaton House (13 Nov 2026; the old axis was 19° out)
@@ -62,12 +62,13 @@ const SLOTS = [
   { type: '1C', fp: [0, P_.C1, P_.PW[0], P_.D], facing: 'Fletcher Street and St Joseph’s', corner: true,   // its real outline: the 45° chamfer at the street corner
     polyPlan: [[0, P_.C1 + P_.CH], [P_.CH, P_.C1], [P_.PW[0], P_.C1], [P_.PW[0], P_.D], [0, P_.D]] },
 ];
+// Charlie, 15 Dec: prices up on the 16 units unsold in Salesforce (1-10, 33-35, 37, 39, 40), +£100,000 in total, sold units unchanged.
 // Charlie, 8 Dec: Apts 2, 5, 7, 34, 38 and 39 sold; 10 Dec: Apt 36 reserved, Apt 38 back to available; 15 Dec: Apt 38 reserved again
-const SF = [[1,'G',1,414.2,182000,'Available'],[2,'G',1,414.2,182000,'Sold'],[3,'G',2,650.7,293000,'Available'],[4,'G',1,432.5,188000,'Available'],[5,'G',1,432.5,188000,'Sold'],[6,'G',1,432.5,188000,'Available'],[7,'G',1,429.8,188000,'Sold'],[8,'G',1,411.2,182000,'Available'],
-  [9,'1',1,414.2,185000,'Available'],[10,'1',1,414.2,185000,'Available'],[11,'1',2,650.7,296000,'Exchanged'],[12,'1',1,432.5,192000,'Exchanged'],[13,'1',1,432.5,192000,'Exchanged'],[14,'1',1,432.5,192000,'Exchanged'],[15,'1',1,429.8,192000,'In Legals'],[16,'1',1,411.2,186000,'Exchanged'],
+const SF = [[1,'G',1,414.2,188000,'Available'],[2,'G',1,414.2,188000,'Sold'],[3,'G',2,650.7,300000,'Available'],[4,'G',1,432.5,194000,'Available'],[5,'G',1,432.5,194000,'Sold'],[6,'G',1,432.5,194000,'Available'],[7,'G',1,429.8,194000,'Sold'],[8,'G',1,411.2,189000,'Available'],
+  [9,'1',1,414.2,191000,'Available'],[10,'1',1,414.2,191000,'Available'],[11,'1',2,650.7,296000,'Exchanged'],[12,'1',1,432.5,192000,'Exchanged'],[13,'1',1,432.5,192000,'Exchanged'],[14,'1',1,432.5,192000,'Exchanged'],[15,'1',1,429.8,192000,'In Legals'],[16,'1',1,411.2,186000,'Exchanged'],
   [17,'2',1,414.2,187000,'Exchanged'],[18,'2',1,414.2,187000,'In Legals'],[19,'2',2,650.7,298000,'Exchanged'],[20,'2',1,432.5,194000,'Exchanged'],[21,'2',1,432.5,194000,'Exchanged'],[22,'2',1,432.5,194000,'Exchanged'],[23,'2',1,429.8,194000,'Exchanged'],[24,'2',1,411.2,188000,'Exchanged'],
   [25,'3',1,414.2,189000,'Exchanged'],[26,'3',1,414.2,189000,'Exchanged'],[27,'3',2,650.7,299000,'Exchanged'],[28,'3',1,432.5,196000,'Exchanged'],[29,'3',1,432.5,196000,'Exchanged'],[30,'3',1,432.5,196000,'In Legals'],[31,'3',1,429.8,196000,'In Legals'],[32,'3',1,411.2,190000,'Exchanged'],
-  [33,'4',1,414.2,184000,'Available'],[34,'4',1,414.2,184000,'Sold'],[35,'4',2,650.7,295000,'Available'],[36,'4',1,432.5,189000,'Sold'],[37,'4',1,432.5,189000,'Available'],[38,'4',1,432.5,189000,'Sold'],[39,'4',1,429.8,189000,'Sold'],[40,'4',1,411.2,184000,'Available']];
+  [33,'4',1,414.2,190000,'Available'],[34,'4',1,414.2,190000,'Sold'],[35,'4',2,650.7,302000,'Available'],[36,'4',1,432.5,189000,'Sold'],[37,'4',1,432.5,195000,'Available'],[38,'4',1,432.5,189000,'Sold'],[39,'4',1,429.8,195000,'Sold'],[40,'4',1,411.2,191000,'Available']];
 export const PH_UNITS = SF.map(([plot, fl, beds, sqft, price, status]) => {
   const floor = fl === 'G' ? 0 : +fl, k = (plot - 1) % 8, s = SLOTS[k];
   const top = floor === 4;
