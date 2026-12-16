@@ -123,7 +123,7 @@ if (IS_UBL) {
 if (IS_TVD) {
   document.querySelectorAll('.brand img, .lcard img').forEach(i => { i.src = BASE + 'brand_tvd.png'; i.alt = 'Tiviot Dale'; });
   $('.brand .addr').textContent = 'Tiviot Dale · Percy Street · Stockport · SK1';
-  $('#btn-tour').hidden = true; $('#btn-build').hidden = true; $('#btn-360').hidden = true; $('#btn-area').hidden = true;
+  $('#btn-build').hidden = true; $('#btn-360').hidden = true; $('#btn-area').hidden = true;
   const vb = { front: 'The corner', rear: 'Percy Street', street: 'Tiviot Dale', above: 'From above' };
   document.querySelectorAll('#views [data-view]').forEach(b => { if (vb[b.dataset.view]) b.textContent = vb[b.dataset.view]; });
   $('#btn-clay').title = 'Turn every other building into a plain white architectural model so Tiviot Dale stands out';
@@ -524,7 +524,7 @@ async function build() {
   scene.add(contextGroup);
   if (contextGroup.userData.cars && contextGroup.userData.cars.length) addCars(contextGroup.userData.cars);   // parked in the Churchgate car park
   worldGroup = buildWorld(W, M, BASE, forest, {
-    tex, ...(TOUR_WORLD ? { splat: 'tour/world_tour_splat.png' } : {}), white: [],   /* no painted fronts: the two by Market Place are brick (Charlie, 19 Nov video: "this building isn't white"), and the office by the Print House read as a white bit sticking out */ churchgate: CHURCHGATE, ...(IS_PH ? { slateNear: [-45, 215, 170] } : {}),
+    tex, ...(TOUR_WORLD ? { splat: 'tour/world_tour_splat.png' } : {}), white: [],   /* no painted fronts: the two by Market Place are brick (Charlie, 19 Nov video: "this building isn't white"), and the office by the Print House read as a white bit sticking out */ churchgate: CHURCHGATE, ...(IS_PH ? { slateNear: [-45, 215, 170] } : {}), ...(IS_TVD ? { slateNear: [-385, -50, 260], slateTops: true } : {}),
     exclude: [[-50, -44, 0.5, -11], [-1, -38, 32, -11], [-4, -2, 46, 36], [-66, -2, -8, 40], [-110, -3, -74, 13]],
     keepOut: [PLACES.churchKeep, (x, z) => Math.hypot(x + 156, z - 105) < 24,   // Underbank Lofts' garden is planted by the building itself
       (x, z) => {   // no stray trees inside The Print House plot or Seaton House
@@ -2529,9 +2529,24 @@ const eyeAt = (x, z, h = 1.65) => V3(x, groundAt(x, z) + h, z);
 let SPOTS = [], spotPins = [], clayForTour = false;
 let PANO_INDEX = [];   // photoreal panoramas present in assets/pano (index.json, written when they are rendered)
 const T = { spot: -1, prev: null, door: null };
-const INNER360 = ['courtyard', 'walkway', 'garden', 'garden2', 'walk1', 'walktop'];   // 360s inside the site keep the natural lens; street 360s open at 110 deg (Charlie, 16 Dec)
+const INNER360 = ['courtyard', 'walkway', 'garden', 'garden2', 'walk1', 'walktop', 'tentrance'];   // 360s inside the site keep the natural lens; street 360s open at 110 deg (Charlie, 16 Dec)
 function buildSpots() {
-  if (IS_OSL || IS_UBL || IS_TVD) { SPOTS = []; }
+  if (IS_TVD) {
+    // Tiviot Dale: four eye-height points on the streets round it and five raised ones, one high up outside each side (as The Print
+    // House and Charter House, 16 Dec), for the 3D tour and the 8K street 360s. CH.local(u, y, v): u along Tiviot Dale (south), v into the site
+    const L = (u, y, v) => CH.local(u, y, v), E = (u, v) => { const p = CH.local(u, 0, v); p.y = groundAt(p.x, p.z) + 1.65; return p; };
+    SPOTS = [
+      { id: 'tcorner', name: 'The corner', at: E(42, -19), look: L(17, 8, 4), note: 'Across the junction from the rounded brick corner of Tiviot Dale and Percy Street: the view in the CGI.' },
+      { id: 'tiviot', name: 'Tiviot Dale', at: E(-12, -5.7), look: L(12, 7, 0), note: 'Up Tiviot Dale to the corner: the residents’ entrance and the five tall arches.' },
+      { id: 'tentrance', name: 'The entrance', at: E(1.5, -8.5), look: L(1.5, 2, 0), note: 'The residents’ entrance at the north end of Tiviot Dale.' },
+      { id: 'percy', name: 'Percy Street', at: E(16.5, 27.6), look: L(18, 8, 2), note: 'Down Percy Street to the corner, past the shop arches.' },
+      { id: 'tcornerup', name: 'The corner, from above', at: L(40, 10, -20), look: L(16, 6, 4), note: 'About 10 m up across the junction: both street fronts and the rounded corner.', glide: false },
+      { id: 'tiviotup', name: 'Above Tiviot Dale', at: L(6, 12, -17), look: L(8, 7, 3), note: 'About 12 m up across Tiviot Dale: the whole Tiviot Dale front.', glide: false },
+      { id: 'percyup', name: 'Above Percy Street', at: L(36, 14, 15), look: L(15, 7, 10), note: 'About 12 m up across Percy Street: the whole Percy Street front.', glide: false },
+      { id: 'northup', name: 'The back, from the air', at: L(-12, 14, 18), look: L(7, 7, 11), note: 'About 14 m up behind the building: the north and east walls and the sedum roof.', glide: false },
+      { id: 'tvdhigh', name: 'High above Tiviot Dale', at: L(46, 30, -30), look: L(10, 4, 10), note: 'About 30 m up: Tiviot Dale, the Mersey, Merseyway and the town round them.', glide: false },
+    ];
+  } else if (IS_OSL || IS_UBL) { SPOTS = []; }
   else if (IS_PH) {
     const L = (u, y, v) => CH.local(u, y, v), F = FLOOR_H;
     SPOTS = [

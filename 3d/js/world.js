@@ -756,7 +756,8 @@ gWet = S.b;`)
     for (const [list, col, nm] of [[roofsLead.filter(x => !x.userData.ub), '#8a8c8f', 'town_roofLead'], [roofsLead.filter(x => x.userData.ub), '#5f6266', 'town_roofLeadUB']]) {
       if (!list.length) continue;
       const g = worldUV(mergeGeometries(list.map(x => x.index ? x.toNonIndexed() : x), false), 8);
-      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: feltTexture(), color: col, roughness: 0.93 })); m.receiveShadow = true; m.name = nm; group.add(m);
+      // opts.slateTops (Tiviot Dale, Charlie 16 Dec: "top of buildings should have roofs not be flat grey"): the tops in the same slate as the slopes
+      const m = new THREE.Mesh(opts.slateTops ? worldUV(g, 2.6) : g, opts.slateTops ? (M._slateTop ||= (() => { const t = M.cSlate.clone(); t.color = t.color.clone().multiplyScalar(0.62); return t; })()) : new THREE.MeshStandardMaterial({ map: feltTexture(), color: col, roughness: 0.93 })); m.receiveShadow = true; m.name = nm; group.add(m);
     }
   }
   if (roofsSlate.length) {

@@ -68,7 +68,11 @@ export function buildTVD(M, opts = {}) {
   const gAt = (x, z) => { const [wx, wz] = tw(x, z); return (groundAt ? groundAt(wx, wz) : y0) - y0; };
   const G = {}; const add = (k, g) => (G[k] ||= []).push(g.index ? g.toNonIndexed() : g);
   const windows = [], roomGeo = {};
-  const unitAt = (f, pt) => TVD_UNITS.find(u => u.floor === f && inPoly(pt, u.poly));
+  // the flat behind a window: the one whose outline holds the point, else the nearest on that floor (the draft outlines leave gaps
+  // by the east and north walls, and a window there showed the empty shell through it)
+  const cen = (P) => [P.reduce((a, q) => a + q[0], 0) / P.length, P.reduce((a, q) => a + q[1], 0) / P.length];
+  const unitAt = (f, pt) => TVD_UNITS.find(u => u.floor === f && inPoly(pt, u.poly)) ||
+    TVD_UNITS.filter(u => u.floor === f).sort((a, b) => { const ca = cen(a.poly), cb = cen(b.poly); return Math.hypot(ca[0] - pt[0], ca[1] - pt[1]) - Math.hypot(cb[0] - pt[0], cb[1] - pt[1]); })[0];
 
   // ---- a wall with openings along p0 -> p1, outward normal n; the outer face on the line, D deep inside it.
   // openings: { a, b, y0, y1, kind: 'win' | 'pair' | 'arch' | 'door', floor }
