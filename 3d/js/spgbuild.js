@@ -202,6 +202,7 @@ export function buildSPG(M, opts = {}) {
     F.piece(-0.06, FRONT_W + 0.06, 13.08, 13.22, 0, 0.2, 'stone');    // bed mould
     for (let s = 0.12; s < FRONT_W - 0.1; s += 0.26) F.piece(s, s + 0.12, 13.08, 13.3, 0, 0.26, 'stone');   // dentils
     F.piece(-0.1, FRONT_W + 0.1, 13.3, PARAPET, 0, 0.38, 'stone');    // the cornice
+    F.piece(-0.1, FRONT_W + 0.1, PARAPET, PARAPET + 0.06, -0.55, 0.38, 'stone');   // coping over the whole parapet (its brick top showed as red stripes)
     // a small slated pediment over the middle bay
     { const a = 3.45, b = 8.15, c = (a + b) / 2, sh = new THREE.Shape([new THREE.Vector2(a - 0.1, PARAPET), new THREE.Vector2(b + 0.1, PARAPET), new THREE.Vector2(c, 14.62)]);
       F.shapePiece(sh, -0.6, 0.12, 'stone');
@@ -226,6 +227,7 @@ export function buildSPG(M, opts = {}) {
           F.piece(-0.04, len, 11.85, 12.62, 0, 0.12, 'stone'); F.piece(-0.06, len, 13.08, 13.22, 0, 0.2, 'stone');
           for (let s = 0.12; s < len - 0.1; s += 0.26) F.piece(s, s + 0.12, 13.08, 13.3, 0, 0.26, 'stone');
           F.piece(-0.1, len, 13.3, PARAPET, 0, 0.38, 'stone');
+          F.piece(-0.1, len, PARAPET, PARAPET + 0.06, -0.5, 0.38, 'stone');
         } else {
           F.piece(0, len, EAVES - 0.55, EAVES - 0.38, 0, 0.1, 'band');                                           // corbelled eaves course
           for (let s = 0.1; s < len - 0.1; s += 0.34) F.piece(s, s + 0.17, EAVES - 0.38, EAVES - 0.2, 0, 0.12, 'band');
