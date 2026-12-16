@@ -15,7 +15,8 @@ import { phFitMats, PH_LOOKS } from './phfit.js?v=1796680000';
 import { GRV_FIT } from './grv_rooms.js?v=1796680000';
 import { GRV_OPENINGS } from './grvbuild.js?v=1796680000';
 
-const H = 2.45;        // floor to ceiling (the slab above has its underside at 2.46)
+const H0 = 2.45;       // floor to ceiling (the slab above has its underside at 2.46)
+const H2 = 2.22;       // the top floor: under the main roof's eaves (7.7, 2.3 above the floor), so no roof timbers show at the ceiling's edge
 const DOOR_H = 2.04;
 const rb = (w, h, d, r = 0.02) => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2 - 1e-3, h / 2 - 1e-3, d / 2 - 1e-3));
 let EXTRA = null;
@@ -49,7 +50,7 @@ export function buildGRVFitout(units, F, FH, FM) {
   const plots = new Set(units.map(u => u.plot));
   const G = {}; const add = (k, g) => (G[k] ||= []).push(g.index ? g.toNonIndexed() : g);
   const K = new Kit(), pieces = [];
-  const y0 = F * FH;
+  const y0 = F * FH, H = F === 2 ? H2 : H0;
   const mine = (o) => o.f === F && plots.has(o.plot);
   // a box along a(u, v) -> b, pushed off the line by `off` along n, thickness t, from ya to yb
   const bar = (k, a, b, n, off, t, ya, yb) => {
@@ -69,12 +70,15 @@ export function buildGRVFitout(units, F, FH, FM) {
   for (const r of GRV_FIT.floors) if (mine(r)) { flat(FLOOR[r.type] || 'plankCH', r.poly, 0.016 + (r.type === 'bath' ? 0.004 : r.type === 'bed' ? 0.002 : 0)); flat('ceilW', r.ceil, H, true); }
 
   // ---- partitions: plastered, a white skirting both sides
-  for (const w of GRV_FIT.walls) if (mine(w)) {
-    bar('wall', w.a, w.b, w.n, w.t / 2, w.t, 0, H);
-    bar('trim', w.a, w.b, w.n, w.t / 2, w.t + 0.024, 0, 0.12);
-  }
+  // (one clean outline per run of wall, made in grv_fit.py: the scanned pieces showed as broken stubs in the floor view, 16 Dec)
+  const prism = (k, P, holes, ya, yb) => {
+    const sh = new THREE.Shape(P.map(([u, v]) => new THREE.Vector2(u, -v)));
+    for (const h of holes || []) sh.holes.push(new THREE.Path(h.map(([u, v]) => new THREE.Vector2(u, -v))));
+    const g = new THREE.ExtrudeGeometry(sh, { depth: yb - ya, bevelEnabled: false }); g.rotateX(-Math.PI / 2); g.translate(0, y0 + ya, 0); add(k, g);
+  };
+  for (const w of GRV_FIT.wpoly) if (w.f === F) { prism('wall', w.p, w.h, 0, H); prism('trim', w.sk, w.skh, 0, 0.12); }
   // a plaster lining on the inside of the old stone outer walls (the bare stone showed inside the rooms), open at each window
-  for (const w of GRV_FIT.outer) if (mine(w)) {
+  for (const w of GRV_FIT.shell) if (w.f === F) {
     const L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]), du = (w.b[0] - w.a[0]) / L, dv = (w.b[1] - w.a[1]) / L;
     const holes = [];
     for (const o of GRV_OPENINGS) {

@@ -312,7 +312,7 @@ export function buildGRV(M, opts = {}) {
   }
   // stone chimney stacks with clay pots (E006: a tall stack at the north party wall, stacks on the ridge, a big one on the wing)
   for (const [u, v, w, d, h, pots] of [[25.6, 3.8, 1.0, 3.2, RIDGE + 2.4, 5], [13.0, 3.6, 0.9, 1.9, RIDGE + 1.3, 3], [3.0, 3.0, 0.9, 1.6, RIDGE + 1.2, 2], [-2.6, 11.5, 2.6, 1.0, RIDGE + 2.6, 5], [19.5, 12.0, 0.9, 1.8, RIDGE + 1.0, 2]]) {
-    add('stoneRear', box(u - w / 2, v - d / 2, u + w / 2, v + d / 2, u > 17 && v > 9 ? 2 * FH + 0.5 : EAVES - 0.3, h));   // from the slates up (the stack on the rear wing from its lean-to): a deeper base stood up through the cut-away top floor add('dress', box(u - w / 2 - 0.08, v - d / 2 - 0.08, u + w / 2 + 0.08, v + d / 2 + 0.08, h - 0.22, h - 0.05));
+    add('stoneRear', box(u - w / 2, v - d / 2, u + w / 2, v + d / 2, pipUV(GRV_LEVELS[3], u, v) ? 2 * FH + 2.27 : 2 * FH + 0.5, h));   // the base above the top-floor flats' ceilings (2.22), under the slates: at EAVES - 0.3 it hung in the bedrooms as a stone beam (16 Dec)   // from the slates up (the stack on the rear wing from its lean-to): a deeper base stood up through the cut-away top floor add('dress', box(u - w / 2 - 0.08, v - d / 2 - 0.08, u + w / 2 + 0.08, v + d / 2 + 0.08, h - 0.22, h - 0.05));
     for (let k = 0; k < pots; k++) { const g = new THREE.CylinderGeometry(0.13, 0.16, 0.55, 10); const along = d >= w; g.translate(along ? u : u - w / 2 + w * (k + 0.5) / pots, h + 0.22, along ? v - d / 2 + d * (k + 0.5) / pots : v); add('pots', g); }
   }
 

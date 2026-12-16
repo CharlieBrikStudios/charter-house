@@ -41,7 +41,7 @@ def roof(poly, party_test, eaves, pitch, cap, over=OVER, step=0.35):
             (ax, az), (bx, bz) = edges[k]; dx, dz = bx-ax, bz-az; L2 = dx*dx+dz*dz
             t = max(0, min(1, ((u-ax)*dx+(v-az)*dz)/L2)); d = np.hypot(u-ax-t*dx, v-az-t*dz)
             if d < best[0]: best = (d, k)
-        s = 1 if poly.contains(Point(u, v)) else -1
+        s = 1 if poly.buffer(0.03, join_style=2).contains(Point(u, v)) else -1   # on a wall it meets counts as inside (16 Dec fix: roofs dipped down along the walls they meet, into Unit 5)
         return best[0]*s, best[1]
     grow = poly.buffer(over, join_style=2)
     for k in party:   # no overhang over a wall it meets: cut back to that wall line
