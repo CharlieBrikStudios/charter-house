@@ -1,17 +1,17 @@
-// Underbank Lofts: the two homes still for sale, fitted out from the Ollier Smurthwaite tender GA plans (T201A, T205B) and
+// Underbank Lofts: the homes still for sale (only Plot 13 since 3 Dec), fitted out from the Ollier Smurthwaite tender GA plans (T201A, T205B) and
 // dressed as the Archsphere CGIs: charcoal handleless kitchens with LED strips under the wall units and a stone splashback,
 // pale oak floors, black four-panel doors and dark skirtings, sisal in the bedrooms; Plot 1 (lower ground, 2.5 m ceilings)
 // with a curved bouclé sofa, brass and leather coffee table and travertine sideboard; Plot 13 (in the roof) under its
-// vaulted ceiling and rooflights, with a green velvet sofa, walnut, and mid-century armchairs. The sold homes stay empty.
+// vaulted ceiling and rooflights, with a green velvet sofa, walnut, and mid-century armchairs. Sold homes stay empty: the loop skips them.
 // Built in the Underbank model's plan frame (x = u, z = v, y above the lower ground floor), inside the model's transform.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { CUT } from './materials.js?v=1796680000';
-import { Kit, bed, bedside, chair, rug, coffeeTable } from './furniture.js?v=1796680000';
-import { UBL_LEVELS } from './ubl_data.js?v=1796680000';
-import { UBL_VELUX } from './ublbuild.js?v=1796680000';
-import { plankTexture, weaveTexture, tileTexture, stoneTexture, rugTexture, finishUV } from './finishes.js?v=1796680000';
+import { CUT } from './materials.js?v=1796690000';
+import { Kit, bed, bedside, chair, rug, coffeeTable } from './furniture.js?v=1796690000';
+import { UBL_LEVELS } from './ubl_data.js?v=1796690000';
+import { UBL_VELUX } from './ublbuild.js?v=1796690000';
+import { plankTexture, weaveTexture, tileTexture, stoneTexture, rugTexture, finishUV } from './finishes.js?v=1796690000';
 
 let MATS = null;
 function mats() {
@@ -195,6 +195,7 @@ export function buildUBLFitout(units, F, FH, FM) {
   };
 
   for (const u of units) {
+    if (u.status === 'Sold') continue;   // sold homes stay empty inside (Charlie, 16 Dec: "empty plot 1")
     if (u.plot === 1) {
       // ---------------- Plot 1, lower ground floor (+52.00), 2.5 m ceilings
       const y0 = 0.05, H = 2.5;
