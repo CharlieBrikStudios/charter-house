@@ -312,3 +312,20 @@ export const UBL_PROOF = [
   { k: 'Terms', v: '999-year lease, nil ground rent, service charge £1.99 per sq ft, 10-year build warranty. Completion Q1 2027.' },
   { k: 'The last one', v: '24 of the 25 apartments are sold. Plot 13 is the last.' },
 ];
+
+// ---------------------------------------------------------------- The Grove, Buxton: a listed hotel turned into 17 apartments
+export const GRV_PICKS = {};
+export function grvPitch(u) {
+  const p = { badge: GRV_PICKS[u.plot] || null, head: '', points: [], supply: null };
+  p.head = u.floor === 2 ? 'Top floor of the former Grove Hotel, under the slate roof.' : u.floor === 0 ? 'First floor of the former Grove Hotel, above the iron-and-glass canopy.' : 'Second floor of the former Grove Hotel, with tall sash windows.';
+  p.points = ['A Grade II listed stone building on Grove Parade, in the centre of Buxton.',
+    'Tall timber sash windows, restored as part of the conversion.',
+    'A short walk to The Crescent, the Pavilion Gardens and Buxton station.'];
+  if (u.floor === 2) p.points.push('Top floor: nobody above you.');
+  return p;
+}
+export const GRV_PROOF = [
+  { k: 'The building', v: 'The former Grove Hotel, Grade II listed, with its 1883 cast-iron and glass canopy over Grove Parade.' },
+  { k: 'Location', v: 'Buxton town centre: The Crescent, the Opera House and the Pavilion Gardens on the doorstep; the station a 3-minute walk.' },
+  { k: 'Completion', v: 'Expected mid 2027.' },
+];

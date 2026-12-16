@@ -367,8 +367,9 @@ export const townUniforms = { uLit: { value: 0 }, uTime: { value: 0 } };
 // the polygon (world x, z), up to 32 points; uHoleN = 0 leaves the terrain whole
 export const holeUniforms = { uHoleN: { value: 0 }, uHoleP: { value: Array.from({ length: 32 }, () => new THREE.Vector2()) } };
 export function setGroundHole(poly) { const n = Math.min(32, poly.length); holeUniforms.uHoleN.value = n; for (let i = 0; i < n; i++) holeUniforms.uHoleP.value[i].set(poly[i][0], poly[i][1]); }
-function townMaterial(M) {
-  const m = new THREE.MeshStandardMaterial({ map: M.cBrickOld.map, normalMap: M.cBrickOld.normalMap, roughness: 0.9, metalness: 0, envMapIntensity: 0.8 });
+function townMaterial(M, src) {
+  src = src || M.cBrickOld;
+  const m = new THREE.MeshStandardMaterial({ map: src.map, normalMap: src.normalMap, roughness: 0.9, metalness: 0, envMapIntensity: 0.8 });
   m.normalScale.set(0.8, 0.8);
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, townUniforms);
@@ -466,6 +467,9 @@ float gWin = 0.0, gLit = 0.0, gFrame = 0.0;`)
 
 // ------------------------------------------------------------------ buildings
 const STYLE = { house: 0, flats: 1, shop: 2, office: 3, works: 4, shed: 5, canopy: 6, plain: 7 };
+// Buxton (The Grove): the town is buff gritstone and limestone ashlar, not brick
+let TOWN_STONE = false;
+const STONES = [[1.0, 0.95, 0.86], [0.92, 0.86, 0.76], [1.06, 1.0, 0.9], [0.84, 0.78, 0.7], [0.97, 0.93, 0.87], [0.88, 0.84, 0.8]];
 const BRICKS = [[1.0, 1.0, 1.0], [0.86, 0.8, 0.78], [1.08, 0.98, 0.94], [0.78, 0.72, 0.7], [1.2, 1.06, 0.9], [0.95, 0.9, 0.9]];
 
 class Wall {
@@ -514,7 +518,7 @@ function addBuilding(Wl, roofsFlat, roofsSlate, chim, b, i, roofsLead = roofsFla
   const st = STYLE[b.s] ?? 3;
   const sd = hash(b.id + 0.37);
   const oldTown = (c[0] < -60 && c[0] > -280 && c[1] > -80 && c[1] < 160) || Math.hypot(c[0] + 52, c[1] - 204) < 170;   // and round the Print House (Victorian brick, 18 Nov)   // brick, not random white render, round Market Place and the Underbanks (Charlie, 18 Nov)
-  const tint = b.white || (!oldTown && (st === 2 || st === 3) && hash(b.id * 3.3) < 0.18) ? [2, 2, 2] : st === 5 ? [0.55, 0.6, 0.6] : BRICKS[Math.floor(hash(b.id * 1.7) * BRICKS.length)];
+  const tint = b.white || (!oldTown && (st === 2 || st === 3) && hash(b.id * 3.3) < 0.18) ? [2, 2, 2] : st === 5 ? [0.55, 0.6, 0.6] : (TOWN_STONE ? STONES : BRICKS)[Math.floor(hash(b.id * 1.7) * (TOWN_STONE ? STONES : BRICKS).length)];
   // per-building corrections from Charlie and the drone footage (OSM heights are rough)
   //  12: the building between St Mary's Gate and the brewery is one storey with its roof as the second (Charlie, 18 Nov)
   //      its windows are set from the highest ground round it, so the yard by its gable end no longer runs over their bottoms
@@ -736,15 +740,16 @@ gWet = S.b;`)
   }
   // ---- buildings
   const Wl = new Wall(), roofsFlat = [], roofsSlate = [], roofsLead = [], chim = []; ROOF_TRIM = []; ROOF_GUT = []; ROOF_COPE = []; ROOF_ROLL = [];
+  TOWN_STONE = !!opts.stone;
   for (const id of (opts.white || [])) { const b = W.bld.find(q => q.id === id); if (b) b.white = true; }
   // round the Print House the grey flat roofs become slate (Charlie, 18 Nov: "nothing's built like that with a really grey flat
   // roof"); sheds, canopies and the big works roofs stay flat
   if (opts.slateNear) { const [cx, cz, rr] = opts.slateNear; for (const b of W.bld) { if (b.r !== 'flat' || ['shed', 'canopy'].includes(b.s)) continue; let x = 0, z = 0; for (const q of b.p) { x += q[0]; z += q[1]; } x /= b.p.length; z /= b.p.length; if (Math.hypot(x - cx, z - cz) < rr) b.r = 'gable'; } }   // every size now, works included (the big flat ones read as empty, Charlie's video 6:20)
   W.bld.forEach((b, i) => addBuilding(Wl, roofsFlat, roofsSlate, chim, b, i, roofsLead));
   if (W.special.brewery) buildBrewery(M, W.special.brewery, Wl, roofsFlat, chim, group, W.special.brewery_bulk);
-  const tm = townMaterial(M);
+  const tm = townMaterial(M, opts.stone ? M.stone : null);
   const wm = new THREE.Mesh(Wl.geometry(), tm); wm.castShadow = true; wm.receiveShadow = true; wm.name = 'town_walls'; group.add(wm);
-  try { group.add(buildShopfronts(groundAt)); } catch (e) { console.warn('shop fronts', e); }   // painted shop fronts on the old town's streets (18 Nov)
+  if (!opts.stone) try { group.add(buildShopfronts(groundAt)); } catch (e) { console.warn('shop fronts', e); }   // painted shop fronts on the old town's streets (18 Nov)
   const worldUV = (g, sc) => { const p = g.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i) / sc; uv[i * 2 + 1] = p.getZ(i) / sc; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g; };
   if (roofsFlat.length) {
     const g = worldUV(mergeGeometries(roofsFlat.map(x => { x = x.index ? x.toNonIndexed() : x; if (!x.attributes.color) x.setAttribute('color', new THREE.BufferAttribute(new Float32Array(x.attributes.position.count * 3).fill(0.75), 3)); return x; }), false), 8);
