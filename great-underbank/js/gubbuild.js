@@ -8,15 +8,15 @@
 // Heights in metres above the ground floor (+45.83 m AOD).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GUB_SITE, GUB_UNITS, GUB_LEVELS } from './gub_data.js?v=1796680000';
-import { roomBox } from './building.js?v=1796680000';
-import { roomMaterial } from './materials.js?v=1796680000';
+import { GUB_SITE, GUB_UNITS, GUB_LEVELS } from './gub_data.js?v=1796690000';
+import { roomBox } from './building.js?v=1796690000';
+import { roomMaterial } from './materials.js?v=1796690000';
 
 const NF = 3;
 const W = 8.0;                 // street front, party wall to party wall
 const D = 8.0;                 // main building, front to rear wall
 const EAVES = 8.93, RIDGE = 11.43;
-const OUT = { u0: 0, u1: 3.9, v0: D, v1: 12.4, eaves: 8.0, ridge: 10.2 };   // the outrigger behind no. 15
+const OUT = { u0: 0, u1: 3.9, v0: D, v1: 12.4, eaves: 9.0, ridge: 10.4 };   // heights from the existing north elevation L(-4)001   // the outrigger behind no. 15
 const BACK = { u0: 3.9, u1: W, v0: D, v1: 12.3, top: 3.42 };                // the back of the shop behind no. 13
 export const GUB_OUTLINE = [[0, 0], [W, 0], [W, BACK.v1], [OUT.u1, BACK.v1], [OUT.u1, OUT.v1], [0, OUT.v1]];
 
@@ -173,7 +173,7 @@ export function buildGUB(M, opts = {}) {
     // main rear wall above the back of the shop and beside the outrigger (v = D, seen from the east)
     const n = [0, 1];
     const R1 = [[5.0, 5.9], [6.6, 7.5]], R2 = [[6.1, 7.0]];
-    const holes = [...R1.map(([a, b]) => ({ a, b, y0: 4.0, y1: 5.6 })), ...R2.map(([a, b]) => ({ a, b, y0: 6.6, y1: 8.0 }))];
+    const holes = [...R1.map(([a, b]) => ({ a, b, y0: 4.0, y1: 5.6 })), ...R2.map(([a, b]) => ({ a, b, y0: 6.6, y1: 8.0 })), ...[1, 2].map(f => ({ a: 2.45, b: 3.3, y0: GUB_LEVELS[f] + 0.02, y1: GUB_LEVELS[f] + 2.07 }))];   // doors from the lobbies into the second bedrooms in the outrigger (plans L(-2)002)
     const F = wall([0, D], [W, D], n, holes, EAVES);
     R1.forEach(([a, b], k) => sash(F, a, b, 4.0, 5.6, { plot: unitAt(1).plot, floor: 1, id: 'R1' + k, n, fy: GUB_LEVELS[1], cols: 2, rows: 2 }));
     R2.forEach(([a, b], k) => sash(F, a, b, 6.6, 8.0, { plot: unitAt(2).plot, floor: 2, id: 'R2' + k, n, fy: GUB_LEVELS[2], cols: 2, rows: 2 }));
@@ -294,7 +294,7 @@ export function buildGUB(M, opts = {}) {
     { const p = sg.attributes.position, uv = sg.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 1.6, p.getZ(i) / 1.6); }
     const sm = new THREE.Mesh(sg, M.timber || M.plaster); sm.receiveShadow = true; sm.name = 'gub_slabs'; group.add(sm);
     // the main spine wall (kept, as the heritage statement asks) between the front rooms and the stair, bedroom and bathroom
-    const walls = []; for (let f = 1; f < NF; f++) { const y = GUB_LEVELS[f]; walls.push(box(0.3, 4.15, W - 0.3, 4.35, y, y + 2.55).toNonIndexed()); }
+    const walls = []; for (let f = 1; f < NF; f++) { const y = GUB_LEVELS[f], top = f === 1 ? GUB_LEVELS[2] - 0.26 : EAVES; walls.push(box(0.3, 4.15, 2.55, 4.35, y, top).toNonIndexed(), box(3.45, 4.15, W - 0.3, 4.35, y, top).toNonIndexed(), box(2.55, 4.15, 3.45, 4.35, y + 2.07, top).toNonIndexed()); }   // the spine wall up to the ceiling, with the door from the lobby into the living room
     const wm = new THREE.Mesh(mergeGeometries(walls, false), M.plaster || M.stone); wm.receiveShadow = true; wm.name = 'gub_party'; group.add(wm);
   }
   // picking volumes: a box per home and per floor

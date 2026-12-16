@@ -35,8 +35,8 @@ const fp = (u0, v0, u1, v1) => [u0, -v1, u1, -v0];
 // both flats fill the main floor plate over the shops and the outrigger behind no. 15
 const SCHED = [
   // [plot, name, floor, beds, sqft (approx., from the planning plans; to confirm), status]
-  [1, '15A', 1, 2, 650, 'Coming soon'],
-  [2, '15B', 2, 2, 650, 'Coming soon'],
+  [1, '15A', 1, 2, 650, 'Available'],   // shown as available with "Price TBC" (a 'Coming soon' status read as sold: red cross, dimmed)
+  [2, '15B', 2, 2, 650, 'Available'],
 ];
 export const GUB_UNITS = SCHED.map(([plot, name, floor, beds, sqft, status]) => ({
   plot, floor, beds, sqft, price: null, status, type: '2B', slot: 'm', apt: name,

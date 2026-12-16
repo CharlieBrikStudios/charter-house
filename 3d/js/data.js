@@ -111,7 +111,7 @@ export const SPEC = [
   ['Building', 'Lift to all floors, gallery access over the courtyard, secure bike store for every apartment'],
 ];
 
-export const fmtGBP = n => '£' + Math.round(n).toLocaleString('en-GB');
+export const fmtGBP = n => n == null ? 'Price TBC' : '£' + Math.round(n).toLocaleString('en-GB');
 export const sqm = sqft => (sqft * 0.092903).toFixed(1);
 
 // Direct sunlight per apartment, raycast through the 3D model (buildings + tree crowns) at Stockport's latitude.

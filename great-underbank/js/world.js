@@ -3,8 +3,8 @@
 // Terrain heights are estimates relative to Charter House's ground floor (61.77 m AOD).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CG_PAVE, HV_PAVE } from './data.js?v=1796680000';
-import { buildShopfronts } from './shopfronts.js?v=1796680000';
+import { CG_PAVE, HV_PAVE } from './data.js?v=1796690000';
+import { buildShopfronts } from './shopfronts.js?v=1796690000';
 
 // ------------------------------------------------------------------ terrain
 let TER = null, TH = null, TH_RAW = null;
@@ -300,7 +300,7 @@ function hull(pts) {
   return lo.slice(0, -1).concat(up.slice(0, -1));
 }
 // inward offset of a CCW polygon (null if it collapses or folds)
-export function insetPoly(p, d) {
+export function insetPoly(p, d, minFrac = 0.12) {
   const n = p.length, A = polyArea(p); if (A <= 0 || n < 3) return null;
   const out = [];
   for (let i = 0; i < n; i++) {
@@ -313,7 +313,7 @@ export function insetPoly(p, d) {
     const cosh = mx * n1x + mz * n1z; if (cosh < 0.35) return null;
     out.push([b[0] + mx * d / cosh, b[1] + mz * d / cosh]);
   }
-  const A2 = polyArea(out); if (A2 < A * 0.12) return null;
+  const A2 = polyArea(out); if (A2 < A * minFrac) return null;
   for (let i = 0; i < n; i++) {
     const a = p[i], b = p[(i + 1) % n], qa = out[i], qb = out[(i + 1) % n];
     if ((b[0] - a[0]) * (qb[0] - qa[0]) + (b[1] - a[1]) * (qb[1] - qa[1]) <= 0) return null;
@@ -336,8 +336,11 @@ function cleanPoly(p) {
   }
   return q;
 }
-function hipRoof(pos, d0) {
+function hipRoof(pos, d0, dMax = 0) {
   const pc = cleanPoly(pos);
+  // the slopes run as far in as the plan allows, so the roof closes to a ridge or a small top instead of a wide flat grey deck
+  // (Charlie, 16 Dec: "top of buildings should have roofs, not be flat grey")
+  for (let d = dMax; d > d0 + 0.05; d -= 0.3) for (const P of [pos, pc]) { const q = insetPoly(P, d, 0.015); if (q) return { pr: P.slice().reverse(), q: q.slice().reverse(), d }; }
   for (const d of [d0, d0 * 0.6, 1.0, 0.6]) {
     for (const P of [pos, pc]) { const q = insetPoly(P, d); if (q) return { pr: P.slice().reverse(), q: q.slice().reverse(), d }; }
   }
@@ -524,6 +527,9 @@ function addBuilding(Wl, roofsFlat, roofsSlate, chim, b, i, roofsLead = roofsFla
   //  662479, 662482: the two neighbours of 13-15 Great Underbank (no. 17 and no. 11). The rock rises behind the street, so the
   //      ground under their middles stands about 1.9 m above the pavement and lifted them (see FRONT below); they are set to the heights on Gannon Works' existing elevation L(-4)001: no. 17 eaves ~8.7 m, no. 11 ~7.8 m
   //      (Charlie, 16 Dec: "are you sure roof heights are correct vs the buildings next to it?")
+  // round the Underbanks and Market Place the town is pitched slate: OpenStreetMap's flat roofs there read as flat grey decks from
+  // above (Charlie, 16 Dec: "top of buildings should have roofs, not be flat grey"), so small and mid-sized ones get hipped slate
+  if (b.r === 'flat' && b.s !== 'canopy' && b.s !== 'shed' && Math.hypot(c[0] + 230, c[1] - 60) < 240 && Math.abs(polyArea(p)) < 3000) b.r = 'gable';
   const FIX = { 12: { h: 3.5, high: true }, 832821: { h: 6.3, r: 'gable' }, 662479: { h: 8.7 }, 662482: { h: 7.8 } };
   if (FIX[b.id]?.r) b.r = FIX[b.id].r;
   // round the Underbanks the flat roofs and the flat tops of the hipped roofs get a darker felt and a coping round their edge
@@ -591,10 +597,10 @@ function addBuilding(Wl, roofsFlat, roofsSlate, chim, b, i, roofsLead = roofsFla
       for (const sS of [-A, A]) for (const sg of [-1, 1]) trimAlong(P(sS, sg * Bh, ey + 0.03), P(sS, 0, yTop + rise + 0.03), 0.2, 0.04, [ux * Math.sign(sS), uz * Math.sign(sS)]); }
     // chimney stacks at the ridge ends
     // (no chimney stacks: from the street they read as random square blocks along the roofs; Charlie, 23 Nov: 'get rid of them')
-  } else if (b.r === 'gable' && (hip = hipRoof(pos, Math.min(3.2, Math.max(1.2, ob.h1 * 0.45))))) {
+  } else if (b.r === 'gable' && (hip = hipRoof(pos, Math.min(3.2, Math.max(1.2, ob.h1 * 0.45)), Math.min(6.5, ob.h1 * 0.97)))) {
     // irregular footprint with a pitched roof: hipped slopes up to an inset ridge platform (reads as slate roofs). The plan is
     // tidied first (doubled and in-line points out) and the slope narrowed if it has to be, so awkward footprints still get one
-    const d = hip.d, rise = d * 0.75, p = hip.pr; hip = hip.q;
+    const d = hip.d, rise = Math.min(d * 0.7, 3.6), p = hip.pr; hip = hip.q;
     for (let k = 0; k < p.length; k++) {
       const a = p[k], c = p[(k + 1) % p.length], qa = hip[k], qc = hip[(k + 1) % p.length];
       let t1 = [[a[0], yTop, a[1]], [c[0], yTop, c[1]], [qc[0], yTop + rise, qc[1]]], t2 = [[a[0], yTop, a[1]], [qc[0], yTop + rise, qc[1]], [qa[0], yTop + rise, qa[1]]];
@@ -605,8 +611,8 @@ function addBuilding(Wl, roofsFlat, roofsSlate, chim, b, i, roofsLead = roofsFla
       }
     }
     const shape = new THREE.Shape(hip.map(q => new THREE.Vector2(q[0], -q[1])));
-    const g = new THREE.ShapeGeometry(shape); g.rotateX(-Math.PI / 2); g.translate(0, yTop + rise, 0); if (inUB) g.userData.ub = true; roofsLead.push(g);
-    if (inUB) for (let k = 0; k < hip.length; k++) { const a = hip[k], q = hip[(k + 1) % hip.length]; trimAlong([a[0], yTop + rise + 0.05, a[1]], [q[0], yTop + rise + 0.05, q[1]], 0.09, 0.12, null, 'roll'); }   // a lead roll round the flat top
+    const g = new THREE.ShapeGeometry(shape); g.rotateX(-Math.PI / 2); g.translate(0, yTop + rise, 0); { const P = g.attributes.position, I = g.index ? g.index.array : [...Array(P.count).keys()]; for (let k = 0; k < I.length; k += 3) { const t = [0, 1, 2].map(j => [P.getX(I[k + j]), P.getY(I[k + j]), P.getZ(I[k + j])]); const ny = (t[1][2] - t[0][2]) * (t[2][0] - t[0][0]) - (t[1][0] - t[0][0]) * (t[2][2] - t[0][2]); if (ny < 0) roofsSlate.push(t[0], t[2], t[1]); else roofsSlate.push(t[0], t[1], t[2]); } }   // the small top left over: slate like the slopes
+    if (false) for (let k = 0; k < hip.length; k++) { const a = hip[k], q = hip[(k + 1) % hip.length]; trimAlong([a[0], yTop + rise + 0.05, a[1]], [q[0], yTop + rise + 0.05, q[1]], 0.09, 0.12, null, 'roll'); }   // a lead roll round the flat top
     { let cx2 = 0, cz2 = 0; for (const q of p) { cx2 += q[0]; cz2 += q[1]; } cx2 /= p.length; cz2 /= p.length;   // fascia and gutter round the eaves
       for (let k = 0; k < p.length; k++) { const a = p[k], c = p[(k + 1) % p.length], dx = c[0] - a[0], dz = c[1] - a[1], L = Math.hypot(dx, dz) || 1; let nx = dz / L, nz = -dx / L;
         if ((a[0] + c[0]) / 2 * nx + (a[1] + c[1]) / 2 * nz - (cx2 * nx + cz2 * nz) < 0) { nx = -nx; nz = -nz; }
@@ -713,7 +719,7 @@ export function buildWorld(W, M, base, forest, opts = {}) {
         const tri = Y(b) + Y(d) <= Y(a) + Y(c) ? [a, b, d, b, c, d] : [a, b, c, a, c, d]; for (const q of tri) ix.setX(k++, q); }
       ix.needsUpdate = true; }
     g.computeVertexNormals();
-    const splat = tex(base + (opts.splat || 'world_splat.png?v=1796680000'), { srgb: false, wrap: false });
+    const splat = tex(base + (opts.splat || 'world_splat.png?v=1796690000'), { srgb: false, wrap: false });
     splat.flipY = true;
     const mat = new THREE.MeshStandardMaterial({ map: M.paving.map, normalMap: M.paving.normalMap, roughness: 0.92, color: '#e6e0d8' });
     mat.onBeforeCompile = (sh) => {
@@ -815,8 +821,10 @@ gWet = S.b;`)
       pts = [[A[0] + dA[0] * eA, A[1] + dA[1] * eA], ...pts, [Bz[0] + dB[0] * eB, Bz[1] + dB[1] * eB]]; A = pts[0]; Bz = pts[pts.length - 1];
       yA = groundAt(A[0], A[1]) - 0.03; yB = groundAt(Bz[0], Bz[1]) - 0.03;
       total = 0; for (let k = 0; k < pts.length - 1; k++) total += Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]);
-      // the street it spans (Little Underbank) runs through the lowest ground under the deck
-      let acc0 = 0, best = 1e9; for (let k = 0; k < pts.length - 1; k++) { const a = pts[k], b = pts[k + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let t = 0; t <= 1; t += 0.05) { const g = groundAt(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t); if (g < best) { best = g; lowAt = acc0 + L * t; } } acc0 += L; }
+      // the street it spans: where the deck crosses Little Underbank's centre line (OpenStreetMap, at about [-199.0, 62.4]). The
+      // lowest ground under the deck lay 17 m along from the street, so the open arch sat over the bank and a solid wall closed the
+      // street under the bridge (Charlie, 16 Dec: "there's no gap under the bridge. It's an arch bridge underneath")
+      { const X = [-199.0, 62.4]; let acc0 = 0, best = 1e9; for (let k = 0; k < pts.length - 1; k++) { const a = pts[k], b = pts[k + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let t = 0; t <= 1; t += 0.01) { const d = Math.hypot(a[0] + (b[0] - a[0]) * t - X[0], a[1] + (b[1] - a[1]) * t - X[1]); if (d < best) { best = d; lowAt = acc0 + L * t; } } acc0 += L; } }
     }
     const segs = [], iron = [], gold = [], stone = [], foot = [];
     let acc = 0;

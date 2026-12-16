@@ -14,6 +14,7 @@ import { buildGUB, gubBasis } from './gubbuild.js?v=1796680000';
 import { SHOPFRONT_SKIP } from './shopfronts.js?v=1796680000';
 import { buildUBL } from './ublbuild.js?v=1796680000';
 import { buildUBLFitout } from './ublfit.js?v=1796680000';
+import { buildGUBFitout } from './gubfit.js?v=1796680000';
 import { UBL_LEVELS } from './ubl_data.js?v=1796680000';
 import { buildPrintHouse, buildSeatonSign, buildSeatonHouse } from './printhouse.js?v=1796680000';
 import { buildPHStreets, buildPHExtras, setBackFromStreet, trimToCorners, snapToKerbs } from './phstreets.js?v=1796680000';
@@ -328,7 +329,9 @@ async function build() {
     { const [ox, oz] = [-265.4, 37.5], inSite = (x, z) => { const dx = x - ox, dz = z - oz, u = -0.330 * dx - 0.944 * dz, v = 0.944 * dx - 0.330 * dz; return u > -0.5 && u < 9.2 && v > -3 && v < 13; };
       SHOPFRONT_SKIP.push(inSite);   // its own restored shopfronts, not the town's painted ones
       // no street trees in front of it: the shopfronts and the sashes stay in view (as Churchgate, 8 Nov)
-      const ng = forest.noGo; forest.noGo = (x, z) => { const dx = x - ox, dz = z - oz, u = -0.330 * dx - 0.944 * dz, v = 0.944 * dx - 0.330 * dz; return (u > -14 && u < 22 && v > -16 && v < 0) || (ng ? ng(x, z) : false); }; }
+      const ng = forest.noGo; forest.noGo = (x, z) => { const dx = x - ox, dz = z - oz, u = -0.330 * dx - 0.944 * dz, v = 0.944 * dx - 0.330 * dz; return (u > -16 && u < 34 && v > -16 && v < 0) || (ng ? ng(x, z) : false); };
+      // and the OpenStreetMap trees there too (one stood over the street right in front of the floor views)
+      W.trees = W.trees.filter(([x, z]) => !forest.noGo(x, z)); }
     const other = CH; other.group.getObjectByName('pick') && (other.group.getObjectByName('pick').visible = false);
     CH = buildGUB(M, { groundAt, forest, base: BASE }); CH.other = other; scene.add(CH.group);
     setGroundHole(CH.siteWorld);
@@ -815,7 +818,7 @@ function stepFlight(dt) {
 // section plane (floor cut-away)
 let cutTarget = 999;
 const cutY = (f) => SY() + LV(f) + (IS_UBL && f === 0 ? 1.62 : 1.32) + (IS_OSL && f === 0 ? Math.max(...CH.houseFloors) : 0);   // Underbank: keep the sunken garden (+1.4) in the lower ground view   // Oldham Street: clear the townhouses' raised ground floors too
-function setCut(y) { cutTarget = y; if (CUT.constant > 500 && y < 500) CUT.constant = 16; try { forest.applyCut(y); } catch (e) {}
+function setCut(y) { cutTarget = y; if (CUT.constant > 500 && y < 500) CUT.constant = SY() + 16;   // the sweep starts just above the roofs wherever the site stands (Great Underbank is 16 m below the Charter House datum) try { forest.applyCut(y); } catch (e) {}
   // the walkways' string-light and lantern bulbs above the cut go too: they hung in the air in a dotted outline of the cut-away floors
   // (Charlie, 7 Dec video: "the ghost of the outline of the building")
   try { if (festoonMesh && festoon.length) { const z = new THREE.Matrix4().makeScale(0, 0, 0), m = new THREE.Matrix4(); festoon.forEach((p, i) => festoonMesh.setMatrixAt(i, y < 500 && p.y > y ? z : m.makeTranslation(p.x, p.y, p.z))); festoonMesh.instanceMatrix.needsUpdate = true; } } catch (e) {} }
@@ -1681,7 +1684,7 @@ function buildUnitTags(f) {
     const veil = new THREE.Mesh(vg, new THREE.MeshBasicMaterial({ color: '#2b2723', transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })); veil.renderOrder = 8; veil.visible = false; unitTagGroup.add(veil);
     unitTags.push({ el, plot: u.plot, p: tp, mesh, edge, veil });
   }
-  if (PLANF) { unitTagGroup.position.copy(CH.group.position); unitTagGroup.quaternion.copy(CH.group.quaternion); try { unitTagGroup.add((IS_GUB ? () => new THREE.Group() : IS_UBL ? buildUBLFitout : IS_OSL ? (a, b, c, d) => buildOSLFitout(a, b, c, d, CH.houseFloors) : buildPHFitout)(floorUnits(f), f, FH, phFurnMats ||= furnitureMaterials(BASE))); } catch (e) { console.warn('ph fit-out', e); } }
+  if (PLANF) { unitTagGroup.position.copy(CH.group.position); unitTagGroup.quaternion.copy(CH.group.quaternion); try { unitTagGroup.add((IS_GUB ? buildGUBFitout : IS_UBL ? buildUBLFitout : IS_OSL ? (a, b, c, d) => buildOSLFitout(a, b, c, d, CH.houseFloors) : buildPHFitout)(floorUnits(f), f, FH, phFurnMats ||= furnitureMaterials(BASE))); } catch (e) { console.warn('ph fit-out', e); } }
   else {   // the stair and lift core every front door is reached from
     const el = document.createElement('div'); el.className = 'tag core'; el.innerHTML = `<div class="b"><strong>⇅</strong><em>${f === 0 ? 'Entrance · stairs and lift' : 'Stairs and lift · walkway'}</em></div><div class="stem"></div><div class="pin"></div>`;
     $('#labels').appendChild(el); unitTags.push({ el, plot: -1, p: new THREE.Vector3(8.8, f * FH + 0.3, 8.7), mesh: null, edge: null, veil: null });
