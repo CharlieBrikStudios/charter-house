@@ -13,6 +13,7 @@ import { UNITS, FLOORS, STATUS, SITE, INTERIORS, SUN, fmtGBP, sqm, FLOOR_H, IS_P
 import { buildUBL } from './ublbuild.js?v=1796680000';
 import { buildUBLFitout } from './ublfit.js?v=1796680000';
 import { UBL_LEVELS } from './ubl_data.js?v=1796680000';
+import { VH_LEVELS } from './vh_data.js?v=1796680000';
 import { buildPrintHouse, buildSeatonSign, buildSeatonHouse } from './printhouse.js?v=1796680000';
 import { buildPHStreets, buildPHExtras, setBackFromStreet, trimToCorners, snapToKerbs } from './phstreets.js?v=1796680000';
 import { buildOSL } from './oslbuild.js?v=1796680000';
@@ -49,7 +50,7 @@ const NOPRE = /nopre=1/.test(location.search);
 const $ = (s) => document.querySelector(s);
 const FH = FLOOR_H;
 // floor levels above the building's base: uniform storeys, except Underbank Lofts (the 1872 building's storeys differ)
-const LV = (f) => IS_UBL ? (UBL_LEVELS[f] ?? f * FH) : f * FH;
+const LV = (f) => IS_UBL ? (UBL_LEVELS[f] ?? f * FH) : IS_VH ? (VH_LEVELS[f] ?? f * FH) : f * FH;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isTouch = matchMedia('(pointer: coarse)').matches;
 const small = innerWidth < 760;
@@ -829,7 +830,7 @@ function stepFlight(dt) {
 
 // section plane (floor cut-away)
 let cutTarget = 999;
-const cutY = (f) => SY() + LV(f) + (IS_UBL && f === 0 ? 1.62 : 1.32) + (IS_OSL && f === 0 ? Math.max(...CH.houseFloors) : 0);   // Underbank: keep the sunken garden (+1.4) in the lower ground view   // Oldham Street: clear the townhouses' raised ground floors too
+const cutY = (f) => SY() + LV(f) + (IS_UBL && f === 0 ? 1.62 : IS_VH ? 1.05 : 1.32) + (IS_OSL && f === 0 ? Math.max(...CH.houseFloors) : 0);   // Underbank: keep the sunken garden (+1.4) in the lower ground view   // Oldham Street: clear the townhouses' raised ground floors too
 function setCut(y) { cutTarget = y; if (CUT.constant > 500 && y < 500) CUT.constant = 16; try { forest.applyCut(y); } catch (e) {}
   // the walkways' string-light and lantern bulbs above the cut go too: they hung in the air in a dotted outline of the cut-away floors
   // (Charlie, 7 Dec video: "the ghost of the outline of the building")

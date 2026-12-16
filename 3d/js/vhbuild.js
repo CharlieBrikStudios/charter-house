@@ -288,7 +288,14 @@ export function buildVH(M, opts = {}) {
       const g = new THREE.ExtrudeGeometry(shp, { depth: 0.27, bevelEnabled: false }); g.rotateX(-Math.PI / 2); g.translate(0, y - 0.25, 0); slab.push(g.toNonIndexed());
       for (const u of VH_UNITS.filter(q => q.floor === f)) {
         const [a, b, c, d] = u.fp, t0 = -d, t1 = -b, h = (f < 3 ? LV[f + 1] : LV[f] + 2.6) - LV[f] - 0.3;
-        for (const w of [box(a, t0, c, t0 + 0.12, y, y + h), box(a, t1 - 0.12, c, t1, y, y + h), box(a, t0, a + 0.12, t1, y, y + h), box(c - 0.12, t0, c, t1, y, y + h)]) walls[f].push(w.toNonIndexed());
+        // only the sides inside the building: a side on the outer wall would cover its windows from inside
+        const inOut = (ps, pt) => { let r = false; for (let i = 0, j = OUT.length - 1; i < OUT.length; j = i++) { const [si, ti] = OUT[i], [sj, tj] = OUT[j]; if ((ti > pt) !== (tj > pt) && ps < (sj - si) * (pt - ti) / (tj - ti) + si) r = !r; } return r; };
+        const sm = (a + c) / 2, tm = (t0 + t1) / 2, sides = [];
+        if (inOut(sm, t0 - 0.6)) sides.push(box(a, t0, c, t0 + 0.12, y, y + h));
+        if (inOut(sm, t1 + 0.6)) sides.push(box(a, t1 - 0.12, c, t1, y, y + h));
+        if (inOut(a - 0.6, tm)) sides.push(box(a, t0, a + 0.12, t1, y, y + h));
+        if (inOut(c + 0.6, tm)) sides.push(box(c - 0.12, t0, c, t1, y, y + h));
+        for (const w of sides) walls[f].push(w.toNonIndexed());
       }
     }
     // one mesh per floor, so a cut-open floor can hide the slabs above it
