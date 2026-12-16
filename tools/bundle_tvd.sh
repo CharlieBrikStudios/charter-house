@@ -11,4 +11,6 @@ rm -rf "$OUT/js" && cp -r "$ROOT/3d/js" "$OUT/js"
 ( cd "$ROOT/underbank-lofts/assets" && find . -type f | sed 's#^\./##' ) | grep -vE '^(pano/ubl|cgi/ubl|plans/ubl|plans/osl_|floors/ubl|brand_ubl)' > /tmp/tvd_assets.txt
 printf '%s\n' brand_tvd.png cgi/tvd_cgi_2k.jpg scans/index.json >> /tmp/tvd_assets.txt
 ( cd "$ROOT/3d/assets" && while read -r f; do [ -f "$f" ] && mkdir -p "$OUT/assets/$(dirname "$f")" && cp "$f" "$OUT/assets/$f"; done < /tmp/tvd_assets.txt )
+# the cache-bust: every ?v= in the page and the engine set to now, so browsers load the new round (master guide)
+V=${V:-$(date +%s)}; grep -rl "v=17966[0-9]*" "$OUT/index.html" "$OUT/js" | xargs sed -i -E "s/v=17966[0-9]+/v=$V/g"
 echo "bundle: $(du -sh "$OUT" | cut -f1) in $OUT"
