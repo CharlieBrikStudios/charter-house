@@ -13,7 +13,7 @@ import { GRV_SITE, GRV_UNITS, GRV_FH, GRV_GF } from './grv_data.js?v=1796680000'
 import { roomBox } from './building.js?v=1796680000';
 import { roomMaterial } from './materials.js?v=1796680000';
 import { insetPoly, polyArea } from './world.js?v=1796680000';
-import { GRV_ROOF } from './grv_roof.js?v=1796680000';
+import { GRV_ROOF, GRV_ROOFS, GRV_LEVELS, GRV_FLATS } from './grv_roof.js?v=1796680000';
 
 const NF = 3, FH = GRV_FH, GF = GRV_GF;
 const EAVES = 7.8, RIDGE = 9.5;
@@ -23,10 +23,17 @@ const SPRING = [[-5.3, 6.2], [-7.7, 10.8], [-9.0, 14.2], [-10.0, 16.8]];
 const REAR = [[-10.0, 16.8], [8.3, 16.8], [8.3, 9.5], [15.0, 9.5], [15.0, 16.8], [24.0, 16.8]];
 // the upper floors on Grove Parade stand straight, set back behind the shops: the shops come forward under a flat roof to the
 // curved line above (FRONT), and the canopy runs on in front of them (First Floor GA "FLAT ROOF", E005, the window photos; 16 Dec)
-const UPFRONT = [[26.5, 0.15], [-1.0, 0.4], [-2.9, 2.75], [-5.3, 6.2]];
-export const GRV_OUTLINE = (() => { const p = [...UPFRONT, ...SPRING.slice(1), ...REAR.slice(1)]; return polyArea(p) > 0 ? p : p.slice().reverse(); })();
+const UPFRONT = [[26.5, 0.15], [-1.0, 0.4], [-2.9, 2.75]];
+// the Spring Gardens wing over the shops: its street wall stands straight from the corner to its back corner (P101G-P301G),
+// behind the shops' line; the shops run on along Spring Gardens under the canopy
+const WINGST = [[-2.9, 2.75], [-6.99, 12.78]];
+// the shell floor by floor off the GA plans (tools/grv_shell.py): [ground (shops), first, second, third]. The rear-left wing
+// and the middle are two storeys over the shops; the third floor is the front range, Unit 17, the stair core and the wing
+const ccw = (p) => polyArea(p) > 0 ? p : p.slice().reverse();
+export const GRV_OUTLINE = ccw(GRV_LEVELS[1]);
+export const GRV_OPENINGS = [];   // every sash window, in plan (for the flats' plaster linings in grvfit.js), filled when the model is built
 // the ground floor's footprint, shops included (the town's map blocks are cut back to this)
-export const GRV_FOOT = (() => { const p = [...FRONT, ...SPRING.slice(1), ...REAR.slice(1)]; return polyArea(p) > 0 ? p : p.slice().reverse(); })();
+export const GRV_FOOT = ccw(GRV_LEVELS[0]);
 // the canopy runs on past the hotel both ways: north in front of Lavender & Green, east along Spring Gardens to Clarks
 const CANOPY_N = [[33.4, 3.1], [32.2, 2.1], [30.8, 1.2], [29.0, 0.6]];
 const CANOPY_E = [[-10.4, 17.7], [-12.1, 21.5], [-13.6, 26.3], [-15.3, 36.1], [-16.2, 42.1], [-17.0, 48.9]];
@@ -136,6 +143,7 @@ export function buildGRV(M, opts = {}) {
       piece(o.a - 0.1, o.b + 0.1, o.y0 - 0.14, o.y0, -0.03, 0.08, 'dress');
       piece(o.a - 0.12, o.b + 0.12, o.y1, o.y1 + 0.26, -0.02, 0.04, 'dress');
       for (const s of [o.a - 0.16, o.b]) piece(s, s + 0.16, o.y0, o.y1, -0.02, 0.025, 'dress');   // painted ashlar surrounds
+      { const wq = at(c, o.y0, 0); GRV_OPENINGS.push({ u: wq[0], v: wq[2], y0: o.y0, y1: o.y1, w, n: [n[0], n[1]] }); }
       if (o.plot == null) continue;
       const hh = o.y1 - o.y0, wp = at(c, o.y0 + hh / 2, 0);
       windows.push({ id: o.id, plot: o.plot, floor: o.floor, local: new THREE.Vector3(wp[0], wp[1], wp[2]), n: [n[0], -n[1]], w, h: hh });
@@ -147,6 +155,9 @@ export function buildGRV(M, opts = {}) {
     return { at, piece, dir, len };
   };
   const outN = (a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); return [-dz / L, dx / L]; };
+  const segDist = (u, v, p, q) => { const dx = q[0] - p[0], dz = q[1] - p[1], L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((u - p[0]) * dx + (v - p[1]) * dz) / L2)); return Math.hypot(u - p[0] - t * dx, v - p[1] - t * dz); };
+  // the edge of ring P nearest the middle of a-b
+  const edgeOn = (P, a, b) => { const mu = (a[0] + b[0]) / 2, mv = (a[1] + b[1]) / 2; let best = 1e9, e = [P[0], P[1]]; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length], d = segDist(mu, mv, p, q); if (d < best) { best = d; e = [p, q]; } } return e; };
   // floors: window heads and sills over each floor (E006): first 0.6–2.0, second 3.2–4.7, third 5.9–7.2
   const WIN = [[0, 0.62, 2.05], [1, 3.25, 4.7], [2, 5.92, 7.15]];
   // a run of facets with bays at a steady spacing along the whole run, so the windows do not restart at each facet
@@ -182,38 +193,44 @@ export function buildGRV(M, opts = {}) {
   // the three floors of flats above, on the straight wall set back behind the shops' roof
   run(UPFRONT.slice(0, 2), { bay: 3.85, start: 1.9, shopBays: false });
   run(UPFRONT.slice(1), { bay: 2.2, start: 1.1, shopBays: false });
-  // the shops' flat roof: milled lead with rolls every 0.6 m, between the parapet and the flats' wall (no bare grey slab)
-  { const P = [...front, ...UPFRONT.slice().reverse().slice(1, -1)], ring = polyArea(P) > 0 ? P : P.slice().reverse();
+  // the shops' flat roofs: milled lead with rolls every 0.6 m, between the parapets and the flats' walls (no bare grey slab), in front
+  // of the flats and behind the wing where the shops reach further back than the floors above (E005 "flat roof below")
+  for (const fl of GRV_FLATS) { const ring = polyArea(fl) > 0 ? fl : fl.slice().reverse();
     const shp = new THREE.Shape(ring.map(([u, v]) => new THREE.Vector2(u, -v))); const g = new THREE.ShapeGeometry(shp); g.rotateX(-Math.PI / 2); g.translate(0, 0.06, 0);
     { const p = g.attributes.position, uv = g.attributes.uv; for (let k = 0; k < p.count; k++) uv.setXY(k, p.getX(k) / 2, p.getZ(k) / 2); } add('lead', g);
-    for (let u = -2.5; u < 26.4; u += 0.6) { let v0 = null, v1 = null; for (let v = -4; v < 3; v += 0.05) { if (pipUV(ring, u, v)) { if (v0 == null) v0 = v; v1 = v; } } if (v0 == null || v1 - v0 < 0.2) continue;
-      const r = new THREE.CylinderGeometry(0.03, 0.03, v1 - v0, 6); r.rotateX(Math.PI / 2); r.translate(u, 0.08, (v0 + v1) / 2); add('lead', r); } }
-  run(SPRING, { bay: 3.4, start: 1.6 });                              // the Spring Gardens wing
-  // rear walls: plain coursed gritstone with a few sashes
-  for (let i = 0; i < REAR.length - 1; i++) {
-    const a = REAR[i], b = REAR[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.5) continue;
-    const n = outN(a, b), ops = [];
-    for (let s = 1.6; s < L - 1.0; s += 3.6) { const lc = s, mu = a[0] + (b[0] - a[0]) * lc / L, mv = a[1] + (b[1] - a[1]) * lc / L;
-      for (const [f, ya, yb] of WIN) { const uu = unitAt(f, mu - n[0] * 2, mv - n[1] * 2); ops.push({ a: lc - 0.55, b: lc + 0.55, y0: ya, y1: yb, plot: uu && uu.plot, floor: f, id: `R${i}${f}_${s}` }); } }
-    const F = facade(a, b, n, ops, EAVES, 'stoneRear');
-    if (F) F.piece(-0.07, L + 0.07, EAVES - 0.12, EAVES + 0.02, -0.02, 0.22, 'dress');
+    const us = ring.map(q => q[0]), vs = ring.map(q => q[1]);
+    for (let u = Math.ceil(Math.min(...us) / 0.6) * 0.6; u < Math.max(...us); u += 0.6) { let v0 = null, v1 = null;
+      for (let v = Math.min(...vs); v <= Math.max(...vs) + 0.05; v += 0.05) { if (pipUV(ring, u, v)) { if (v0 == null) v0 = v; v1 = v; } else if (v0 != null) { if (v1 - v0 > 0.2) { const r = new THREE.CylinderGeometry(0.03, 0.03, v1 - v0, 6); r.rotateX(Math.PI / 2); r.translate(u, 0.08, (v0 + v1) / 2); add('lead', r); } v0 = null; } }
+      if (v0 != null && v1 - v0 > 0.2) { const r = new THREE.CylinderGeometry(0.03, 0.03, v1 - v0, 6); r.rotateX(Math.PI / 2); r.translate(u, 0.08, (v0 + v1) / 2); add('lead', r); } } }
+  run(SPRING, { bay: 3.4, start: 1.6, upper: false, top: 0.95 });    // the shops along Spring Gardens, under the canopy
+  run(WINGST, { bay: 3.4, start: 1.6, shopBays: false });             // the Spring Gardens wing over them
+  // rear walls floor by floor (GA plans): plain coursed gritstone with sashes. Each floor's outline gets its own band of wall, so
+  // the two-storey rear wings stop under their lean-to roofs and the third floor stands on; the street fronts are the runs above.
+  // A wall that a lower roof leans against has no windows (they would sit under the slates); the north wall is the party wall.
+  { const STREET = [UPFRONT, WINGST, smooth(FRONT, 2), SPRING];
+    const onStreet = (a, b) => STREET.some(pl => pl.some((p, i) => i < pl.length - 1 && [0.25, 0.5, 0.75].every(t => { const u = a[0] + (b[0] - a[0]) * t, v = a[1] + (b[1] - a[1]) * t; return segDist(u, v, p, pl[i + 1]) < 0.12; })));
+    const BANDS = [[GF - 1.2, 0], [0, FH], [FH, 2 * FH], [2 * FH, EAVES]];
+    GRV_LEVELS.forEach((lv0, li) => {
+      const lv = ccw(lv0), up = GRV_LEVELS[li + 1] ? ccw(GRV_LEVELS[li + 1]) : null;
+      for (let i = 0; i < lv.length; i++) {
+        const a = lv[i], b = lv[(i + 1) % lv.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.3 || onStreet(a, b)) continue;
+        let n = outN(a, b); const mu = (a[0] + b[0]) / 2, mv = (a[1] + b[1]) / 2; if (pipUV(lv, mu + n[0] * 0.3, mv + n[1] * 0.3)) n = [-n[0], -n[1]];
+        const north = Math.abs(a[0] - 26.5) < 0.06 && Math.abs(b[0] - 26.5) < 0.06;
+        const under = up && [0.2, 0.5, 0.8].every(t => segDist(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, ...edgeOn(up, a, b)) < 0.15);   // the floor above carries on up this wall
+        const below = li >= 2 && pipUV(ccw(GRV_LEVELS[li - 1]), mu + n[0] * 0.5, mv + n[1] * 0.5);   // a lower roof leans on it
+        let [ya, yb] = BANDS[li];
+        if (li === 0 && !under) yb = 0.55;   // the shops' parapet round their flat roof
+        const f = li - 1, ops = [];
+        if (f >= 0 && !north && !below) for (let s = 1.6; s < L - 1.0; s += 3.6) { const um = a[0] + (b[0] - a[0]) * s / L, vm = a[1] + (b[1] - a[1]) * s / L, uu = unitAt(f, um - n[0] * 2, vm - n[1] * 2);
+          ops.push({ a: s - 0.55, b: s + 0.55, y0: WIN[f][1], y1: WIN[f][2], plot: uu && uu.plot, floor: f, id: `R${li}_${i}_${s}` }); }
+        const F = facade(a, b, n, ops, yb, 'stoneRear', ya);
+        if (F && !under && li > 0) F.piece(-0.07, L + 0.07, yb - 0.12, yb + 0.02, -0.02, 0.22, 'dress');
+        if (F && li === 0 && !under) F.piece(-0.05, L + 0.05, yb, yb + 0.08, -0.6, 0.06, 'dress');   // coping over the whole wall top (its stone top face showed as stretched streaks)
+      }
+    });
   }
-  // north party wall to Lavender & Green (blank, rises a storey above the hotel's eaves at the front: their tall gable)
-  facade([24.0, 16.8], [26.5, 0.0], outN([24.0, 16.8], [26.5, 0.0]), [], EAVES, 'stoneRear');
 
-  // ======================================================== party walls between the flats (light internals: each flat's outline, no rooms)
-  // run only inside the block, kept 0.45 m off the outer walls so nothing pokes through the stone
-  for (const q of GRV_UNITS) {
-    const [u0, nv1, u1, nv0] = q.fp, v0 = -nv0, v1 = -nv1, y = LV[q.floor];
-    for (const [a, b] of [[[u0, v0], [u1, v0]], [[u1, v0], [u1, v1]], [[u1, v1], [u0, v1]], [[u0, v1], [u0, v0]]]) {
-      const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 0.1)); let st = null;
-      const ok = (k) => { const t = k / n, u = a[0] + (b[0] - a[0]) * t, v = a[1] + (b[1] - a[1]) * t; return pipUV(GRV_OUTLINE, u, v) && distEdge(GRV_OUTLINE, u, v) > 0.45; };
-      const emit = (k0, k1) => { if (k1 - k0 < 3) return; const t0 = k0 / n, t1 = k1 / n, A = [a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0], B = [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1];
-        const wh = Math.min(FH - 0.08, EAVES - 0.25 - y);   /* top-floor walls stop under the eaves: they stood up through the slates as white bars (16 Dec) */ const g = new THREE.BoxGeometry(Math.hypot(B[0] - A[0], B[1] - A[1]) + 0.12, wh, 0.12); g.rotateY(-Math.atan2(B[1] - A[1], B[0] - A[0])); g.translate((A[0] + B[0]) / 2, y + wh / 2, (A[1] + B[1]) / 2); add('partition', g); };
-      for (let k = 0; k <= n; k++) { if (ok(k)) { if (st == null) st = k; } else if (st != null) { emit(st, k - 1); st = null; } }
-      if (st != null) emit(st, n);
-    }
-  }
+  // (the flats' walls are the fitted rooms off the GA plans, grvfit.js: the old outline boxes stood up through the lower roofs)
 
   // ======================================================== roofs
   const roofGeo = (poly, eaves, ridge, inset, key = 'slate') => {
@@ -255,14 +272,16 @@ export function buildGRV(M, opts = {}) {
   // one roof over the whole block (16 Dec): a hipped slate roof that rises from every outer wall at the same pitch (grv_roof.py),
   // so the hips and valleys meet cleanly. The old separate slopes overlapped at the corner (white shards), left the deep middle
   // as a pale flat patch and let the room boxes show through.
-  { const R = GRV_ROOF, P = R.p, E = R.e, pos = [], nrm = [], uv = [], sec = Math.hypot(1, R.pitch);
+  // (16 Dec, round 3: one roof per roof area off the GA plans: the main hipped roof over the third floor, lean-to slate roofs over the
+  // two-storey rear wings, each rising to the wall it meets)
+  for (const R of GRV_ROOFS) { const P = R.p, E = R.e, pos = [], nrm = [], uv = [], sec = Math.hypot(1, R.pitch), ring = E.map(e => [e[0], e[1]]);
     const S0 = []; E.reduce((s, [ax, az, bx, bz], e) => (S0[e] = s, s + Math.hypot(bx - ax, bz - az)), 0);   // slate courses run on round the curve with no step
     for (const [i, j, k, e] of R.t) {
       const [ax, az, bx, bz] = E[e], L = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / L, tz = (bz - az) / L;
       let nx = -tz, nz = tx;   // the way into the block from this wall
       const cu = (P[i][0] + P[j][0] + P[k][0]) / 3, cv = (P[i][1] + P[j][1] + P[k][1]) / 3;
       if ((cu - ax) * nx + (cv - az) * nz < 0) { nx = -nx; nz = -nz; }
-      const flat = [i, j, k].every(q => P[q][2] >= 10.39);
+      const flat = [i, j, k].every(q => P[q][2] >= R.cap - 0.01);
       const n = flat ? [0, 1, 0] : (() => { const l = Math.hypot(R.pitch, 1); return [-nx * R.pitch / l, 1 / l, -nz * R.pitch / l]; })();
       let tri = [P[i], P[j], P[k]];
       const cr = (tri[1][0] - tri[0][0]) * (tri[2][1] - tri[0][1]) - (tri[1][1] - tri[0][1]) * (tri[2][0] - tri[0][0]);
@@ -273,10 +292,10 @@ export function buildGRV(M, opts = {}) {
     // black ogee gutters along every eave, just under the slates' edge (none along the party wall)
     const O = 0.35, gy = R.eaves - R.pitch * O - 0.1;
     E.forEach(([ax, az, bx, bz], e) => { if (R.party.includes(e)) return; const L = Math.hypot(bx - ax, bz - az); if (L < 0.05) return; let nx = (bz - az) / L, nz = -(bx - ax) / L;
-      const mu = (ax + bx) / 2, mv = (az + bz) / 2; if (pipUV(GRV_OUTLINE, mu + nx * 0.5, mv + nz * 0.5)) { nx = -nx; nz = -nz; }
+      const mu = (ax + bx) / 2, mv = (az + bz) / 2; if (pipUV(ring, mu + nx * 0.2, mv + nz * 0.2)) { nx = -nx; nz = -nz; }
       const gg = new THREE.BoxGeometry(L + 0.06, 0.13, 0.14); gg.rotateY(-Math.atan2(bz - az, bx - ax)); gg.translate(mu + nx * (O - 0.04), gy, mv + nz * (O - 0.04)); add('gutter', gg); });
     // the party wall with Lavender & Green carried up in stone to meet the slates (no gap under the roof at that end)
-    for (const e of R.party) { const [ax, az, bx, bz] = E[e], N = 40, wp = [];
+    if (R.name === 'main') for (const e of R.party) { const [ax, az, bx, bz] = E[e], N = 40, wp = [];
       const hAt = (u, v) => { let best = 1e9, h = EAVES; for (const q of P) { const d = (q[0] - u) ** 2 + (q[1] - v) ** 2; if (d < best) { best = d; h = q[2]; } } return h; };
       for (let s = 0; s < N; s++) { const t0 = s / N, t1 = (s + 1) / N, u0 = ax + (bx - ax) * t0, v0 = az + (bz - az) * t0, u1 = ax + (bx - ax) * t1, v1 = az + (bz - az) * t1, h0 = hAt(u0, v0) + 0.12, h1 = hAt(u1, v1) + 0.12;
         wp.push(u0, EAVES - 0.3, v0, u1, EAVES - 0.3, v1, u1, h1, v1, u0, EAVES - 0.3, v0, u1, h1, v1, u0, h0, v0); }
@@ -284,7 +303,7 @@ export function buildGRV(M, opts = {}) {
   }
   // dormers on the Spring Gardens slope: stone cheeks, slate tops, a sash in each
   for (const t of [0.22, 0.5, 0.78]) {
-    const a = SPRING[0], b = SPRING[SPRING.length - 1], P = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], n = outN(a, b), d = [(b[0] - a[0]) / Math.hypot(b[0] - a[0], b[1] - a[1]), (b[1] - a[1]) / Math.hypot(b[0] - a[0], b[1] - a[1])];
+    const a = WINGST[0], b = WINGST[WINGST.length - 1], P = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], n = outN(a, b), d = [(b[0] - a[0]) / Math.hypot(b[0] - a[0], b[1] - a[1]), (b[1] - a[1]) / Math.hypot(b[0] - a[0], b[1] - a[1])];
     const C = [P[0] - n[0] * 1.2, P[1] - n[1] * 1.2], ang = Math.atan2(-d[1], d[0]);
     const body = new THREE.BoxGeometry(1.7, 1.9, 2.2); body.rotateY(ang); body.translate(C[0], EAVES + 0.85, C[1]); add('lead', body);
     const roof = new THREE.CylinderGeometry(0.01, 1.3, 0.8, 4, 1); roof.rotateY(Math.PI / 4); roof.scale(1.0, 1, 1.25); roof.rotateY(ang); roof.translate(C[0], EAVES + 2.2, C[1]); add('slate', roof);
@@ -293,7 +312,7 @@ export function buildGRV(M, opts = {}) {
   }
   // stone chimney stacks with clay pots (E006: a tall stack at the north party wall, stacks on the ridge, a big one on the wing)
   for (const [u, v, w, d, h, pots] of [[25.6, 3.8, 1.0, 3.2, RIDGE + 2.4, 5], [13.0, 3.6, 0.9, 1.9, RIDGE + 1.3, 3], [3.0, 3.0, 0.9, 1.6, RIDGE + 1.2, 2], [-2.6, 11.5, 2.6, 1.0, RIDGE + 2.6, 5], [19.5, 12.0, 0.9, 1.8, RIDGE + 1.0, 2]]) {
-    add('stoneRear', box(u - w / 2, v - d / 2, u + w / 2, v + d / 2, EAVES, h)); add('dress', box(u - w / 2 - 0.08, v - d / 2 - 0.08, u + w / 2 + 0.08, v + d / 2 + 0.08, h - 0.22, h - 0.05));
+    add('stoneRear', box(u - w / 2, v - d / 2, u + w / 2, v + d / 2, u > 17 && v > 9 ? 2 * FH + 0.5 : EAVES - 0.3, h));   // from the slates up (the stack on the rear wing from its lean-to): a deeper base stood up through the cut-away top floor add('dress', box(u - w / 2 - 0.08, v - d / 2 - 0.08, u + w / 2 + 0.08, v + d / 2 + 0.08, h - 0.22, h - 0.05));
     for (let k = 0; k < pots; k++) { const g = new THREE.CylinderGeometry(0.13, 0.16, 0.55, 10); const along = d >= w; g.translate(along ? u : u - w / 2 + w * (k + 0.5) / pots, h + 0.22, along ? v - d / 2 + d * (k + 0.5) / pots : v); add('pots', g); }
   }
 
@@ -344,9 +363,9 @@ export function buildGRV(M, opts = {}) {
 
   // ======================================================== light interiors: slabs and the unit volumes for the picker
   {
-    const ip = insetPoly(GRV_OUTLINE, 0.5) || GRV_OUTLINE, shp = new THREE.Shape(ip.map(([u, v]) => new THREE.Vector2(u, -v)));
     const slab = [];
-    for (let f = -1; f < NF; f++) { const y = f < 0 ? GF : LV[f]; const g = new THREE.ExtrudeGeometry(shp, { depth: 0.25, bevelEnabled: false }); g.rotateX(-Math.PI / 2); g.translate(0, y - 0.24, 0); slab.push(g.toNonIndexed()); }
+    for (let f = -1; f < NF; f++) { const lv = ccw(GRV_LEVELS[f + 1]), ip = insetPoly(lv, 0.4) || lv, shp = new THREE.Shape(ip.map(([u, v]) => new THREE.Vector2(u, -v)));
+      const y = f < 0 ? GF : LV[f]; const g = new THREE.ExtrudeGeometry(shp, { depth: 0.25, bevelEnabled: false }); g.rotateX(-Math.PI / 2); g.translate(0, y - 0.24, 0); slab.push(g.toNonIndexed()); }
     const sg = mergeGeometries(slab, false); { const p = sg.attributes.position, uv = sg.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 1.6, p.getZ(i) / 1.6); }
     const slabMat = (M.timber || M.plaster).clone(); slabMat.clippingPlanes = M.brick?.clippingPlanes || null;   // cut open with the walls: the uncut slabs above covered the floor view and the cut walls showed as spikes (16 Dec)
     const sm = new THREE.Mesh(sg, slabMat); sm.receiveShadow = true; sm.name = 'grv_slabs'; group.add(sm);
@@ -367,7 +386,7 @@ export function buildGRV(M, opts = {}) {
     frame: std({ color: '#f1eee8', roughness: 0.45 }), door: std({ color: '#2b3a33', roughness: 0.4 }),
     shopTimber: std({ color: '#26332d', roughness: 0.45 }),
     glass: M.glass || std({ color: '#242c33', roughness: 0.05, metalness: 0.1 }),
-    slate: M.slate || M.cSlate, lead: std({ color: '#6a7074', roughness: 0.6, metalness: 0.15 }),
+    slate: M.slate || M.cSlate, lead: std({ color: '#4f565b', roughness: 0.55, metalness: 0.2 }),   // dark milled lead, not a pale grey slab
     gutter: std({ color: '#1d1e20', roughness: 0.45, metalness: 0.3 }), pots: std({ color: '#b0643f', roughness: 0.85 }),
     iron: std({ color: '#243029', roughness: 0.42, metalness: 0.45 }), ironGold: std({ color: '#c9a24f', roughness: 0.3, metalness: 1 }),
     canopyGlass: new THREE.MeshPhysicalMaterial({ color: '#dfeae8', roughness: 0.06, metalness: 0, transparent: true, opacity: 0.38, envMapIntensity: 1.6, depthWrite: false, side: THREE.DoubleSide, clippingPlanes: clip }),

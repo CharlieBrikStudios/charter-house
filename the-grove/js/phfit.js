@@ -569,3 +569,4 @@ export function buildPHFitout(units, F, FH, FM) {
   for (const [k, list] of Object.entries(K.b)) { const g = mergeGeometries(list.map(x => (x.index ? x.toNonIndexed() : x)), false), k0 = k.split('@')[0], fm = FM[k0] || (k0 === 'potstone' ? FM.stone : null) || mats()[k0]; if (!g || !fm) continue; const me = new THREE.Mesh(g, fm); me.castShadow = me.receiveShadow = true; me.name = 'phfurn_' + k; grp.add(me); }
   return grp;
 }
+export { mats as phFitMats, LOOKS as PH_LOOKS };

@@ -9,6 +9,7 @@
 // Footprints are stored as [u0, v0, u1, v1] with v negated, the convention the engine uses for plan-frame buildings.
 // Heights: the model's datum (y = 0) is the FIRST floor (+2.70 above the Grove Parade pavement), so floor f of the
 // selector sits at f x 2.70 like the other plan-frame sites; the shops' ground floor is at y = -2.70.
+import { GRV_FIT } from './grv_rooms.js?v=1796680000';
 export const GRV_FH = 2.7;
 export const GRV_GF = -2.7;   // the ground floor (shops), below the datum
 export const GRV_SITE = {
@@ -69,7 +70,8 @@ export const GRV_UNITS = SCHED.map(([plot, floor, slot, beds, gia, price]) => ({
   plot, floor, slot, beds, price, status: 'Available',
   sqft: Math.round(gia * 10.7639), gia,
   type: (beds === 2 ? '2' : '1') + slot.toUpperCase().replace('T', ''),
-  fp: SLOT[slot].slice(),
+  fp: GRV_FIT.units[plot] ? GRV_FIT.units[plot].fp : SLOT[slot].slice(),   // each flat's outline off the traced GA plans (16 Dec)
+  poly: GRV_FIT.units[plot]?.poly,
   apt: `${GRV_FLOORS[floor].short}.${String(plot).padStart(2, '0')}`,
   note: NOTE[slot], view: VIEW[slot],
 }));
