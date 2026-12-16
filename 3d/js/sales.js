@@ -228,6 +228,7 @@ export function rentFor(u, ph) {
     if (u.plot === 1) why.push('the largest one-bed, lower ground');
     return { pcm: r, why };
   }
+  if (ph === 'vh') return { pcm: 0, why: ['no rent forecast yet'] };   // Venture House: no Brik rent figures yet (draft)
   if (ph === 'osl') {   // Oldham Street Lofts: Brik forecast £925 pcm for a one-bed at completion (late 2027)
     if (u.beds === 3) return { pcm: 1350, why: ['three-bed townhouse, Brik estimate'] };
     r = 925;
@@ -311,4 +312,18 @@ export const UBL_PROOF = [
   { k: 'The building', v: 'The 1872 Institute for the Blind, the Deaf and the Dumb by T. H. Allen, in the St Peter’s Conservation Area, with a new-build extension on High Street.' },
   { k: 'Terms', v: '999-year lease, nil ground rent, service charge £1.99 per sq ft, 10-year build warranty. Completion Q1 2027.' },
   { k: 'The last one', v: '24 of the 25 apartments are sold. Plot 13 is the last.' },
+];
+
+// ---------------------------------------------------------------- Venture House (Macclesfield): first draft, no prices or rents yet
+export const VH_PICKS = {};
+export function vhPitch(u) {
+  const p = { badge: null, head: '', points: [], supply: null };
+  const wing = -u.fp[1] > 11.5, corner = u.fp[2] > 33;
+  p.head = corner ? 'On the corner of Cross Street and Half Street, behind the white render and the Venture House lettering.' : wing ? 'In the Half Street wing, over the courtyard.' : 'On the Cross Street front of the converted mill.';
+  p.points = ['Tall mill windows in restored red brick, with new black frames.', u.beds === 2 ? 'Two bedrooms.' : 'One bedroom.', u.floor === 3 ? 'Top floor: nobody above you.' : `${['Ground', 'First', 'Second', 'Third'][u.floor]} floor.`];
+  return p;
+}
+export const VH_PROOF = [
+  { k: 'Status', v: 'First draft model. Prices, sizes and the release are still to be confirmed.' },
+  { k: 'Planning', v: 'Conversion to 30 flats approved by Cheshire East (26/2517/VOC); external works approved (26/0464/FUL).' },
 ];
