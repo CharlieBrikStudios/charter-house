@@ -522,17 +522,21 @@ function addBuilding(Wl, roofsFlat, roofsSlate, chim, b, i, roofsLead = roofsFla
   //  832821: the office block east of Underbank Lofts on High Street is a storey lower than OSM has it, with a low hipped roof
   //      (Charlie, 30 Nov: "this building here is actually one storey lower... put a low rise roof on it")
   //  662479, 662482: the two neighbours of 13-15 Great Underbank (no. 17 and no. 11). The rock rises behind the street, so the
-  //      ground under their middles stands about 1.9 m above the pavement and lifted them; they now stand on their lowest
-  //      (street) corner, at the heights on Gannon Works' existing elevation L(-4)001: no. 17 eaves ~8.7 m, no. 11 ~7.8 m
+  //      ground under their middles stands about 1.9 m above the pavement and lifted them (see FRONT below); they are set to the heights on Gannon Works' existing elevation L(-4)001: no. 17 eaves ~8.7 m, no. 11 ~7.8 m
   //      (Charlie, 16 Dec: "are you sure roof heights are correct vs the buildings next to it?")
-  const FIX = { 12: { h: 3.5, high: true }, 832821: { h: 6.3, r: 'gable' }, 662479: { h: 8.7, low: true }, 662482: { h: 7.8, low: true } };
+  const FIX = { 12: { h: 3.5, high: true }, 832821: { h: 6.3, r: 'gable' }, 662479: { h: 8.7 }, 662482: { h: 7.8 } };
   if (FIX[b.id]?.r) b.r = FIX[b.id].r;
   // round the Underbanks the flat roofs and the flat tops of the hipped roofs get a darker felt and a coping round their edge
   // (Charlie, 30 Nov: "they are flat top buildings, but make the roof look better quality")
   const inUB = c[0] > -260 && c[0] < -100 && c[1] > 40 && c[1] < 180;
   const H = Math.max(3, FIX[b.id]?.h ?? b.h);
   if (FIX[b.id]?.high) { let gx = -Infinity; for (const q of p) gx = Math.max(gx, groundAt(q[0], q[1])); for (let k = 0; k < p.length; k++) { const a = p[k], q = p[(k + 1) % p.length]; for (let f = 0.25; f < 1; f += 0.25) gx = Math.max(gx, groundAt(a[0] + (q[0] - a[0]) * f, a[1] + (q[1] - a[1]) * f)); } gC = gx + 0.12; }
-  if (FIX[b.id]?.low) gC = gMin + 0.12;
+  // round the Underbanks the rock rises behind the streets, so the ground under a building's middle can stand 1 to 6 m above
+  // the pavement it faces, and the building stood that much too tall from the street. These buildings stand on the point of
+  // their outline nearest the street they face (Great Underbank, Little Underbank, Bridge Street Brow; Charlie, 16 Dec, on
+  // 13-15 Great Underbank: "are you sure roof heights are correct vs the buildings next to it?")
+  const FRONT = { 539203: [-188.6, 56.0], 539210: [-199.3, 48.1], 662463: [-205.3, 59.6], 662464: [-206.4, 59.9], 662466: [-216.1, 63.5], 662467: [-219.2, 64.5], 662469: [-226.9, 67.7], 662470: [-230.5, 69.3], 662471: [-234.8, 71.2], 662472: [-238.1, 72.2], 662473: [-241.7, 72.9], 662475: [-259.2, 57.6], 662479: [-265.4, 37.5], 662482: [-275.2, 8.8], 662483: [-277.2, 2.8], 662484: [-276.5, -7.1], 662488: [-253.1, -3.0], 782570: [-267.8, 108.0], 782590: [-289.6, -17.3], 782591: [-267.1, -11.2], 782592: [-267.1, -11.2], 782593: [-259.2, -9.8] };
+  if (FRONT[b.id]) gC = groundAt(FRONT[b.id][0], FRONT[b.id][1]) + 0.12;
   const yTop = gC + H, y0 = gMin - 1.2;
   // perimeter walls
   let per = 0; for (let k = 0; k < p.length; k++) { const a = p[k], q = p[(k + 1) % p.length]; per += Math.hypot(q[0] - a[0], q[1] - a[1]); }

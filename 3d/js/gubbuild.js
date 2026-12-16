@@ -39,7 +39,7 @@ export function buildGUB(M, opts = {}) {
   const group = new THREE.Group(); group.name = 'GreatUnderbank';
   group.rotation.y = B.theta;
   // datum: the Great Underbank pavement in front is about +45.70 (site plan levels 45.63 to 45.80), the shop floors +45.83
-  const y0 = groundAt(...tw(W / 2, -1.2)) + 0.13;
+  const y0 = groundAt(...tw(W / 2, -1.2)) + 0.05;   // shop floors near flush with the pavement: a low granite threshold, no pale lip (Charlie's rule: pavements flush, no lips)
   group.position.set(GUB_SITE.origin[0], y0, GUB_SITE.origin[1]);
   group.userData.y0 = y0;
   const G = {}; const add = (k, g) => (G[k] ||= []).push(g.index ? g.toNonIndexed() : g);
@@ -236,9 +236,9 @@ export function buildGUB(M, opts = {}) {
   const clip = M.brick?.clippingPlanes;
   const std = (o) => new THREE.MeshStandardMaterial({ ...o, clippingPlanes: clip });
   const mats = {
-    brick: (() => { const m = (M.brick || M.cBrick).clone(); m.color = m.color.clone().multiply(new THREE.Color(0.9, 0.74, 0.7)); m.clippingPlanes = clip; return m; })(),   // a deeper red-brown than Charter House's, as the photos (lean red, never orange)
+    brick: (() => { const m = (M.brick || M.cBrick).clone(); m.color = m.color.clone().multiply(new THREE.Color(0.72, 0.53, 0.5)); m.clippingPlanes = clip; return m; })(),   // a deeper red-brown than Charter House's, as the photos (lean red, never orange)
     gauged: (() => { const m = (M.brick2 || M.brick).clone(); m.color = new THREE.Color(1.22, 0.9, 0.78); m.clippingPlanes = clip; return m; })(),
-    stone: M.stone, sill: std({ color: '#efece6', roughness: 0.6 }), step: M.stone, reveal: std({ color: '#ece8e1', roughness: 0.9 }),
+    stone: M.stone, sill: std({ color: '#efece6', roughness: 0.6 }), step: std({ color: '#86847f', roughness: 0.85 }), reveal: std({ color: '#ece8e1', roughness: 0.9 }),
     frame: std({ color: '#f1eee8', roughness: 0.5 }), door: std({ color: '#2d3b33', roughness: 0.45 }), gate: std({ color: '#26302b', roughness: 0.6 }),
     shop: std({ color: '#2f4a3d', roughness: 0.42 }), shopPanel: std({ color: '#294236', roughness: 0.45 }), brass: std({ color: '#b08d57', roughness: 0.3, metalness: 0.9 }),
     cornice: std({ color: '#2a2b2d', roughness: 0.55 }), gutter: std({ color: '#1c1d1f', roughness: 0.4, metalness: 0.3 }),
@@ -278,6 +278,12 @@ export function buildGUB(M, opts = {}) {
   for (const [plot, list] of Object.entries(roomGeo)) {
     const mat = roomMaterial(roomTex); mat.side = THREE.DoubleSide;
     const mesh = new THREE.Mesh(mergeGeometries(list, false), mat); mesh.name = 'rooms_' + plot; mesh.renderOrder = 1; mesh.userData.bright = 0.85; mat.uniforms.uBright.value = 0.2; group.add(mesh); unitRooms.set(+plot, mesh);
+  }
+  // the two shops seen through their windows: plastered walls and ceiling, not the bare brick of the shell
+  {
+    const sh = [box(0.32, 0.45, 3.97, 6.4, -0.1, 3.12), box(4.03, 0.45, 7.68, 6.4, -0.1, 3.12)];
+    const m = new THREE.Mesh(mergeGeometries(sh.map(g => g.toNonIndexed ? (g.index ? g.toNonIndexed() : g) : g), false), new THREE.MeshStandardMaterial({ color: '#cfc4b2', emissive: '#120d08', roughness: 0.9, side: THREE.BackSide, clippingPlanes: clip }));
+    m.name = 'gub_shops'; m.receiveShadow = true; group.add(m);
   }
   // floor slabs (seen when a floor is cut open)
   {
