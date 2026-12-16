@@ -32,7 +32,9 @@ export const VH_FLOORS = [
   { id: 3, name: 'Third floor', short: '3', level: 3, note: 'Top floor, under the slate roof' },
 ];
 // the building, in (s, t): main range along Cross Street, the Half Street wing, and the end block with the carriage arch
-export const VH_L = 42.0, VH_D = 11.2, VH_WS = 24.8, VH_WT = 19.7, VH_XS = 32.4, VH_XT = 26.2;
+// Chaz (16 Dec): follow the floor plans P001-P301 for the Half Street wing. They show the wing as one block, 16.6 m along
+// Cross Street and 19.3 m deep, with no end block behind it (P700 and OSM showed one running on to 26.2 m, with a carriage arch).
+export const VH_L = 42.0, VH_D = 11.2, VH_WS = 25.0, VH_WT = 19.3;
 const fp = (s0, t0, s1, t1) => [s0, -t1, s1, -t0];
 // slots on a typical floor (s0, t0, s1, t1)
 const SLOT = {
@@ -40,8 +42,8 @@ const SLOT = {
   4: [25.0, 0.3, 33.6, VH_D - 0.3], 5: [33.6, 0.3, VH_L - 0.3, VH_D - 0.3], 6: [33.6, VH_D, VH_L - 0.3, VH_WT - 0.3], 7: [VH_WS + 0.3, VH_D, 33.6, VH_WT - 0.3],
 };
 // ground floor (P001): units 1–3 up the main range, the entrance lobby, unit 4 on the Cross Street corner, 5–7 round the wing
-const GF = { 1: [0.3, 0.3, 6.5, VH_D - 0.3], 2: [6.5, 0.3, 15.0, VH_D - 0.3], 3: [15.0, 0.3, 25.0, VH_D - 0.3], 4: [28.9, 0.3, VH_L - 0.3, 5.0],
-  5: [33.6, 5.0, VH_L - 0.3, 12.6], 6: [33.6, 12.6, VH_L - 0.3, VH_WT - 0.3], 7: [VH_WS + 0.3, VH_D, 33.6, VH_WT - 0.3] };
+const GF = { 1: [0.3, 0.3, 6.5, VH_D - 0.3], 2: [6.5, 0.3, 15.0, VH_D - 0.3], 3: [15.0, 0.3, 25.0, VH_D - 0.3], 4: [29.4, 0.3, VH_L - 0.3, 6.3],
+  5: [33.6, 6.3, VH_L - 0.3, 12.7], 6: [33.6, 12.7, VH_L - 0.3, VH_WT - 0.3], 7: [VH_WS + 0.3, VH_D, 33.6, VH_WT - 0.3] };
 // upper floors: numbering as P101 (8 and 9 in the wing, then down the main range from the wing to the north end, then the corner)
 const UP = { 1: [[8, 6], [9, 7], [10, 3], [11, 2], [12, 1], [13, 4], [14, 5]],
   2: [[15, 6], [16, 7], [17, '3b'], [18, '3a'], [19, 2], [20, 1], [21, 4], [22, 5]],

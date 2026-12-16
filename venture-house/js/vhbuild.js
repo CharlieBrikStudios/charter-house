@@ -7,7 +7,7 @@
 // Built in the sheet frame: local x = s (along Cross Street, north to south), local z = t (back from the Cross Street face, west).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { VH_SITE, VH_FH, VH_UNITS, VH_LEVELS, VH_L, VH_D, VH_WS, VH_WT, VH_XS, VH_XT } from './vh_data.js?v=1796680000';
+import { VH_SITE, VH_FH, VH_UNITS, VH_LEVELS, VH_L, VH_D, VH_WS, VH_WT } from './vh_data.js?v=1796680000';
 import { roomBox } from './building.js?v=1796680000';
 import { roomMaterial } from './materials.js?v=1796680000';
 import { insetPoly } from './world.js?v=1796680000';
@@ -15,7 +15,7 @@ import { insetPoly } from './world.js?v=1796680000';
 const FH = VH_FH, NF = 4, LV = VH_LEVELS;
 const EAV = 11.1;   // top of the brickwork (eaves line 11.30 on P700)
 // clockwise in (s, t) with t down: outward = (dz, -dx)
-export const VH_OUTLINE = [[0, 0], [VH_L, 0], [VH_L, VH_XT], [VH_XS, VH_XT], [VH_XS, VH_WT], [VH_WS, VH_WT], [VH_WS, VH_D], [0, VH_D]];
+export const VH_OUTLINE = [[0, 0], [VH_L, 0], [VH_L, VH_WT], [VH_WS, VH_WT], [VH_WS, VH_D], [0, VH_D]];
 const WHITE_S = 33.1;   // the white band on the Cross Street front runs from here to the Half Street corner
 const WHITE_T = 4.5;    // and round the corner onto Half Street this far
 
@@ -120,53 +120,35 @@ export function buildVH(M, opts = {}) {
   east.push({ a: 24.75, b: 27.55, y0: 0.02, y1: 2.55, kind: 'door', mat: 'door', head: 'band', plot: 'lobby' }, { a: 13.45, b: 14.55, y0: 0.02, y1: 2.4, kind: 'door', mat: 'door', head: 'band', plot: 'lobby2' });
   facade([0, 0], [WHITE_S, 0], [0, -1], east.filter(o => o.b <= WHITE_S), EAV, 'brick', -2.5);
   facade([WHITE_S, 0], [VH_L, 0], [0, -1], east.filter(o => o.a >= WHITE_S).map(o => ({ ...o, a: o.a - WHITE_S, b: o.b - WHITE_S })), EAV, 'render', -2.5);
-  // Half Street: eleven bays, the oriel on the first floor, the end block's arched windows over its doors, the carriage arch
-  const HX = (x) => (1160 - x) * VH_XT / 1047;
+  // Half Street: the bays of P700 (its 26.2 m face scaled to pixels) that fall on the wing of the floor plans; no end block
+  const HX = (x) => (1160 - x) * 26.2 / 1047;
   const half = [];
   for (let f = 0; f < NF; f++) {
     for (const x of [290, 368, 462, 540, 620, 695, 773, 852, 930, 1020, 1093]) {
       const t = HX(x);
-      if (f === 0 && (t > 19 || t < WHITE_T)) continue;
-      if (f === 1 && (t > 19 || (t > 12.4 && t < 14.6))) continue;
+      if (t > VH_WT - 0.9) continue;
+      if (f === 0 && t < WHITE_T) continue;
+      if (f === 1 && t > 12.4 && t < 14.6) continue;
       const lo = f === 0 ? Math.max(0.3, gl(VH_L + 0.5, t) + 0.35) : null;
       half.push(win(f, VH_L - 0.5, t, t, f === 0 ? { y0: lo, h: Math.min(WH, 2.05 - lo) } : {}));
     }
-    if (f > 0) half.push(win(f, VH_L - 0.5, 24.3, 24.3, { w: 1.75, h: 2.0, dy: 0.2, grid: [3, 4], arch: true }));
   }
-  const tg = gl(VH_L + 0.5, 21.2);
-  half.push({ a: 19.9, b: 22.6, y0: tg - 0.05, y1: 4.0, kind: 'arch', arch: true });                                    // carriage arch into the yard
-  half.push({ a: 23.3, b: 25.3, y0: gl(VH_L + 0.5, 24.3) - 0.02, y1: 2.75, kind: 'door', mat: 'door', head: 'band', light: false });
   facade([VH_L, 0], [VH_L, WHITE_T], [1, 0], half.filter(o => o.b <= WHITE_T), EAV, 'render', -2.5);
-  facade([VH_L, WHITE_T], [VH_L, VH_XT], [1, 0], half.filter(o => o.a >= WHITE_T).map(o => ({ ...o, a: o.a - WHITE_T, b: o.b - WHITE_T })), EAV, 'brick', -2.5);
+  facade([VH_L, WHITE_T], [VH_L, VH_WT], [1, 0], half.filter(o => o.a >= WHITE_T).map(o => ({ ...o, a: o.a - WHITE_T, b: o.b - WHITE_T })), EAV, 'brick', -2.5);
   // the first-floor oriel over Half Street (P700): dark frame, glazed on three sides
   { const t0 = 12.5, t1 = 14.5, ya = LV[1] + 0.05, yb = LV[1] + 2.0;
     add('frame', box(VH_L, t0, VH_L + 0.6, t1, ya - 0.18, ya)); add('frame', box(VH_L, t0, VH_L + 0.6, t1, yb, yb + 0.16));
     add('glass', box(VH_L + 0.5, t0 + 0.08, VH_L + 0.56, t1 - 0.08, ya, yb)); add('glass', box(VH_L, t0, VH_L + 0.56, t0 + 0.06, ya, yb)); add('glass', box(VH_L, t1 - 0.06, VH_L + 0.56, t1, ya, yb));
     for (const t of [t0 + 0.03, t1 - 0.03]) add('frame', box(VH_L + 0.52, t - 0.04, VH_L + 0.6, t + 0.04, ya, yb)); }
-  // the end block: west face to the bin and cycle stores, north face to the yard (with the carriage arch out of the passage)
-  const wb = [], wn = [];
-  for (let f = 1; f < NF; f++) { for (const s of [35.0, 39.0]) wb.push(win(f, s, VH_XT - 0.5, VH_L - s)); wn.push(win(f, VH_XS + 0.5, 24.4, VH_XT - 24.4)); }
-  wn.push({ a: VH_XT - 22.6, b: VH_XT - 19.9, y0: gl(VH_XS - 0.5, 21.2) - 0.05, y1: 4.0, kind: 'arch', arch: true });
-  facade([VH_L, VH_XT], [VH_XS, VH_XT], [0, 1], wb, EAV, 'brick', -2.5);
-  facade([VH_XS, VH_XT], [VH_XS, VH_WT], [-1, 0], wn, EAV, 'brick', -2.5);
-  // the passage under the end block: brick sides and a soffit
-  add('brick', box(VH_XS, 19.75, VH_L, 19.95, -0.5, 4.1)); add('brick', box(VH_XS, 22.55, VH_L, 22.75, -0.5, 4.1)); add('soffit', box(VH_XS, 19.9, VH_L, 22.6, 4.0, 4.15));
-  { // the passage floor: setts laid from the Half Street pavement down to the yard, inside the arch only (it ran 3 m out over the
-    // lower yard as a floating slab; 16 Dec QA)
-    const ty = gl(VH_XS - 0.3, 21.2), s0 = VH_XS - 0.05, s1 = VH_L + 0.3, g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute([s0, ty + 0.02, 19.9, s1, tg + 0.02, 19.9, s1, tg + 0.02, 22.6, s0, ty + 0.02, 19.9, s1, tg + 0.02, 22.6, s0, ty + 0.02, 22.6], 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute([s0, 19.9, s1, 19.9, s1, 22.6, s0, 19.9, s1, 22.6, s0, 22.6].map(v => v / 2), 2)); g.computeVertexNormals();
-    if (g.attributes.normal.getY(0) < 0) g.setAttribute('position', new THREE.Float32BufferAttribute([s0, ty + 0.02, 19.9, s1, tg + 0.02, 22.6, s1, tg + 0.02, 19.9, s0, ty + 0.02, 19.9, s0, ty + 0.02, 22.6, s1, tg + 0.02, 22.6], 3)), g.computeVertexNormals();
-    add('asphalt', g); }
   // the wing's west face (brick) and its courtyard face (white render, French doors with glass Juliets above the ground floor)
   const ww = [], wc = [];
-  for (let f = 0; f < NF; f++) for (const s of [26.3, 28.6, 30.9]) ww.push(win(f, s, VH_WT - 0.5, VH_XS - s));
+  for (let f = 0; f < NF; f++) for (const s of [26.3, 28.6, 30.9]) ww.push(win(f, s, VH_WT - 0.5, VH_L - s));
   for (let f = 0; f < NF; f++) for (const t of [13.6, 17.0]) {
     if (f === 0) { wc.push(win(f, VH_WS + 0.5, t, VH_WT - t)); continue; }
     wc.push(win(f, VH_WS + 0.5, t, VH_WT - t, { w: 1.5, dy: 0.1, h: 2.1, grid: [2, 4] }));
     add('balGlass', box(VH_WS - 0.32, t - 0.8, VH_WS - 0.28, t + 0.8, LV[f] + 0.1, LV[f] + 1.15)); add('steel', box(VH_WS - 0.34, t - 0.82, VH_WS - 0.26, t + 0.82, LV[f] + 1.12, LV[f] + 1.18));
   }
-  facade([VH_XS, VH_WT], [VH_WS, VH_WT], [0, 1], ww, EAV, 'brick', -2.5);
+  facade([VH_L, VH_WT], [VH_WS, VH_WT], [0, 1], ww, EAV, 'brick', -2.5);
   facade([VH_WS, VH_WT], [VH_WS, VH_D], [-1, 0], wc, EAV, 'render', -2.5);
   // the main range's courtyard side: ten bays
   const mw = [];
@@ -197,11 +179,11 @@ export function buildVH(M, opts = {}) {
     const base = grown.map(([s, mt]) => [s, -mt]).reverse();
     let ridge = null; for (RI = 5.55; !ridge && RI > 3; RI -= 0.1) ridge = insetPoly(base.map(([s, t]) => [s, -t]).reverse(), RI); RI += 0.1;
     const top = ridge.map(([s, mt]) => [s, -mt]).reverse();
-    top[0][0] = base[0][0]; top[7][0] = base[7][0];   // a gable against the Silk Mill, not a hip
+    const LAST = base.length - 1; top[0][0] = base[0][0]; top[LAST][0] = base[LAST][0];   // a gable against the Silk Mill, not a hip
     const tri = [];
     for (let i = 0; i < base.length; i++) {
       const a = base[i], c = base[(i + 1) % base.length], qa = top[i], qc = top[(i + 1) % base.length];
-      if (i === 7) continue;   // the party-wall end is closed in brick below
+      if (i === LAST) continue;   // the party-wall end is closed in brick below
       tri.push([a[0], yE, a[1]], [qc[0], yE + rise, qc[1]], [c[0], yE, c[1]], [a[0], yE, a[1]], [qa[0], yE + rise, qa[1]], [qc[0], yE + rise, qc[1]]);
     }
     const shp = new THREE.Shape(top.map(([s, t]) => new THREE.Vector2(s, -t))); const fg = new THREE.ShapeGeometry(shp); fg.rotateX(-Math.PI / 2); fg.translate(0, yE + rise, 0); add('slate', fg);
@@ -211,7 +193,7 @@ export function buildVH(M, opts = {}) {
     const p = rg.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[2 * i] = (p.getX(i) + p.getZ(i)) / 2.4; uv[2 * i + 1] = p.getY(i) / 1.2 + (p.getX(i) - p.getZ(i)) / 2.4; }
     rg.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); add('slate', rg);
     // the brick gable over the party wall
-    const gs = new THREE.Shape([new THREE.Vector2(-0.32, 0), new THREE.Vector2(11.52, 0), new THREE.Vector2(top[7][1], rise), new THREE.Vector2(top[0][1], rise)]);
+    const gs = new THREE.Shape([new THREE.Vector2(-0.32, 0), new THREE.Vector2(11.52, 0), new THREE.Vector2(top[LAST][1], rise), new THREE.Vector2(top[0][1], rise)]);
     const gg = new THREE.ShapeGeometry(gs); gg.rotateY(-Math.PI / 2); gg.translate(-0.02, yE, 0); add('brick', gg);
   }
   // chimneys (new, P700) and the vent housing on the ridge
@@ -221,7 +203,7 @@ export function buildVH(M, opts = {}) {
   { const slope = Math.atan2(rise, RI), tm = (11.52 - RI + 0.4 + 11.52) / 2, ym = yE + rise * (11.52 - tm) / RI;
     for (let s = 5.0; s < 19.5; s += 1.06) { const g = new THREE.BoxGeometry(1.02, 0.05, 3.4); g.rotateX(-slope); g.translate(s, ym + 0.08, tm); add('pv', g); } }
   // rainwater pipes
-  for (const [s, t] of [[0.25, -0.12], [WHITE_S, -0.12], [17.8, -0.12], [VH_L + 0.12, 11.5], [VH_L + 0.12, VH_XT - 0.25]]) add('gutter', box(s - 0.05, t - 0.05, s + 0.05, t + 0.05, -0.3, EAV));
+  for (const [s, t] of [[0.25, -0.12], [WHITE_S, -0.12], [17.8, -0.12], [VH_L + 0.12, 11.5], [VH_L + 0.12, VH_WT - 0.25]]) add('gutter', box(s - 0.05, t - 0.05, s + 0.05, t + 0.05, -0.3, EAV));
 
   // ======================================================== Cross Street front: low wall, railings, planting; canopies over the doors
   const bulbs = [];
