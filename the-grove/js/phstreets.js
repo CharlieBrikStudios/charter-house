@@ -9,7 +9,7 @@ import { makeFlora } from './flora.js?v=1796680000';
 
 const inPoly = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
 
-export function buildPHStreets(M, roads, groundAt, { centre, radius = 85, keepOut = [], blds = [], lampHeads = [], names = /Fletcher Street|Wellington Street/, pave = false, yellows = true, farPave = null, through = null, corners = 0, cornerPave = false, lampAvoid = [], kerbBack = null } = {}) {
+export function buildPHStreets(M, roads, groundAt, { centre, radius = 85, keepOut = [], blds = [], lampHeads = [], names = /Fletcher Street|Wellington Street/, pave = false, yellows = true, farPave = null, through = null, corners = 0, cornerPave = false, lampAvoid = [], lampAvoidAll = false, kerbBack = null } = {}) {
   const group = new THREE.Group(); group.name = 'phStreets';
   const kerbBacks = [];   // each straight kerb's back edge [x, z, top y, road dir x, z], for paving that has to meet it
   const G = {}; const add = (k, g) => (G[k] ||= []).push(g.index ? g.toNonIndexed() : g);
@@ -186,7 +186,7 @@ export function buildPHStreets(M, roads, groundAt, { centre, radius = 85, keepOu
       const p = all[Math.min(all.length - 1, Math.round(s0 / Ltot * N))]; if (!near(p.x, p.z)) continue;
       for (const sd of [1, -1]) {
         const o = sd * (hw + 0.9), x = p.x - p.tz * o, z = p.z + p.tx * o, x2 = p.x - p.tz * sd * (hw + 2.2), z2 = p.z + p.tx * sd * (hw + 2.2);
-        if (blocked(x, z) || inBld(x, z) || inBld(x2, z2) || onOther(x, z, me) || lamps.some(([a, b]) => Math.hypot(a - x, b - z) < 14)) continue;
+        if (blocked(x, z) || inBld(x, z) || inBld(x2, z2) || onOther(x, z, me) || (lampAvoidAll && lampAvoid.some(([a, b]) => Math.hypot(a - x, b - z) < 4)) || lamps.some(([a, b]) => Math.hypot(a - x, b - z) < 14)) continue;
         lamps.push([x, z]); lamp(x, z); break;
       }
     }

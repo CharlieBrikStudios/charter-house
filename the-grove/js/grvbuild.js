@@ -37,6 +37,8 @@ function smooth(pts, n = 2) {
   for (let k = 0; k < n; k++) { const q = [p[0]]; for (let i = 0; i < p.length - 1; i++) { const a = p[i], b = p[i + 1]; q.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } q.push(p[p.length - 1]); p = q; }
   return p;
 }
+const pipUV = (P, u, v) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [ui, vi] = P[i], [uj, vj] = P[j]; if ((vi > v) !== (vj > v) && u < (uj - ui) * (v - vi) / (vj - vi) + ui) c = !c; } return c; };
+const distEdge = (P, u, v) => { let d = 1e9; for (let i = 0; i < P.length; i++) { const [ax, az] = P[i], [bx, bz] = P[(i + 1) % P.length], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1; const t = Math.max(0, Math.min(1, ((u - ax) * dx + (v - az) * dz) / L2)); d = Math.min(d, Math.hypot(u - ax - t * dx, v - az - t * dz)); } return d; };
 const lenOf = (p) => { let L = 0; for (let i = 0; i < p.length - 1; i++) L += Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]); return L; };
 // offset a polyline sideways by d (positive = to the left of the direction of travel, i.e. outward for the front walked north -> south)
 function offsetLine(p, d) {
@@ -109,6 +111,7 @@ export function buildGRV(M, opts = {}) {
     };
     for (const o of openings) {
       const w = o.b - o.a, c = (o.a + o.b) / 2, fr = 0.07, dIn = cut ? -0.14 : 0.1;
+      if (!cut) piece(o.a + 0.02, o.b - 0.02, o.y0 + 0.02, o.y1 - 0.02, 0.0, dIn - 0.09, 'darkBack');   // a dark room behind the glass, not the stone face
       if (o.kind === 'shop') {   // a timber shopfront: stall riser, big plate glass, transom, pilasters each side
         piece(o.a, o.b, o.y0, o.y0 + 0.55, dIn - 0.05, dIn + 0.03, 'shopTimber');
         piece(o.a + 0.03, o.b - 0.03, o.y0 + 0.55, o.y1 - 0.05, dIn - 0.07, dIn - 0.06, 'glass');
@@ -152,14 +155,15 @@ export function buildGRV(M, opts = {}) {
         if (shopBays && !skip(s, -1)) ops.push(doorAt.some(d => Math.abs(d - s) < bay / 2) ? { a: lc - 0.6, b: lc + 0.6, y0: GF, y1: GF + 2.35, kind: 'door' } : { a: lc - Math.min(1.5, bay / 2 - 0.3), b: lc + Math.min(1.5, bay / 2 - 0.3), y0: GF + 0.02, y1: GF + 2.4, kind: 'shop' });
         if (upper) for (const [f, ya, yb] of WIN) { if (skip(s, f)) continue; const uu = unitAt(f, mu - n[0] * 2, mv - n[1] * 2); ops.push({ a: lc - ww / 2, b: lc + ww / 2, y0: ya, y1: yb, plot: uu && uu.plot, floor: f, id: `W${f}_${s.toFixed(1)}` }); }
       }
-      const fits = ops.every(o => o.a > 0.12 && o.b < L - 0.12);
-      const F = facade(a, b, n, ops, top, 'stone', undefined, undefined, fits);
+      const fits = ops.every(o => o.a > 0.12 && o.b < L - 0.12), e = fits ? 0 : 0.12, dd = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+      for (const o of ops) { o.a += e; o.b += e; }
+      const F = facade([a[0] - dd[0] * e, a[1] - dd[1] * e], [b[0] + dd[0] * e, b[1] + dd[1] * e], n, ops, top, 'stone', undefined, undefined, fits);
       if (F) {
         // painted ashlar: plinth band over the shops, string course at each floor, the eaves cornice
-        F.piece(-0.02, L + 0.02, GF + 2.45, GF + 2.95, -0.02, 0.1, 'dress');
-        for (const yb of [-0.12, 2.58, 5.28]) F.piece(-0.02, L + 0.02, yb, yb + 0.18, -0.02, 0.07, 'dress');
-        F.piece(-0.05, L + 0.05, top - 0.42, top - 0.12, -0.02, 0.2, 'dress');
-        F.piece(-0.07, L + 0.07, top - 0.12, top + 0.02, -0.02, 0.3, 'dress');
+        F.piece(-0.02, F.len + 0.02, GF + 2.45, GF + 2.95, -0.02, 0.1, 'dress');
+        for (const yb of [-0.12, 2.58, 5.28]) F.piece(-0.02, F.len + 0.02, yb, yb + 0.18, -0.02, 0.07, 'dress');
+        F.piece(-0.05, F.len + 0.05, top - 0.42, top - 0.12, -0.02, 0.2, 'dress');
+        F.piece(-0.07, F.len + 0.07, top - 0.12, top + 0.02, -0.02, 0.3, 'dress');
       }
       s0 += L;
     }
@@ -181,6 +185,20 @@ export function buildGRV(M, opts = {}) {
   // north party wall to Lavender & Green (blank, rises a storey above the hotel's eaves at the front: their tall gable)
   facade([24.0, 16.8], [26.5, 0.0], outN([24.0, 16.8], [26.5, 0.0]), [], EAVES, 'stoneRear');
 
+  // ======================================================== party walls between the flats (light internals: each flat's outline, no rooms)
+  // run only inside the block, kept 0.45 m off the outer walls so nothing pokes through the stone
+  for (const q of GRV_UNITS) {
+    const [u0, nv1, u1, nv0] = q.fp, v0 = -nv0, v1 = -nv1, y = LV[q.floor];
+    for (const [a, b] of [[[u0, v0], [u1, v0]], [[u1, v0], [u1, v1]], [[u1, v1], [u0, v1]], [[u0, v1], [u0, v0]]]) {
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 0.1)); let st = null;
+      const ok = (k) => { const t = k / n, u = a[0] + (b[0] - a[0]) * t, v = a[1] + (b[1] - a[1]) * t; return pipUV(GRV_OUTLINE, u, v) && distEdge(GRV_OUTLINE, u, v) > 0.45; };
+      const emit = (k0, k1) => { if (k1 - k0 < 3) return; const t0 = k0 / n, t1 = k1 / n, A = [a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0], B = [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1];
+        const g = new THREE.BoxGeometry(Math.hypot(B[0] - A[0], B[1] - A[1]) + 0.12, FH - 0.08, 0.12); g.rotateY(-Math.atan2(B[1] - A[1], B[0] - A[0])); g.translate((A[0] + B[0]) / 2, y + (FH - 0.08) / 2, (A[1] + B[1]) / 2); add('partition', g); };
+      for (let k = 0; k <= n; k++) { if (ok(k)) { if (st == null) st = k; } else if (st != null) { emit(st, k - 1); st = null; } }
+      if (st != null) emit(st, n);
+    }
+  }
+
   // ======================================================== roofs
   const roofGeo = (poly, eaves, ridge, inset, key = 'slate') => {
     const P = polyArea(poly) > 0 ? poly : poly.slice().reverse();
@@ -194,26 +212,29 @@ export function buildGRV(M, opts = {}) {
       for (let k = 0; k < p.count; k++) { uv[2 * k] = ((p.getX(k) - a[0]) * ex + (p.getZ(k) - a[1]) * ez) / el / 2.4; uv[2 * k + 1] = (p.getY(k) - eaves) / 1.6; }
       t.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); add(key, t);
       // black ogee gutter along every eave (Alumasc, approved)
-      const L = Math.hypot(ex, ez); if (L > 0.3) { const gg = new THREE.BoxGeometry(L, 0.13, 0.14); gg.rotateY(-Math.atan2(ez, ex)); const nx = -(ez / el), nz = ex / el; gg.translate((a[0] + b[0]) / 2 - nx * 0.02, eaves - 0.14, (a[1] + b[1]) / 2 - nz * 0.02); add('gutter', gg); }
+      const L = Math.hypot(ex, ez), mo = [(a[0] + b[0]) / 2 + (ez / el) * 0.8, (a[1] + b[1]) / 2 - (ex / el) * 0.8], mi = [(a[0] + b[0]) / 2 - (ez / el) * 0.8, (a[1] + b[1]) / 2 + (ex / el) * 0.8];
+      if (L > 0.3 && distEdge(GRV_OUTLINE, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2) < 0.7 && !pipUV(GRV_OUTLINE, ...mo) && pipUV(GRV_OUTLINE, ...mi)) { const gg = new THREE.BoxGeometry(L, 0.13, 0.14); gg.rotateY(-Math.atan2(ez, ex)); const nx = -(ez / el), nz = ex / el; gg.translate((a[0] + b[0]) / 2 - nx * 0.02, eaves - 0.14, (a[1] + b[1]) / 2 - nz * 0.02); add('gutter', gg); }
     }
     const shp = new THREE.Shape(crown.map(([u, v]) => new THREE.Vector2(u, -v))); const cg = new THREE.ShapeGeometry(shp); cg.rotateX(-Math.PI / 2); cg.translate(0, ridge, 0); add('lead', cg);
   };
   // the front range: a double-pitched roof 7.6 m deep, following the curve of the front
-  { const fE = offsetLine(front, 0.35), bE = offsetLine(front, -7.6), rL = offsetLine(front, -3.6), tri = [], uvs = [];
+  const slopeRange = (front, depth, ridgeH) => { const fE = offsetLine(front, 0.35), bE = offsetLine(front, -depth), rL = offsetLine(front, -depth / 2), tri = [], uvs = [], RIDGE = ridgeH;
     const quad = (A, B, C, D, ya, yb) => { tri.push(A[0], ya, A[1], B[0], ya, B[1], C[0], yb, C[1], A[0], ya, A[1], C[0], yb, C[1], D[0], yb, D[1]);
       const l = Math.hypot(B[0] - A[0], B[1] - A[1]); uvs.push(0, 0, l / 2.4, 0, l / 2.4, 2.4, 0, 0, l / 2.4, 2.4, 0, 2.4); };
     for (let i = 0; i < front.length - 1; i++) {
       quad(fE[i], fE[i + 1], rL[i + 1], rL[i], EAVES - 0.1, RIDGE);
       quad(bE[i + 1], bE[i], rL[i], rL[i + 1], EAVES - 0.1, RIDGE);
       const L = Math.hypot(fE[i + 1][0] - fE[i][0], fE[i + 1][1] - fE[i][1]);
-      if (L > 0.05) { const gg = new THREE.BoxGeometry(L + 0.02, 0.13, 0.14); gg.rotateY(-Math.atan2(fE[i + 1][1] - fE[i][1], fE[i + 1][0] - fE[i][0])); gg.translate((fE[i][0] + fE[i + 1][0]) / 2, EAVES - 0.14, (fE[i][1] + fE[i + 1][1]) / 2); add('gutter', gg); }
+      if (L > 0.05 && !pipUV(GRV_OUTLINE, (fE[i][0] + fE[i + 1][0]) / 2, (fE[i][1] + fE[i + 1][1]) / 2)) { const gg = new THREE.BoxGeometry(L + 0.02, 0.13, 0.14); gg.rotateY(-Math.atan2(fE[i + 1][1] - fE[i][1], fE[i + 1][0] - fE[i][0])); gg.translate((fE[i][0] + fE[i + 1][0]) / 2, EAVES - 0.14, (fE[i][1] + fE[i + 1][1]) / 2); add('gutter', gg); }
     }
     const t = new THREE.BufferGeometry(); t.setAttribute('position', new THREE.Float32BufferAttribute(tri, 3)); t.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    t.computeVertexNormals(); { const nn = t.attributes.normal; let up = 0; for (let k = 0; k < nn.count; k++) up += nn.getY(k); if (up < 0) { const pa = t.attributes.position.array, ua = t.attributes.uv.array; for (let k = 0; k < pa.length; k += 9) for (let q = 0; q < 3; q++) { const tmp = pa[k + 3 + q]; pa[k + 3 + q] = pa[k + 6 + q]; pa[k + 6 + q] = tmp; } for (let k = 0; k < ua.length; k += 6) for (let q = 0; q < 2; q++) { const tmp = ua[k + 2 + q]; ua[k + 2 + q] = ua[k + 4 + q]; ua[k + 4 + q] = tmp; } t.computeVertexNormals(); } }
+    { const pa = t.attributes.position.array, ua = t.attributes.uv.array; for (let k = 0; k < pa.length; k += 9) { const ax = pa[k + 3] - pa[k], ay = pa[k + 4] - pa[k + 1], az = pa[k + 5] - pa[k + 2], bx = pa[k + 6] - pa[k], by = pa[k + 7] - pa[k + 1], bz = pa[k + 8] - pa[k + 2]; if (az * bx - ax * bz < 0) { for (let q = 0; q < 3; q++) { const tmp = pa[k + 3 + q]; pa[k + 3 + q] = pa[k + 6 + q]; pa[k + 6 + q] = tmp; } const kk = k / 9 * 6; for (let q = 0; q < 2; q++) { const tmp = ua[kk + 2 + q]; ua[kk + 2 + q] = ua[kk + 4 + q]; ua[kk + 4 + q] = tmp; } } } t.computeVertexNormals(); }   // each slope triangle faces up, also where the slopes fold round the tight corner
     add('slate', t);
     // a stone gable at each end of the front range, under the party wall and against the corner roof
     for (const i of [0, front.length - 1]) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([fE[i][0], EAVES - 0.1, fE[i][1], bE[i][0], EAVES - 0.1, bE[i][1], rL[i][0], RIDGE, rL[i][1]], 3)); g.setIndex([0, 1, 2, 0, 2, 1]); add('stoneRear', g.toNonIndexed()); }
-  }
+  };
+  slopeRange(front, 7.6, RIDGE);
+  slopeRange(SPRING, 8.0, RIDGE + 0.9);   // the Spring Gardens wing: its own slate slopes (the inset hip fell back to a flat roof)
   // the corner and the Spring Gardens wing: a taller roof with three dormers onto Spring Gardens (E007)
   roofGeo([[-5.3, 6.2], [-7.7, 10.8], [-9.0, 14.2], [-10.0, 16.8], [8.3, 16.8], [8.3, 6.4], [-1.0, 5.4]], EAVES, RIDGE + 0.9, 4.4);
   // the north rear wing and the low middle range (flat, lead)
@@ -297,7 +318,9 @@ export function buildGRV(M, opts = {}) {
     // dressed Derbyshire gritstone: buff-grey, coursed; the rear in a darker, rougher rubble
     stone: std({ map: sandMap, normalMap: sandN, normalScale: new THREE.Vector2(1.1, 1.1), color: new THREE.Color(0.74, 0.69, 0.6), roughness: 0.9 }),
     stoneRear: std({ map: sandMap, normalMap: sandN, normalScale: new THREE.Vector2(1.4, 1.4), color: new THREE.Color(0.7, 0.65, 0.56), roughness: 0.94 }),
-    dress: std({ color: '#c9bb9c', roughness: 0.85 }),   // tooled gritstone dressings, a shade lighter than the walling
+    dress: std({ color: '#c9bb9c', roughness: 0.85 }),
+    partition: std({ color: '#efeae2', roughness: 0.9 }),
+    darkBack: std({ color: '#2a2622', roughness: 0.95 }),   // tooled gritstone dressings, a shade lighter than the walling
     frame: std({ color: '#f1eee8', roughness: 0.45 }), door: std({ color: '#2b3a33', roughness: 0.4 }),
     shopTimber: std({ color: '#26332d', roughness: 0.45 }),
     glass: M.glass || std({ color: '#242c33', roughness: 0.05, metalness: 0.1 }),
@@ -324,7 +347,7 @@ export function buildGRV(M, opts = {}) {
   const unitRooms = new Map();
   for (const [plot, list] of Object.entries(roomGeo)) {
     const mat = roomMaterial(roomTex); mat.side = THREE.DoubleSide;
-    const mesh = new THREE.Mesh(mergeGeometries(list, false), mat); mesh.name = 'rooms_' + plot; mesh.renderOrder = 1; mesh.userData.bright = 0.85; mat.uniforms.uBright.value = 0.2; group.add(mesh); unitRooms.set(+plot, mesh);
+    const mesh = new THREE.Mesh(mergeGeometries(list, false), mat); mesh.name = 'rooms_' + plot; mesh.visible = false;   /* light internals: no room boxes behind the glass (they read as dark crates in the floor cut-away) */ mesh.renderOrder = 1; mesh.userData.bright = 0.85; mat.uniforms.uBright.value = 0.2; group.add(mesh); unitRooms.set(+plot, mesh);
   }
   const pick = new THREE.Group(); pick.name = 'pick'; const invis = new THREE.MeshBasicMaterial({ visible: false });
   const unitHit = new Map(), floorHit = [[], [], []];
