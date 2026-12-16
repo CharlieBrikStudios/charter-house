@@ -544,7 +544,21 @@ function addBuilding(Wl, roofsFlat, roofsSlate, chim, b, i, roofsLead = roofsFla
   const ob = obb(p);
   const rect = Math.abs(polyArea(p)) / (4 * ob.h0 * ob.h1);
   // two pitched roofs side by side, ridges along the long side (a single-storey works or warehouse, Charlie 18 Nov)
-  if (b.r === 'twin' && rect > 0.6) {
+  if (b.roof && b.roof.t.length) {
+    // a wide block with its ridged roof worked out ahead (town_roofs.py: parallel ridges about 9 m apart, hipped down to every
+    // wall), so no wide block ends in a flat grey top (Buxton, Charlie 16 Dec: "top of buildings should have roofs")
+    const RP = b.roof.p;
+    for (const [i, j, k] of b.roof.t) {
+      const t = [i, j, k].map(q => [RP[q][0], yTop + RP[q][2], RP[q][1]]);
+      const ux = t[1][0] - t[0][0], uz = t[1][2] - t[0][2], vx = t[2][0] - t[0][0], vz = t[2][2] - t[0][2];
+      if (uz * vx - ux * vz < 0) roofsSlate.push(t[0], t[2], t[1]); else roofsSlate.push(t[0], t[1], t[2]);
+    }
+    { let cx2 = 0, cz2 = 0; for (const q of pos) { cx2 += q[0]; cz2 += q[1]; } cx2 /= pos.length; cz2 /= pos.length;   // fascia and gutter round the eaves
+      for (let k = 0; k < pos.length; k++) { const a = pos[k], c = pos[(k + 1) % pos.length], dx = c[0] - a[0], dz = c[1] - a[1], L = Math.hypot(dx, dz) || 1; let nx = dz / L, nz = -dx / L;
+        if ((a[0] + c[0]) / 2 * nx + (a[1] + c[1]) / 2 * nz - (cx2 * nx + cz2 * nz) < 0) { nx = -nx; nz = -nz; }
+        trimAlong([a[0] + nx * 0.06, yTop + 0.05, a[1] + nz * 0.06], [c[0] + nx * 0.06, yTop + 0.05, c[1] + nz * 0.06], 0.24, 0.04, [nx, nz]);
+        trimAlong([a[0] + nx * 0.14, yTop - 0.08, a[1] + nz * 0.14], [c[0] + nx * 0.14, yTop - 0.08, c[1] + nz * 0.14], 0.11, 0.12, [nx, nz], true); } }
+  } else if (b.r === 'twin' && rect > 0.6) {
     // the works by St Joseph's has its two roofs the other way, ridges across the building (Charlie, 19 Nov: "twist them ninety
     // degrees")
     const across = b.id === 129765, oh0 = across ? ob.h1 : ob.h0, oh1 = across ? ob.h0 : ob.h1;
