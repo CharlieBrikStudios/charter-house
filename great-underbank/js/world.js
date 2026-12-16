@@ -521,13 +521,18 @@ function addBuilding(Wl, roofsFlat, roofsSlate, chim, b, i, roofsLead = roofsFla
   //      (360 drafts, round 1: "the floor's glitching through the building")
   //  832821: the office block east of Underbank Lofts on High Street is a storey lower than OSM has it, with a low hipped roof
   //      (Charlie, 30 Nov: "this building here is actually one storey lower... put a low rise roof on it")
-  const FIX = { 12: { h: 3.5, high: true }, 832821: { h: 6.3, r: 'gable' } };
+  //  662479, 662482: the two neighbours of 13-15 Great Underbank (no. 17 and no. 11). The rock rises behind the street, so the
+  //      ground under their middles stands about 1.9 m above the pavement and lifted them; they now stand on their lowest
+  //      (street) corner, at the heights on Gannon Works' existing elevation L(-4)001: no. 17 eaves ~8.7 m, no. 11 ~7.8 m
+  //      (Charlie, 16 Dec: "are you sure roof heights are correct vs the buildings next to it?")
+  const FIX = { 12: { h: 3.5, high: true }, 832821: { h: 6.3, r: 'gable' }, 662479: { h: 8.7, low: true }, 662482: { h: 7.8, low: true } };
   if (FIX[b.id]?.r) b.r = FIX[b.id].r;
   // round the Underbanks the flat roofs and the flat tops of the hipped roofs get a darker felt and a coping round their edge
   // (Charlie, 30 Nov: "they are flat top buildings, but make the roof look better quality")
   const inUB = c[0] > -260 && c[0] < -100 && c[1] > 40 && c[1] < 180;
   const H = Math.max(3, FIX[b.id]?.h ?? b.h);
   if (FIX[b.id]?.high) { let gx = -Infinity; for (const q of p) gx = Math.max(gx, groundAt(q[0], q[1])); for (let k = 0; k < p.length; k++) { const a = p[k], q = p[(k + 1) % p.length]; for (let f = 0.25; f < 1; f += 0.25) gx = Math.max(gx, groundAt(a[0] + (q[0] - a[0]) * f, a[1] + (q[1] - a[1]) * f)); } gC = gx + 0.12; }
+  if (FIX[b.id]?.low) gC = gMin + 0.12;
   const yTop = gC + H, y0 = gMin - 1.2;
   // perimeter walls
   let per = 0; for (let k = 0; k < p.length; k++) { const a = p[k], q = p[(k + 1) % p.length]; per += Math.hypot(q[0] - a[0], q[1] - a[1]); }
