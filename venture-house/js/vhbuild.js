@@ -280,7 +280,7 @@ export function buildVH(M, opts = {}) {
   }
   // floor slabs and the walls between flats, seen when a floor is cut open
   {
-    const slab = [], walls = [];
+    const slab = [], walls = [[], [], [], []];
     const ip = insetPoly(OUT.map(([s, t]) => [s, -t]).reverse(), 0.3);
     for (let f = 0; f < NF; f++) {
       const y = LV[f];
@@ -288,12 +288,14 @@ export function buildVH(M, opts = {}) {
       const g = new THREE.ExtrudeGeometry(shp, { depth: 0.27, bevelEnabled: false }); g.rotateX(-Math.PI / 2); g.translate(0, y - 0.25, 0); slab.push(g.toNonIndexed());
       for (const u of VH_UNITS.filter(q => q.floor === f)) {
         const [a, b, c, d] = u.fp, t0 = -d, t1 = -b, h = (f < 3 ? LV[f + 1] : LV[f] + 2.6) - LV[f] - 0.3;
-        for (const w of [box(a, t0, c, t0 + 0.12, y, y + h), box(a, t1 - 0.12, c, t1, y, y + h), box(a, t0, a + 0.12, t1, y, y + h), box(c - 0.12, t0, c, t1, y, y + h)]) walls.push(w.toNonIndexed());
+        for (const w of [box(a, t0, c, t0 + 0.12, y, y + h), box(a, t1 - 0.12, c, t1, y, y + h), box(a, t0, a + 0.12, t1, y, y + h), box(c - 0.12, t0, c, t1, y, y + h)]) walls[f].push(w.toNonIndexed());
       }
     }
-    const sg = mergeGeometries(slab, false); { const p = sg.attributes.position; const uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[2 * i] = p.getX(i) / 1.6; uv[2 * i + 1] = p.getZ(i) / 1.6; } sg.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
-    const sm = new THREE.Mesh(sg, M.timber || M.plaster); sm.receiveShadow = true; sm.name = 'vh_slabs'; group.add(sm);
-    const wm = new THREE.Mesh(mergeGeometries(walls, false), M.plaster || M.stone); wm.receiveShadow = true; wm.name = 'vh_party'; group.add(wm);
+    // one mesh per floor, so a cut-open floor can hide the slabs above it
+    slab.forEach((sg, f) => { const p = sg.attributes.position; const uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[2 * i] = p.getX(i) / 1.6; uv[2 * i + 1] = p.getZ(i) / 1.6; } sg.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      const sm = new THREE.Mesh(sg, M.timber || M.plaster); sm.receiveShadow = true; sm.name = 'vh_slab_' + f; sm.userData.floor = f; group.add(sm); });
+    const partyMat = (M.plaster || M.stone).clone(); partyMat.clippingPlanes = M.brick?.clippingPlanes || null;
+    walls.forEach((wl, f) => { if (!wl.length) return; const wm = new THREE.Mesh(mergeGeometries(wl, false), partyMat); wm.receiveShadow = true; wm.name = 'vh_party_' + f; wm.userData.floor = f; group.add(wm); });
   }
   // picking volumes: a box per flat and per floor
   const pick = new THREE.Group(); pick.name = 'pick'; const invis = new THREE.MeshBasicMaterial({ visible: false });

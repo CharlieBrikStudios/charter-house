@@ -50,7 +50,7 @@ const TWO = new Set([3, 10, 12, 14, 15, 17, 21, 22, 24, 28, 30]);   // 11 two-be
 const units = [];
 const push = (plot, floor, r) => {
   const [s0, t0, s1, t1] = r, sqft = Math.round((s1 - s0) * (t1 - t0) * 0.72 * 10.7639 / 5) * 5;
-  units.push({ plot, floor, type: TWO.has(plot) ? '2B' : '1B', beds: TWO.has(plot) ? 2 : 1, sqft, price: null, status: 'Available', fp: fp(s0, t0, s1, t1), slot: plot });
+  units.push({ plot, floor, level: VH_LEVELS[floor], type: TWO.has(plot) ? '2B' : '1B', beds: TWO.has(plot) ? 2 : 1, sqft, price: null, status: 'Available', fp: fp(s0, t0, s1, t1), slot: plot });
 };
 for (const [p, r] of Object.entries(GF)) push(+p, 0, r);
 for (const [f, list] of Object.entries(UP)) for (const [p, k] of list) push(p, +f, SLOT[k]);

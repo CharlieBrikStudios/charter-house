@@ -17,6 +17,7 @@ import { buildPrintHouse, buildSeatonSign, buildSeatonHouse } from './printhouse
 import { buildPHStreets, buildPHExtras, setBackFromStreet, trimToCorners, snapToKerbs } from './phstreets.js?v=1796680000';
 import { buildOSL } from './oslbuild.js?v=1796680000';
 import { buildVH } from './vhbuild.js?v=1796680000';
+import { buildVHFitout } from './vhfit.js?v=1796680000';
 import { buildOSLFitout } from './oslfit.js?v=1796680000';
 import { makeMaterials, CUT, setAniso, tex } from './materials.js?v=1796680000';
 import { buildCharterHouse, buildFloorPlates } from './building.js?v=1796680000';
@@ -629,6 +630,8 @@ async function buildVHScene() {
   for (const r of W.roads) if (r.n === 'Cross Street') r.w = 7.3;   // the A523 here is a 7.3 m carriageway: at OSM's 9.5 m the terraces opposite stood in the road with no pavement (16 Dec QA)
   setTerrain(W.terrain, true);
   CH = buildVH(M, { groundAt, forest, base: BASE }); scene.add(CH.group); festoon.push(...CH.bulbs);
+  // the floors above a cut-away cast no shadow into it (the ground-floor flats were in deep shade with sawtooth edges; 16 Dec QA)
+  CH.group.traverse(o => { if (!o.material) return; for (const m of [].concat(o.material)) if (m.clippingPlanes && m.clippingPlanes.length) m.clipShadows = true; });
   // the ground never comes up inside the building: a hole is cut in the terrain just inside the walls (the yard side rises, and
   // grass showed through the floors of the wing flats in the cut-away; 16 Dec QA)
   { const P = CH.outlineWorld; setGroundHole(insetPoly(P, 0.2) || insetPoly(P.slice().reverse(), 0.2) || P); }
@@ -1040,7 +1043,8 @@ function showPlates(f) {
   plates.walls.forEach((w, i) => w.visible = i === f);
   furniture.groups.forEach((g, i) => g.visible = i === f);
   const cur = CH.group.getObjectByName('curtains'); if (cur) cur.visible = f === null;
-  for (const u of UNITS) { const r = CH.unitRooms.get(u.plot); if (r) r.visible = f === null || u.floor !== f; }
+  for (const u of UNITS) { const r = CH.unitRooms.get(u.plot); if (r) r.visible = f === null || (IS_VH ? u.floor < f : u.floor !== f); }
+  if (IS_VH) CH.group.traverse(o => { if (o.name && (o.name.startsWith('vh_slab_') || o.name.startsWith('vh_party_'))) o.visible = f === null || o.userData.floor <= f; });
   const lobby = CH.unitRooms.get('lobby'); if (lobby) lobby.visible = f === null || f > 1;
   const common = CH.unitRooms.get('common'); if (common) common.visible = f === null;
 }
@@ -1626,7 +1630,7 @@ function buildWinPins(u) {
     el.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M12 3v18M5 12h14"/></svg><span>View</span>';
     tapOrTurn(el, () => seeView(u.plot, 0, w));
     $('#labels').appendChild(el);
-    const p = w.pos.clone().addScaledVector(w.normal, -0.25); p.y = PLANF ? Math.min(w.pos.y, SY() + (IS_UBL ? u.level : u.floor * FH) + 1.0 + (u.house ? CH.houseFloors[Math.floor((u.plot - 1) / 3)] : 0)) : SY() + u.floor * FH + 1.0;
+    const p = w.pos.clone().addScaledVector(w.normal, -0.25); p.y = PLANF ? Math.min(w.pos.y, SY() + ((IS_UBL || IS_VH) ? u.level : u.floor * FH) + 1.0 + (u.house ? CH.houseFloors[Math.floor((u.plot - 1) / 3)] : 0)) : SY() + u.floor * FH + 1.0;
     winPins.push({ el, p });
   });
 }
@@ -1656,9 +1660,9 @@ function buildUnitTags(f) {
   clearUnitTags();
   unitTagGroup = new THREE.Group();
   for (const u of floorUnits(f)) {
-    const [x0, z0, x1, z1] = PLANF ? [u.fp[0], -u.fp[3], u.fp[2], -u.fp[1]] : u.fp, y = (IS_UBL ? u.level : u.house ? CH.houseFloors[Math.floor((u.plot - 1) / 3)] : f * FH) + 0.07, i = 0.16;
+    const [x0, z0, x1, z1] = PLANF ? [u.fp[0], -u.fp[3], u.fp[2], -u.fp[1]] : u.fp, y = ((IS_UBL || IS_VH) ? u.level : u.house ? CH.houseFloors[Math.floor((u.plot - 1) / 3)] : f * FH) + 0.07, i = 0.16;
     const col = new THREE.Color(st(u).color);
-    const PG = (u.poly && PLANF) ? polyTagGeoms(u.poly, y, i, IS_UBL ? u.level : f * FH) : null;
+    const PG = (u.poly && PLANF) ? polyTagGeoms(u.poly, y, i, (IS_UBL || IS_VH) ? u.level : f * FH) : null;
     const g = PG ? PG.fill : new THREE.PlaneGeometry(x1 - x0 - 2 * i, z1 - z0 - 2 * i); if (!PG) { g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, y, (z0 + z1) / 2); }
     // multiplicative tint: works on the HDR floor before tone mapping, so it reads in bright sun too
     const m = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, toneMapped: false });
@@ -1666,7 +1670,7 @@ function buildUnitTags(f) {
     const edge = PG ? new THREE.Line(PG.edge, new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.7 })) : new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(x1 - x0 - 2 * i, 0.02, z1 - z0 - 2 * i)), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.7 }));
     if (!PG) edge.position.set((x0 + x1) / 2, y + 0.01, (z0 + z1) / 2);
     // glowing brass ring laid on top of the cut walls, shown when the apartment is hovered or chosen
-    const ry = (IS_UBL ? u.level : f * FH) + 1.36, t = 0.09, rw = [];
+    const ry = ((IS_UBL || IS_VH) ? u.level : f * FH) + 1.36, t = 0.09, rw = [];
     for (const [ax0, az0, ax1, az1] of [[x0 + i, z0 + i, x1 - i, z0 + i + t], [x0 + i, z1 - i - t, x1 - i, z1 - i], [x0 + i, z0 + i, x0 + i + t, z1 - i], [x1 - i - t, z0 + i, x1 - i, z1 - i]]) {
       const bg = new THREE.BoxGeometry(ax1 - ax0, 0.05, az1 - az0); bg.translate((ax0 + ax1) / 2, ry, (az0 + az1) / 2); rw.push(bg);
     }
@@ -1691,12 +1695,13 @@ function buildUnitTags(f) {
     el.onpointerenter = () => { S.hoverPlot = u.plot; }; el.onpointerleave = () => { S.hoverPlot = null; };
     $('#labels').appendChild(el);
     const tp = new THREE.Vector3((x0 + x1) / 2, y + 0.2, (z0 + z1) / 2); if (PLANF) tp.applyMatrix4(CH.group.matrixWorld);
-    const vg = PG ? PG.veil : new THREE.BoxGeometry(x1 - x0 - 2 * i + 0.1, 1.12, z1 - z0 - 2 * i + 0.1); if (!PG) vg.translate((x0 + x1) / 2, (IS_UBL ? u.level : f * FH) + 0.64, (z0 + z1) / 2);
+    const vg = PG ? PG.veil : new THREE.BoxGeometry(x1 - x0 - 2 * i + 0.1, 1.12, z1 - z0 - 2 * i + 0.1); if (!PG) vg.translate((x0 + x1) / 2, ((IS_UBL || IS_VH) ? u.level : f * FH) + 0.64, (z0 + z1) / 2);
     const veil = new THREE.Mesh(vg, new THREE.MeshBasicMaterial({ color: '#2b2723', transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })); veil.renderOrder = 8; veil.visible = false; unitTagGroup.add(veil);
     unitTags.push({ el, plot: u.plot, p: tp, mesh, edge, veil });
   }
   if (IS_VH) {   // Venture House: the tags, tints and veils sit in the building's own frame (the veils stood over Cross Street; Chaz, 16 Dec)
     unitTagGroup.position.copy(CH.group.position); unitTagGroup.quaternion.copy(CH.group.quaternion);
+    try { unitTagGroup.add(buildVHFitout(floorUnits(f), f, FH, phFurnMats ||= furnitureMaterials(BASE))); } catch (e) { console.warn('vh fit-out', e); }   // placeholder layouts, Charter House finishes (Chaz, 16 Dec)
     if (f === 0) { const el = document.createElement('div'); el.className = 'tag core'; el.innerHTML = '<div class="b"><strong>⇅</strong><em>Entrance · stairs</em></div><div class="stem"></div><div class="pin"></div>';
       $('#labels').appendChild(el); unitTags.push({ el, plot: -1, p: CH.local(26.9, 0.3, -2.6), mesh: null, edge: null, veil: null }); }
   } else if (PLANF) { unitTagGroup.position.copy(CH.group.position); unitTagGroup.quaternion.copy(CH.group.quaternion); try { unitTagGroup.add((IS_UBL ? buildUBLFitout : IS_OSL ? (a, b, c, d) => buildOSLFitout(a, b, c, d, CH.houseFloors) : buildPHFitout)(floorUnits(f), f, FH, phFurnMats ||= furnitureMaterials(BASE))); } catch (e) { console.warn('ph fit-out', e); } }
