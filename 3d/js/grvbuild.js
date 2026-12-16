@@ -21,7 +21,12 @@ const EAVES = 7.8, RIDGE = 9.5;
 const FRONT = [[26.5, 0.0], [23.4, -0.7], [19.9, -1.5], [16.3, -2.0], [13.4, -2.4], [10.0, -2.6], [6.5, -2.4], [2.9, -2.1], [-0.4, -1.2], [-2.9, 0.0], [-4.4, 1.1], [-5.4, 3.2], [-5.3, 6.2]];
 const SPRING = [[-5.3, 6.2], [-7.7, 10.8], [-9.0, 14.2], [-10.0, 16.8]];
 const REAR = [[-10.0, 16.8], [8.3, 16.8], [8.3, 9.5], [15.0, 9.5], [15.0, 16.8], [24.0, 16.8]];
-export const GRV_OUTLINE = (() => { const p = [...FRONT, ...SPRING.slice(1), ...REAR.slice(1)]; return polyArea(p) > 0 ? p : p.slice().reverse(); })();
+// the upper floors on Grove Parade stand straight, set back behind the shops: the shops come forward under a flat roof to the
+// curved line above (FRONT), and the canopy runs on in front of them (First Floor GA "FLAT ROOF", E005, the window photos; 16 Dec)
+const UPFRONT = [[26.5, 0.15], [-1.0, 0.4], [-2.9, 2.75], [-5.3, 6.2]];
+export const GRV_OUTLINE = (() => { const p = [...UPFRONT, ...SPRING.slice(1), ...REAR.slice(1)]; return polyArea(p) > 0 ? p : p.slice().reverse(); })();
+// the ground floor's footprint, shops included (the town's map blocks are cut back to this)
+export const GRV_FOOT = (() => { const p = [...FRONT, ...SPRING.slice(1), ...REAR.slice(1)]; return polyArea(p) > 0 ? p : p.slice().reverse(); })();
 // the canopy runs on past the hotel both ways: north in front of Lavender & Green, east along Spring Gardens to Clarks
 const CANOPY_N = [[33.4, 3.1], [32.2, 2.1], [30.8, 1.2], [29.0, 0.6]];
 const CANOPY_E = [[-10.4, 17.7], [-12.1, 21.5], [-13.6, 26.3], [-15.3, 36.1], [-16.2, 42.1], [-17.0, 48.9]];
@@ -162,7 +167,7 @@ export function buildGRV(M, opts = {}) {
       if (F) {
         // painted ashlar: plinth band over the shops, string course at each floor, the eaves cornice
         F.piece(-0.02, F.len + 0.02, GF + 2.45, GF + 2.95, -0.02, 0.1, 'dress');
-        for (const yb of [-0.12, 2.58, 5.28]) F.piece(-0.02, F.len + 0.02, yb, yb + 0.18, -0.02, 0.07, 'dress');
+        for (const yb of [-0.12, 2.58, 5.28]) if (yb + 0.18 < top - 0.45) F.piece(-0.02, F.len + 0.02, yb, yb + 0.18, -0.02, 0.07, 'dress');
         F.piece(-0.05, F.len + 0.05, top - 0.42, top - 0.12, -0.02, 0.2, 'dress');
         F.piece(-0.07, F.len + 0.07, top - 0.12, top + 0.02, -0.02, 0.3, 'dress');
       }
@@ -172,7 +177,17 @@ export function buildGRV(M, opts = {}) {
 
   // ======================================================== walls
   const front = smooth(FRONT, 2);
-  run(front, { bay: 3.72, start: 1.75, doorAt: [8.2] });              // Grove Parade: shops under the canopy, the hotel door at the arch
+  // Grove Parade: the shops under the canopy, the hotel door at the arch, up to a stone parapet round their flat roof
+  run(front, { bay: 3.72, start: 1.75, doorAt: [8.2], upper: false, top: 0.95 });
+  // the three floors of flats above, on the straight wall set back behind the shops' roof
+  run(UPFRONT.slice(0, 2), { bay: 3.85, start: 1.9, shopBays: false });
+  run(UPFRONT.slice(1), { bay: 2.2, start: 1.1, shopBays: false });
+  // the shops' flat roof: milled lead with rolls every 0.6 m, between the parapet and the flats' wall (no bare grey slab)
+  { const P = [...front, ...UPFRONT.slice().reverse().slice(1, -1)], ring = polyArea(P) > 0 ? P : P.slice().reverse();
+    const shp = new THREE.Shape(ring.map(([u, v]) => new THREE.Vector2(u, -v))); const g = new THREE.ShapeGeometry(shp); g.rotateX(-Math.PI / 2); g.translate(0, 0.06, 0);
+    { const p = g.attributes.position, uv = g.attributes.uv; for (let k = 0; k < p.count; k++) uv.setXY(k, p.getX(k) / 2, p.getZ(k) / 2); } add('lead', g);
+    for (let u = -2.5; u < 26.4; u += 0.6) { let v0 = null, v1 = null; for (let v = -4; v < 3; v += 0.05) { if (pipUV(ring, u, v)) { if (v0 == null) v0 = v; v1 = v; } } if (v0 == null || v1 - v0 < 0.2) continue;
+      const r = new THREE.CylinderGeometry(0.03, 0.03, v1 - v0, 6); r.rotateX(Math.PI / 2); r.translate(u, 0.08, (v0 + v1) / 2); add('lead', r); } }
   run(SPRING, { bay: 3.4, start: 1.6 });                              // the Spring Gardens wing
   // rear walls: plain coursed gritstone with a few sashes
   for (let i = 0; i < REAR.length - 1; i++) {
@@ -391,7 +406,7 @@ export function buildGRV(M, opts = {}) {
   const outlinePlan = GRV_OUTLINE.map(([u, v]) => [u, -v]);
   return {
     group, meshes, windows, unitRooms, unitHit, floorHit, pick, y0, FH, NF, outlinePlan, eaves: EAVES,
-    outlineWorld: GRV_OUTLINE.map(([u, v]) => tw(u, v)), bulbs: bulbs.map(W2),
+    outlineWorld: GRV_FOOT.map(([u, v]) => tw(u, v)), bulbs: bulbs.map(W2),
     canopyWorld: offsetLine(smooth([...CANOPY_N, ...FRONT, ...SPRING.slice(1), ...CANOPY_E], 2), 3.3).map(([u, v]) => tw(u, v)),
     toWorld: (u, v) => tw(u, -v), local: (u, y, v) => W2(new THREE.Vector3(u, y, -v)), units: GRV_UNITS,
   };
