@@ -534,7 +534,7 @@ function addBuilding(Wl, roofsFlat, roofsSlate, chim, b, i, roofsLead = roofsFla
   if (FIX[b.id]?.r) b.r = FIX[b.id].r;
   // round the Underbanks the flat roofs and the flat tops of the hipped roofs get a darker felt and a coping round their edge
   // (Charlie, 30 Nov: "they are flat top buildings, but make the roof look better quality")
-  const inUB = c[0] > -260 && c[0] < -100 && c[1] > 40 && c[1] < 180;
+  const inUB = (c[0] > -260 && c[0] < -100 && c[1] > 40 && c[1] < 180) || Math.hypot(c[0] + 230, c[1] - 60) < 320;   // and all round 13-15 Great Underbank (16 Dec: no pale grey decks)
   const H = Math.max(3, FIX[b.id]?.h ?? b.h);
   if (FIX[b.id]?.high) { let gx = -Infinity; for (const q of p) gx = Math.max(gx, groundAt(q[0], q[1])); for (let k = 0; k < p.length; k++) { const a = p[k], q = p[(k + 1) % p.length]; for (let f = 0.25; f < 1; f += 0.25) gx = Math.max(gx, groundAt(a[0] + (q[0] - a[0]) * f, a[1] + (q[1] - a[1]) * f)); } gC = gx + 0.12; }
   // round the Underbanks the rock rises behind the streets, so the ground under a building's middle can stand 1 to 6 m above
