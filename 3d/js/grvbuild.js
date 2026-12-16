@@ -13,6 +13,7 @@ import { GRV_SITE, GRV_UNITS, GRV_FH, GRV_GF } from './grv_data.js?v=1796680000'
 import { roomBox } from './building.js?v=1796680000';
 import { roomMaterial } from './materials.js?v=1796680000';
 import { insetPoly, polyArea } from './world.js?v=1796680000';
+import { GRV_ROOF } from './grv_roof.js?v=1796680000';
 
 const NF = 3, FH = GRV_FH, GF = GRV_GF;
 const EAVES = 7.8, RIDGE = 9.5;
@@ -134,7 +135,7 @@ export function buildGRV(M, opts = {}) {
       const hh = o.y1 - o.y0, wp = at(c, o.y0 + hh / 2, 0);
       windows.push({ id: o.id, plot: o.plot, floor: o.floor, local: new THREE.Vector3(wp[0], wp[1], wp[2]), n: [n[0], -n[1]], w, h: hh });
       const bx0 = Math.max(0.08, o.a - 0.5), bx1 = Math.min(len - 0.08, o.b + 0.5), fy = LV[o.floor];
-      const rg = roomBox(bx0, fy + 0.02, 0.55, bx1, fy + 2.45, 3.2, 1, (o.plot * 7.3) % 1);
+      const rg = roomBox(bx0, fy + 0.02, 0.55, bx1, fy + 2.3, 3.2, 1, (o.plot * 7.3) % 1);
       const rm = new THREE.Matrix4().makeBasis(new THREE.Vector3(dir[0], 0, dir[1]), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-n[0], 0, -n[1]));
       rm.setPosition(p0[0], 0, p0[1]); rg.applyMatrix4(rm); (roomGeo[o.plot] ||= []).push(rg);
     }
@@ -193,7 +194,7 @@ export function buildGRV(M, opts = {}) {
       const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 0.1)); let st = null;
       const ok = (k) => { const t = k / n, u = a[0] + (b[0] - a[0]) * t, v = a[1] + (b[1] - a[1]) * t; return pipUV(GRV_OUTLINE, u, v) && distEdge(GRV_OUTLINE, u, v) > 0.45; };
       const emit = (k0, k1) => { if (k1 - k0 < 3) return; const t0 = k0 / n, t1 = k1 / n, A = [a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0], B = [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1];
-        const g = new THREE.BoxGeometry(Math.hypot(B[0] - A[0], B[1] - A[1]) + 0.12, FH - 0.08, 0.12); g.rotateY(-Math.atan2(B[1] - A[1], B[0] - A[0])); g.translate((A[0] + B[0]) / 2, y + (FH - 0.08) / 2, (A[1] + B[1]) / 2); add('partition', g); };
+        const wh = Math.min(FH - 0.08, EAVES - 0.25 - y);   /* top-floor walls stop under the eaves: they stood up through the slates as white bars (16 Dec) */ const g = new THREE.BoxGeometry(Math.hypot(B[0] - A[0], B[1] - A[1]) + 0.12, wh, 0.12); g.rotateY(-Math.atan2(B[1] - A[1], B[0] - A[0])); g.translate((A[0] + B[0]) / 2, y + wh / 2, (A[1] + B[1]) / 2); add('partition', g); };
       for (let k = 0; k <= n; k++) { if (ok(k)) { if (st == null) st = k; } else if (st != null) { emit(st, k - 1); st = null; } }
       if (st != null) emit(st, n);
     }
@@ -202,8 +203,11 @@ export function buildGRV(M, opts = {}) {
   // ======================================================== roofs
   const roofGeo = (poly, eaves, ridge, inset, key = 'slate') => {
     const P = polyArea(poly) > 0 ? poly : poly.slice().reverse();
-    const grow = insetPoly(P, -0.35) || P, crown = insetPoly(P, inset) || insetPoly(P, inset * 0.7);
-    if (!crown || crown.length !== grow.length) { const shp = new THREE.Shape(P.map(([u, v]) => new THREE.Vector2(u, -v))); const cg = new THREE.ShapeGeometry(shp); cg.rotateX(-Math.PI / 2); cg.translate(0, eaves + 0.02, 0); add('lead', cg); return; }
+    const grow = insetPoly(P, -0.35) || P; let crown = null;
+    // the inset that fits: a deep plan keeps its full hip, a tight one a smaller hip at the same pitch, never a flat lead slab
+    // over the flats (16 Dec: the corner roof fell back to a pale flat roof with the room boxes showing through)
+    for (const k of [1, 0.85, 0.7, 0.55, 0.42, 0.3]) { const q = insetPoly(P, inset * k); if (q && q.length === grow.length) { crown = q; ridge = eaves + (ridge - eaves) * k; break; } }
+    if (!crown) { const shp = new THREE.Shape(P.map(([u, v]) => new THREE.Vector2(u, -v))); const cg = new THREE.ShapeGeometry(shp); cg.rotateX(-Math.PI / 2); cg.translate(0, eaves + 0.02, 0); add('lead', cg); return; }
     for (let i = 0; i < grow.length; i++) {
       const a = grow[i], b = grow[(i + 1) % grow.length], c = crown[(i + 1) % crown.length], d = crown[i];
       const t = new THREE.BufferGeometry(); t.setAttribute('position', new THREE.Float32BufferAttribute([a[0], eaves - 0.1, a[1], b[0], eaves - 0.1, b[1], c[0], ridge, c[1], a[0], eaves - 0.1, a[1], c[0], ridge, c[1], d[0], ridge, d[1]], 3));
@@ -215,7 +219,7 @@ export function buildGRV(M, opts = {}) {
       const L = Math.hypot(ex, ez), mo = [(a[0] + b[0]) / 2 + (ez / el) * 0.8, (a[1] + b[1]) / 2 - (ex / el) * 0.8], mi = [(a[0] + b[0]) / 2 - (ez / el) * 0.8, (a[1] + b[1]) / 2 + (ex / el) * 0.8];
       if (L > 0.3 && distEdge(GRV_OUTLINE, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2) < 0.7 && !pipUV(GRV_OUTLINE, ...mo) && pipUV(GRV_OUTLINE, ...mi)) { const gg = new THREE.BoxGeometry(L, 0.13, 0.14); gg.rotateY(-Math.atan2(ez, ex)); const nx = -(ez / el), nz = ex / el; gg.translate((a[0] + b[0]) / 2 - nx * 0.02, eaves - 0.14, (a[1] + b[1]) / 2 - nz * 0.02); add('gutter', gg); }
     }
-    const shp = new THREE.Shape(crown.map(([u, v]) => new THREE.Vector2(u, -v))); const cg = new THREE.ShapeGeometry(shp); cg.rotateX(-Math.PI / 2); cg.translate(0, ridge, 0); add('lead', cg);
+    const shp = new THREE.Shape(crown.map(([u, v]) => new THREE.Vector2(u, -v))); const cg = new THREE.ShapeGeometry(shp); cg.rotateX(-Math.PI / 2); cg.translate(0, ridge, 0); { const p = cg.attributes.position, uv = cg.attributes.uv; for (let k = 0; k < p.count; k++) uv.setXY(k, p.getX(k) / 2.4, p.getZ(k) / 1.6); } add(ridge > eaves + 0.3 ? 'slate' : 'lead', cg);   // a pitched roof's top is slate, never a flat grey patch (Charlie, 16 Dec)
   };
   // the front range: a double-pitched roof 7.6 m deep, following the curve of the front
   const slopeRange = (front, depth, ridgeH) => { const fE = offsetLine(front, 0.35), bE = offsetLine(front, -depth), rL = offsetLine(front, -depth / 2), tri = [], uvs = [], RIDGE = ridgeH;
@@ -233,13 +237,36 @@ export function buildGRV(M, opts = {}) {
     // a stone gable at each end of the front range, under the party wall and against the corner roof
     for (const i of [0, front.length - 1]) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([fE[i][0], EAVES - 0.1, fE[i][1], bE[i][0], EAVES - 0.1, bE[i][1], rL[i][0], RIDGE, rL[i][1]], 3)); g.setIndex([0, 1, 2, 0, 2, 1]); add('stoneRear', g.toNonIndexed()); }
   };
-  slopeRange(front, 7.6, RIDGE);
-  slopeRange(SPRING, 8.0, RIDGE + 0.9);   // the Spring Gardens wing: its own slate slopes (the inset hip fell back to a flat roof)
-  // the corner and the Spring Gardens wing: a taller roof with three dormers onto Spring Gardens (E007)
-  roofGeo([[-5.3, 6.2], [-7.7, 10.8], [-9.0, 14.2], [-10.0, 16.8], [8.3, 16.8], [8.3, 6.4], [-1.0, 5.4]], EAVES, RIDGE + 0.9, 4.4);
-  // the north rear wing and the low middle range (flat, lead)
-  roofGeo([[15.0, 7.0], [24.95, 7.0], [24.0, 16.8], [15.0, 16.8]], EAVES, RIDGE - 0.4, 4.0);
-  roofGeo([[8.3, 7.0], [15.0, 7.0], [15.0, 9.5], [8.3, 9.5]], EAVES - 0.4, EAVES - 0.4, 9);
+  // one roof over the whole block (16 Dec): a hipped slate roof that rises from every outer wall at the same pitch (grv_roof.py),
+  // so the hips and valleys meet cleanly. The old separate slopes overlapped at the corner (white shards), left the deep middle
+  // as a pale flat patch and let the room boxes show through.
+  { const R = GRV_ROOF, P = R.p, E = R.e, pos = [], nrm = [], uv = [], sec = Math.hypot(1, R.pitch);
+    const S0 = []; E.reduce((s, [ax, az, bx, bz], e) => (S0[e] = s, s + Math.hypot(bx - ax, bz - az)), 0);   // slate courses run on round the curve with no step
+    for (const [i, j, k, e] of R.t) {
+      const [ax, az, bx, bz] = E[e], L = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / L, tz = (bz - az) / L;
+      let nx = -tz, nz = tx;   // the way into the block from this wall
+      const cu = (P[i][0] + P[j][0] + P[k][0]) / 3, cv = (P[i][1] + P[j][1] + P[k][1]) / 3;
+      if ((cu - ax) * nx + (cv - az) * nz < 0) { nx = -nx; nz = -nz; }
+      const flat = [i, j, k].every(q => P[q][2] >= 10.39);
+      const n = flat ? [0, 1, 0] : (() => { const l = Math.hypot(R.pitch, 1); return [-nx * R.pitch / l, 1 / l, -nz * R.pitch / l]; })();
+      let tri = [P[i], P[j], P[k]];
+      const cr = (tri[1][0] - tri[0][0]) * (tri[2][1] - tri[0][1]) - (tri[1][1] - tri[0][1]) * (tri[2][0] - tri[0][0]);
+      if (cr > 0) tri = [tri[0], tri[2], tri[1]];   // wound to face up
+      for (const q of tri) { pos.push(q[0], q[2], q[1]); nrm.push(...n); uv.push((S0[e] + (q[0] - ax) * tx + (q[1] - az) * tz) / 2.4, flat ? q[1] / 1.6 : ((q[0] - ax) * nx + (q[1] - az) * nz) * sec / 1.6); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); add('slate', g);
+    // black ogee gutters along every eave, just under the slates' edge (none along the party wall)
+    const O = 0.35, gy = R.eaves - R.pitch * O - 0.1;
+    E.forEach(([ax, az, bx, bz], e) => { if (R.party.includes(e)) return; const L = Math.hypot(bx - ax, bz - az); if (L < 0.05) return; let nx = (bz - az) / L, nz = -(bx - ax) / L;
+      const mu = (ax + bx) / 2, mv = (az + bz) / 2; if (pipUV(GRV_OUTLINE, mu + nx * 0.5, mv + nz * 0.5)) { nx = -nx; nz = -nz; }
+      const gg = new THREE.BoxGeometry(L + 0.06, 0.13, 0.14); gg.rotateY(-Math.atan2(bz - az, bx - ax)); gg.translate(mu + nx * (O - 0.04), gy, mv + nz * (O - 0.04)); add('gutter', gg); });
+    // the party wall with Lavender & Green carried up in stone to meet the slates (no gap under the roof at that end)
+    for (const e of R.party) { const [ax, az, bx, bz] = E[e], N = 40, wp = [];
+      const hAt = (u, v) => { let best = 1e9, h = EAVES; for (const q of P) { const d = (q[0] - u) ** 2 + (q[1] - v) ** 2; if (d < best) { best = d; h = q[2]; } } return h; };
+      for (let s = 0; s < N; s++) { const t0 = s / N, t1 = (s + 1) / N, u0 = ax + (bx - ax) * t0, v0 = az + (bz - az) * t0, u1 = ax + (bx - ax) * t1, v1 = az + (bz - az) * t1, h0 = hAt(u0, v0) + 0.12, h1 = hAt(u1, v1) + 0.12;
+        wp.push(u0, EAVES - 0.3, v0, u1, EAVES - 0.3, v1, u1, h1, v1, u0, EAVES - 0.3, v0, u1, h1, v1, u0, h0, v0); }
+      const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); wg.computeVertexNormals(); const w2 = wg.clone(); flipWinding(w2); add('stoneRear', wg); add('stoneRear', w2); }
+  }
   // dormers on the Spring Gardens slope: stone cheeks, slate tops, a sash in each
   for (const t of [0.22, 0.5, 0.78]) {
     const a = SPRING[0], b = SPRING[SPRING.length - 1], P = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], n = outN(a, b), d = [(b[0] - a[0]) / Math.hypot(b[0] - a[0], b[1] - a[1]), (b[1] - a[1]) / Math.hypot(b[0] - a[0], b[1] - a[1])];
@@ -306,7 +333,8 @@ export function buildGRV(M, opts = {}) {
     const slab = [];
     for (let f = -1; f < NF; f++) { const y = f < 0 ? GF : LV[f]; const g = new THREE.ExtrudeGeometry(shp, { depth: 0.25, bevelEnabled: false }); g.rotateX(-Math.PI / 2); g.translate(0, y - 0.24, 0); slab.push(g.toNonIndexed()); }
     const sg = mergeGeometries(slab, false); { const p = sg.attributes.position, uv = sg.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 1.6, p.getZ(i) / 1.6); }
-    const sm = new THREE.Mesh(sg, M.timber || M.plaster); sm.receiveShadow = true; sm.name = 'grv_slabs'; group.add(sm);
+    const slabMat = (M.timber || M.plaster).clone(); slabMat.clippingPlanes = M.brick?.clippingPlanes || null;   // cut open with the walls: the uncut slabs above covered the floor view and the cut walls showed as spikes (16 Dec)
+    const sm = new THREE.Mesh(sg, slabMat); sm.receiveShadow = true; sm.name = 'grv_slabs'; group.add(sm);
   }
 
   // ======================================================== materials and meshes
@@ -316,8 +344,8 @@ export function buildGRV(M, opts = {}) {
   const sandMap = T('sandstone_w.jpg'), sandN = T('sandstone_normal.jpg', { srgb: false });
   const mats = {
     // dressed Derbyshire gritstone: buff-grey, coursed; the rear in a darker, rougher rubble
-    stone: std({ map: sandMap, normalMap: sandN, normalScale: new THREE.Vector2(1.1, 1.1), color: new THREE.Color(0.74, 0.69, 0.6), roughness: 0.9 }),
-    stoneRear: std({ map: sandMap, normalMap: sandN, normalScale: new THREE.Vector2(1.4, 1.4), color: new THREE.Color(0.7, 0.65, 0.56), roughness: 0.94 }),
+    stone: std({ map: sandMap, normalMap: sandN, normalScale: new THREE.Vector2(1.1, 1.1), color: new THREE.Color(0.74, 0.69, 0.6), roughness: 0.9, side: THREE.DoubleSide }),   // both faces: a cut-away floor showed the wall's inside as stone spikes along its top (16 Dec)
+    stoneRear: std({ map: sandMap, normalMap: sandN, normalScale: new THREE.Vector2(1.4, 1.4), color: new THREE.Color(0.7, 0.65, 0.56), roughness: 0.94, side: THREE.DoubleSide }),
     dress: std({ color: '#c9bb9c', roughness: 0.85 }),
     partition: std({ color: '#efeae2', roughness: 0.9 }),
     darkBack: std({ color: '#2a2622', roughness: 0.95 }),   // tooled gritstone dressings, a shade lighter than the walling
@@ -347,7 +375,7 @@ export function buildGRV(M, opts = {}) {
   const unitRooms = new Map();
   for (const [plot, list] of Object.entries(roomGeo)) {
     const mat = roomMaterial(roomTex); mat.side = THREE.DoubleSide;
-    const mesh = new THREE.Mesh(mergeGeometries(list, false), mat); mesh.name = 'rooms_' + plot; mesh.visible = false;   /* light internals: no room boxes behind the glass (they read as dark crates in the floor cut-away) */ mesh.renderOrder = 1; mesh.userData.bright = 0.85; mat.uniforms.uBright.value = 0.2; group.add(mesh); unitRooms.set(+plot, mesh);
+    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat); mesh.name = 'rooms_' + plot; mesh.visible = false;   /* no room boxes at all: the floor views showed them as dark crates (16 Dec); the fitted flats replace them */   /* light internals: no room boxes behind the glass (they read as dark crates in the floor cut-away) */ mesh.renderOrder = 1; mesh.userData.bright = 0.85; mat.uniforms.uBright.value = 0.2; group.add(mesh); unitRooms.set(+plot, mesh);
   }
   const pick = new THREE.Group(); pick.name = 'pick'; const invis = new THREE.MeshBasicMaterial({ visible: false });
   const unitHit = new Map(), floorHit = [[], [], []];

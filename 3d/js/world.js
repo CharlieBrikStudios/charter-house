@@ -586,10 +586,10 @@ function addBuilding(Wl, roofsFlat, roofsSlate, chim, b, i, roofsLead = roofsFla
       for (const sS of [-A, A]) for (const sg of [-1, 1]) trimAlong(P(sS, sg * Bh, ey + 0.03), P(sS, 0, yTop + rise + 0.03), 0.2, 0.04, [ux * Math.sign(sS), uz * Math.sign(sS)]); }
     // chimney stacks at the ridge ends
     // (no chimney stacks: from the street they read as random square blocks along the roofs; Charlie, 23 Nov: 'get rid of them')
-  } else if (b.r === 'gable' && (hip = hipRoof(pos, Math.min(3.2, Math.max(1.2, ob.h1 * 0.45))))) {
+  } else if (b.r === 'gable' && (hip = hipRoof(pos, TOWN_STONE ? Math.min(9, Math.max(1.2, ob.h1 * 0.9)) : Math.min(3.2, Math.max(1.2, ob.h1 * 0.45))))) {
     // irregular footprint with a pitched roof: hipped slopes up to an inset ridge platform (reads as slate roofs). The plan is
     // tidied first (doubled and in-line points out) and the slope narrowed if it has to be, so awkward footprints still get one
-    const d = hip.d, rise = d * 0.75, p = hip.pr; hip = hip.q;
+    const d = hip.d, rise = TOWN_STONE ? Math.min(d * 0.75, 5.5) : d * 0.75, p = hip.pr; hip = hip.q;
     for (let k = 0; k < p.length; k++) {
       const a = p[k], c = p[(k + 1) % p.length], qa = hip[k], qc = hip[(k + 1) % p.length];
       let t1 = [[a[0], yTop, a[1]], [c[0], yTop, c[1]], [qc[0], yTop + rise, qc[1]]], t2 = [[a[0], yTop, a[1]], [qc[0], yTop + rise, qc[1]], [qa[0], yTop + rise, qa[1]]];
@@ -600,7 +600,9 @@ function addBuilding(Wl, roofsFlat, roofsSlate, chim, b, i, roofsLead = roofsFla
       }
     }
     const shape = new THREE.Shape(hip.map(q => new THREE.Vector2(q[0], -q[1])));
-    const g = new THREE.ShapeGeometry(shape); g.rotateX(-Math.PI / 2); g.translate(0, yTop + rise, 0); if (inUB) g.userData.ub = true; roofsLead.push(g);
+    const g = new THREE.ShapeGeometry(shape); g.rotateX(-Math.PI / 2); g.translate(0, yTop + rise, 0); if (inUB) g.userData.ub = true;
+    if (TOWN_STONE) { const q = g.index ? g.toNonIndexed() : g, pa = q.attributes.position; for (let i = 0; i < pa.count; i++) roofsSlate.push([pa.getX(i), pa.getY(i), pa.getZ(i)]); }   // in a stone town the ridge top is slate too, never a grey felt slab (Charlie, 16 Dec: 'top of buildings should have roofs')
+    else roofsLead.push(g);
     if (inUB) for (let k = 0; k < hip.length; k++) { const a = hip[k], q = hip[(k + 1) % hip.length]; trimAlong([a[0], yTop + rise + 0.05, a[1]], [q[0], yTop + rise + 0.05, q[1]], 0.09, 0.12, null, 'roll'); }   // a lead roll round the flat top
     { let cx2 = 0, cz2 = 0; for (const q of p) { cx2 += q[0]; cz2 += q[1]; } cx2 /= p.length; cz2 /= p.length;   // fascia and gutter round the eaves
       for (let k = 0; k < p.length; k++) { const a = p[k], c = p[(k + 1) % p.length], dx = c[0] - a[0], dz = c[1] - a[1], L = Math.hypot(dx, dz) || 1; let nx = dz / L, nz = -dx / L;

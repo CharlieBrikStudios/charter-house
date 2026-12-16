@@ -56,13 +56,18 @@ export function buildPHStreets(M, roads, groundAt, { centre, radius = 85, keepOu
       // a raised strip (the pavements) gets a face down to the ground round its edges, wound to look outwards, so its edge never shows
       // as a black lip over the road where no kerb runs in front of it (Charlie, 1 Dec: "the pavement is still messed up here")
       if (lift >= 0.06) {
-        const V = (i, c) => [pos[3 * (i * rw + c)], pos[3 * (i * rw + c) + 1], pos[3 * (i * rw + c) + 2]], sp = [], si = [];
-        const face = (P, Q, ox, oz) => { const b = sp.length / 3, gp = groundAt(P[0], P[2]) - 0.05, gq = groundAt(Q[0], Q[2]) - 0.05; sp.push(...P, ...Q, Q[0], gq, Q[2], P[0], gp, P[2]);
+        const V = (i, c) => [pos[3 * (i * rw + c)], pos[3 * (i * rw + c) + 1], pos[3 * (i * rw + c) + 2]], sp = [], si = [], suv = [];
+        // the back edge and the ends ramp down over 0.45 m, in the flags' own texture: a sheer face there read as a black line along
+        // the pavement wherever the ground beyond is paved too (Buxton, 16 Dec); the kerb side keeps its sheer face behind the kerb
+        const outerC = Math.abs(off - w / 2) > Math.abs(off + w / 2) ? 0 : nc;
+        const face = (P, Q, ox, oz, ramp = false) => { const b = sp.length / 3, ol = Math.hypot(ox, oz) || 1, rx = ramp ? ox / ol * 0.45 : 0, rz = ramp ? oz / ol * 0.45 : 0;
+          const gp = groundAt(P[0] + rx, P[2] + rz) + (ramp ? 0.005 : -0.05), gq = groundAt(Q[0] + rx, Q[2] + rz) + (ramp ? 0.005 : -0.05); sp.push(...P, ...Q, Q[0] + rx, gq, Q[2] + rz, P[0] + rx, gp, P[2] + rz);
+          const s0 = sp.length / 3 - 4; suv.push(P[0] / uvs, P[2] / uvs, Q[0] / uvs, Q[2] / uvs, (Q[0] + rx) / uvs, (Q[2] + rz) / uvs, (P[0] + rx) / uvs, (P[2] + rz) / uvs);
           const ex = Q[0] - P[0], ez = Q[2] - P[2]; if (ez * ox - ex * oz >= 0) si.push(b, b + 1, b + 2, b, b + 2, b + 3); else si.push(b, b + 2, b + 1, b, b + 3, b + 2); };
         const L = run.length - 1;
-        for (let i = 0; i < L; i++) for (const c of [0, nc]) { const P = V(i, c), Q = V(i + 1, c), O = V(i, nc - c); face(P, Q, P[0] - O[0], P[2] - O[2]); }
-        for (const [i, i2] of [[0, 1], [L, L - 1]]) for (let c = 0; c < nc; c++) { const P = V(i, c), Q = V(i, c + 1), O = V(i2, c); face(P, Q, P[0] - O[0], P[2] - O[2]); }
-        const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(sp.length / 3 * 2), 2)); sg.setIndex(si); sg.computeVertexNormals(); add(k, sg);
+        for (let i = 0; i < L; i++) for (const c of [0, nc]) { const P = V(i, c), Q = V(i + 1, c), O = V(i, nc - c); face(P, Q, P[0] - O[0], P[2] - O[2], c === outerC); }
+        for (const [i, i2] of [[0, 1], [L, L - 1]]) for (let c = 0; c < nc; c++) { const P = V(i, c), Q = V(i, c + 1), O = V(i2, c); face(P, Q, P[0] - O[0], P[2] - O[2], true); }
+        const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg.setAttribute('uv', new THREE.Float32BufferAttribute(suv, 2)); sg.setIndex(si); sg.computeVertexNormals(); add(k, sg);
       }
       run = [];
     };
@@ -127,6 +132,8 @@ export function buildPHStreets(M, roads, groundAt, { centre, radius = 85, keepOu
   // runs of consecutive samples that pass a test (a strip never bridges a gap, such as the mouth of a side road)
   const runsOf = (S, ok) => { const out = []; let run = []; for (const p of S) { if (ok(p)) run.push(p); else { if (run.length > 1) out.push(run); run = []; } } if (run.length > 1) out.push(run); return out; };
   const kp = (p, o) => [p.x - p.tz * o, p.z + p.tx * o];   // the point at offset o from a centre-line sample
+  const paveHash = new Map();   // centre line samples of the flags laid so far, by street
+  const onPave = (x, z, me) => { const i0 = Math.floor(x / 4), j0 = Math.floor(z / 4); for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) for (const [a, b, m] of paveHash.get(`${i},${j}`) || []) if (m !== me && Math.hypot(a - x, b - z) < 1.05) return true; return false; };
   const cpad = corners || 0.1;   // with rounded corners the kerbs and lines stop where each corner's curve begins
   for (const me of SM) {
     const { r, C, Ltot, N, all, hw } = me;
@@ -144,7 +151,12 @@ export function buildPHStreets(M, roads, groundAt, { centre, radius = 85, keepOu
       // double yellows: with rounded corners they run right up to each corner and on round it (360 drafts, round 1: "no gaps")
       const ys = corners ? runsOf(S, p => !onOther(...kp(p, sd * hw), me, cpad)) : [mk];
       if (yellows) for (const run of ys) for (const o of [hw - 0.3, hw - 0.45]) strip(run, sd * o, 0.08, 0.026, 'yellow', 1, false);   // never cut by a building's keep-out (one of the pair went missing along Seaton House; Charlie, 26 Nov round 9: "make sure the lines are double all this way")
-      if (pave) strip(S, sd * (hw + 1.15), 2.0, 0.11, 'pave', 2.4);   // freshly laid flags behind the kerb (Oldham Street Lofts, Charlie 19 Nov)
+      // never across another street's tarmac: at a junction the flags stopped dead in the next road as a pale stub (Charlie, 16 Dec)
+      // and never laid over another street's flags: two layers at slightly different heights showed a dark edge line across
+      // the pavement where streets meet on a slope (Buxton, 16 Dec; 'one pavement surface only', 25 Nov)
+      const clearRd = (p) => [0.2, 1.15, 2.1].every(o => { const [x, z] = kp(p, sd * (hw + o)); return !onOther(x, z, me, 0.2) && !onPave(x, z, me); });
+      const lay = (run) => { strip(run, sd * (hw + 1.15), 2.0, 0.11, 'pave', 2.4); for (const q of run) { const [x, z] = kp(q, sd * (hw + 1.15)); const key = `${Math.floor(x / 4)},${Math.floor(z / 4)}`; (paveHash.get(key) || paveHash.set(key, []).get(key)).push([x, z, me]); } };
+      if (pave) for (const run of runsOf(S, clearRd)) lay(run);   // freshly laid flags behind the kerb (Oldham Street Lofts, Charlie 19 Nov)
       // one side only: the pavement across the street from a building, unbroken along a stretch (Charlie's video, 19 Nov, 8:22:
       // "a continuous pavement down this side of the street here, opposite"); runs of samples on the far side within reach
       for (const fp of [].concat(farPave || [])) if (fp.names.test(r.n || '')) {
@@ -154,8 +166,8 @@ export function buildPHStreets(M, roads, groundAt, { centre, radius = 85, keepOu
         const tight = (p) => { const [x, z] = kp(p, sd * (hw + 1.15)); return inBld(x, z) || blocked(x, z); };
         const SI = S.map((p, i) => ({ p, i })), near2 = (i) => [i - 1, i, i + 1].some(k => S[k] && far(S[k]) && tight(S[k]));
         for (const run of runsOf(SI, ({ p, i }) => far(p) && near2(i))) strip(run.map(q => q.p), sd * (hw + 0.5), 0.7, 0.11, 'pave', 2.4, false);
-        for (const run of runsOf(S, far)) {
-          strip(run, sd * (hw + 1.15), 2.0, 0.11, 'pave', 2.4);
+        for (const run of runsOf(S, p => far(p) && clearRd(p))) {
+          lay(run);
           // lamp posts on this pavement, every ~26 m (none stand in the road or on grass)
           for (let k = 8; k < run.length - 4; k += 52) { const [x, z] = kp(run[k], sd * (hw + 0.6)); if (!inBld(x, z) && !lampAvoid.some(([a, b]) => Math.hypot(a - x, b - z) < 4) && !lamps.some(([a, b]) => Math.hypot(a - x, b - z) < 14)) { lamps.push([x, z]); lamp(x, z); } }
         }
