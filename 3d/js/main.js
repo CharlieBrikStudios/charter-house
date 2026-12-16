@@ -9,10 +9,12 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { UNITS, FLOORS, STATUS, SITE, INTERIORS, SUN, fmtGBP, sqm, FLOOR_H, IS_PH, START_AREA, IS_OSL, IS_UBL, PLANF } from './site.js?v=1796680000';
+import { UNITS, FLOORS, STATUS, SITE, INTERIORS, SUN, fmtGBP, sqm, FLOOR_H, IS_PH, START_AREA, IS_OSL, IS_UBL, IS_SPG, PLANF } from './site.js?v=1796680000';
 import { buildUBL } from './ublbuild.js?v=1796680000';
 import { buildUBLFitout } from './ublfit.js?v=1796680000';
 import { UBL_LEVELS } from './ubl_data.js?v=1796680000';
+import { buildSPG } from './spgbuild.js?v=1796680000';
+import { SPG_LEVELS } from './spg_data.js?v=1796680000';
 import { buildPrintHouse, buildSeatonSign, buildSeatonHouse } from './printhouse.js?v=1796680000';
 import { buildPHStreets, buildPHExtras, setBackFromStreet, trimToCorners, snapToKerbs } from './phstreets.js?v=1796680000';
 import { buildOSL } from './oslbuild.js?v=1796680000';
@@ -35,9 +37,9 @@ import { landmarkMaterials, buildStMarys, buildMarketHallOSM, buildStJoseph } fr
 import { createTour } from './tour.js?v=1796680000';
 import { buildCrowd } from './crowd.js?v=1796680000';
 import { pitch as chPitch, phPitch, PICKS as CH_PICKS, PH_PICKS, PROOF, RESERVE, CHARLIE, AREA_CARDS as ALL_CARDS, REGEN, AREA_HEADLINE, rentFor, oslPitch, OSL_PICKS, OSL_PROOF, ublPitch, UBL_PICKS, UBL_PROOF } from './sales.js?v=1796680000';
-const pitch = IS_UBL ? ublPitch : IS_OSL ? oslPitch : IS_PH ? phPitch : chPitch, PICKS = IS_UBL ? UBL_PICKS : IS_OSL ? OSL_PICKS : IS_PH ? PH_PICKS : CH_PICKS;
-const RK = IS_UBL ? 'ubl' : IS_OSL ? 'osl' : IS_PH;   // which site's rents
-const PROOFS = IS_UBL ? UBL_PROOF : IS_OSL ? OSL_PROOF : PROOF;
+const pitch = IS_SPG ? (u) => ({ badge: null, head: '', points: [], supply: null }) : IS_UBL ? ublPitch : IS_OSL ? oslPitch : IS_PH ? phPitch : chPitch, PICKS = IS_SPG ? {} : IS_UBL ? UBL_PICKS : IS_OSL ? OSL_PICKS : IS_PH ? PH_PICKS : CH_PICKS;
+const RK = IS_UBL || IS_SPG ? 'ubl' : IS_OSL ? 'osl' : IS_PH;   // which site's rents
+const PROOFS = IS_SPG ? [] : IS_UBL ? UBL_PROOF : IS_OSL ? OSL_PROOF : PROOF;
 const AREA_CARDS = IS_OSL ? [] : IS_UBL ? ALL_CARDS.filter(c => c.id !== 'lofts') : ALL_CARDS.filter(c => IS_PH ? c.id !== 'print' : START_AREA || (c.id !== 'charter' && c.id !== 'print'));   // the area edition pins every Brik site (Charter House demo: no Print House tag)
 const SY = () => (CH && CH.y0) || 0;   // the selected building's ground-floor level in world space
 
@@ -47,7 +49,8 @@ const NOPRE = /nopre=1/.test(location.search);
 const $ = (s) => document.querySelector(s);
 const FH = FLOOR_H;
 // floor levels above the building's base: uniform storeys, except Underbank Lofts (the 1872 building's storeys differ)
-const LV = (f) => IS_UBL ? (UBL_LEVELS[f] ?? f * FH) : f * FH;
+const LV = (f) => IS_SPG ? (SPG_LEVELS[f] ?? f * FH) : IS_UBL ? (UBL_LEVELS[f] ?? f * FH) : f * FH;
+const HAS_LV = IS_UBL || IS_SPG;   // homes carry their own floor level (u.level)
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isTouch = matchMedia('(pointer: coarse)').matches;
 const small = innerWidth < 760;
@@ -116,6 +119,15 @@ if (IS_UBL) {
   $('#btn-clay').title = 'Turn every other building into a plain white architectural model so Underbank Lofts stands out';
   $('.credit').innerHTML = 'Availability from Brik Studios, updated <span id="upd"></span>. Model built from the Ollier Smurthwaite tender drawings; surroundings approximate.';
 }
+if (IS_SPG) {   // 7 St Petersgate (DRAFT, 16 Dec): the shell and the street only, for Charlie's review
+  document.querySelectorAll('.brand img, .lcard img').forEach(i => { i.src = BASE + 'brand_spg.png'; i.alt = '7 St Petersgate'; });
+  $('.brand .addr').textContent = '7 St Petersgate · Stockport · SK1';
+  $('#btn-tour').hidden = true; $('#btn-build').hidden = true; $('#btn-360').hidden = true;
+  const vb = { front: 'St Petersgate', rear: 'The courtyard side', street: 'Street level', above: 'From above' };
+  document.querySelectorAll('#views [data-view]').forEach(b => { if (vb[b.dataset.view]) b.textContent = vb[b.dataset.view]; });
+  $('#btn-clay').title = 'Turn every other building into a plain white architectural model so 7 St Petersgate stands out';
+  $('.credit').innerHTML = 'Draft, updated <span id="upd"></span>. Built from the Ollier Smurthwaite planning drawings (May 2026); prices from Brik, Oct 2026; surroundings approximate.';
+}
 if (START_AREA) {
   document.querySelectorAll('.brand img, .lcard img').forEach(i => { i.src = BASE + 'brand_brik.png'; i.alt = 'Brik Studios'; });
   $('.brand .addr').textContent = 'Stockport Underbanks · our sites and the regeneration';
@@ -137,7 +149,7 @@ const SM = Q === 'low' ? 1024 : Q === 'high' ? 4096 : 2048;
 sun.shadow.mapSize.set(SM, SM);
 const sc = sun.shadow.camera; sc.left = -46; sc.right = 46; sc.top = 46; sc.bottom = -46; sc.near = 1; sc.far = 260;
 sun.shadow.bias = -0.00025; sun.shadow.normalBias = 0.035;
-sun.target.position.set(...(IS_OSL ? [37, 0, -14] : IS_PH ? [-52, 0, 204] : IS_UBL ? [-156, -6, 104] : [11, 0, 10]));   // the shadow map follows the building on sale
+sun.target.position.set(...(IS_OSL ? [37, 0, -14] : IS_PH ? [-52, 0, 204] : IS_UBL ? [-156, -6, 104] : IS_SPG ? [-150, -6, 123] : [11, 0, 10]));   // the shadow map follows the building on sale
 scene.add(sun, sun.target);
 const hemi = new THREE.HemisphereLight('#bcd2ec', '#5b4c40', 0.55); scene.add(hemi);
 // even, all-round daylight: a flat ambient on top of the sky/ground light, so no face of any building sits in a dark shadow
@@ -249,6 +261,7 @@ const forest = new Forest(leafTex, M.bark, groundY, leafAlpha);
 if (!IS_OSL) forest.noGo = (x, z) => { const f = wellingtonFar(x, z); return f.bank && f.d < 6.9 && f.reachD < WELL_FAR.reach + 3; };
 if (IS_PH) forest.focus = [-50, 205];
 if (IS_UBL) forest.focus = [-156, 104];
+if (IS_SPG) forest.focus = [-150, 123];
 if (IS_OSL) forest.focus = [37, -14];   // full-detail trees round The Print House instead of Charter House
 const lampHeads = [], festoon = [];
 // the festoon and wall-light bulbs are 9 cm across: from further off they are a pixel or less and twinkle as the view moves
@@ -308,7 +321,20 @@ async function build() {
       scene.add(ub.group); setGroundHole(ub.siteWorld);
     } catch (e) { console.warn('underbank context', e); }
   }
-  if (IS_UBL) {
+  if (IS_SPG) {
+    // 7 St Petersgate is the building on sale (DRAFT): its OSM block comes out of the town; Underbank Lofts next door stays (built above)
+    // as another Brik site. The neighbour to the south-west is a low building behind a two-storey St Petersgate frontage: the A931
+    // elevations show its roof about 4.8 m above the pavement along 7 St Petersgate's long side, with the first-floor windows above it
+    const i = W.bld.findIndex(b => b.id === 568384); if (i >= 0) W.bld.splice(i, 1);
+    { const nb = W.bld.find(b => b.id === 384625); if (nb) nb.h = 4.8; }
+    W.bld.push({ id: 9100701, p: [[-168.5, 141.5], [-167.5, 127.7], [-159.0, 128.75], [-160.0, 142.4]], h: 8.2, lv: 2, r: 'flat', s: 'shop', n: '' });
+    const other = CH; other.group.getObjectByName('pick') && (other.group.getObjectByName('pick').visible = false);
+    CH = buildSPG(M, { groundAt, forest, base: BASE }); CH.other = other; scene.add(CH.group);
+    // St Petersgate in front: fresh tarmac, granite kerbs, flags, double yellows and lamp columns (the Print House street kit)
+    try { const c0 = CH.local(-4, 0, -6); scene.add(buildPHStreets(M, RJT.roads, groundAt, { centre: [c0.x, c0.z], radius: 55, keepOut: [CH.siteWorld], blds: W.bld, lampHeads, names: /^St\. Petersgate$/, pave: true, yellows: true, through: /St\. Petersgate/ })); } catch (e) { console.warn('spg streets', e); }
+    plates = { plates: [], walls: [] };
+    furniture = { groups: [], materials: furnitureMaterials(BASE) };
+  } else if (IS_UBL) {
     // Underbank Lofts is the building on sale; the OSM block it replaces comes out of the town, Charter House stays as another Brik site
     const i = W.bld.findIndex(b => b.id === 832816); if (i >= 0) W.bld.splice(i, 1);
     const other = CH; other.group.getObjectByName('pick') && (other.group.getObjectByName('pick').visible = false);
@@ -575,6 +601,15 @@ async function build() {
     VIEWS.above = { pos: CH.local(-5, 72, 24), tgt: CH.local(-9, 0, -3) };
     const c = CH.local(-9, 0, -2); CLAMP.x0 = c.x - 55; CLAMP.x1 = c.x + 55; CLAMP.z0 = c.z - 55; CLAMP.z1 = c.z + 55; CLAMP.y1 = SY() + 34;
     CLAMP.y0 = c.y - 1;   // the lower ground sits ~8 m below the world datum here: let the camera aim down at it
+  }
+  if (IS_SPG) {
+    // 7 St Petersgate (DRAFT): from over St Petersgate, the front and the long south-west side; the courtyard side; street level; above
+    HERO.pos.copy(CH.local(-26, 22, -30)); HERO.tgt.copy(CH.local(12, 6, -7));
+    VIEWS.rear = { pos: CH.local(50, 24, 16), tgt: CH.local(20, 7, -4) };
+    VIEWS.street = { pos: CH.local(-14, 1.7, -2), tgt: CH.local(0, 7.5, -6) };
+    VIEWS.above = { pos: CH.local(10, 75, -40), tgt: CH.local(19, 0, -7) };
+    const c = CH.local(19, 0, -7); CLAMP.x0 = c.x - 60; CLAMP.x1 = c.x + 60; CLAMP.z0 = c.z - 60; CLAMP.z1 = c.z + 60; CLAMP.y1 = SY() + 40;
+    CLAMP.y0 = c.y - 0.5;
   }
   const cpl = new THREE.PointLight('#ffc98a', 0, 14, 1.5); cpl.position.set(16, 2.4, 16); scene.add(cpl); lampLights.push(cpl);
   const lob = new THREE.PointLight('#ffd7a0', 0, 7, 1.8); lob.position.set(8.9, 2.6, -0.8); scene.add(lob); lampLights.push(lob);
@@ -863,6 +898,7 @@ $('#btn-area').onclick = () => toggleArea();
 function floorView(f) {
   const y = LV(f);
   if (IS_UBL) return { pos: CH.local(-6, y + 27, 18), tgt: CH.local(-8.5, y + 0.5, -4.5) };
+  if (IS_SPG) return { pos: CH.local(4, y + 30, 14), tgt: CH.local(19, y + 0.5, -7) };
   if (IS_OSL) return f === 0 ? { pos: CH.local(37, y + 47, 38), tgt: CH.local(34, y + 0.5, -7.5) } : { pos: CH.local(60, y + 25, 15), tgt: CH.local(50, y + 0.5, -7.5) };
   if (IS_PH) return { pos: CH.local(-12, y + 27, -17), tgt: CH.local(12, y + 0.5, 9) };
   return { pos: new THREE.Vector3(-17, y + 25, -21), tgt: new THREE.Vector3(10.5, y + 0.5, 9.5) };
@@ -873,6 +909,12 @@ function unitView(u, alt = viewAlt) {
     const [a, b, c, d] = u.fp, y = u.house ? CH.houseFloors[Math.floor((u.plot - 1) / 3)] : u.floor * FH, cu = (a + c) / 2, cv = (b + d) / 2;
     const tgt = CH.local(cu, y + 0.5, cv);
     const pos = u.house ? CH.local(cu + 5, y + 17, cv + 15) : (b < -10) ? CH.local(cu + 14, y + 16, cv + 4) : CH.local(cu + 4, y + 15, cv + 13);
+    if (alt === 1) { const h = pos.clone().sub(tgt); pos.set(tgt.x - h.x, pos.y, tgt.z - h.z); }
+    return { pos, tgt };
+  }
+  if (IS_SPG) {
+    const [a, b, c, d] = u.fp, y = u.level, cu = (a + c) / 2, cv = (b + d) / 2;
+    const tgt = CH.local(cu, y + 0.5, cv), pos = CH.local(cu - 6, y + 16, cv + 12);
     if (alt === 1) { const h = pos.clone().sub(tgt); pos.set(tgt.x - h.x, pos.y, tgt.z - h.z); }
     return { pos, tgt };
   }
@@ -1237,7 +1279,7 @@ function sunLine(u) {
   const when = s[4] > s[5] * 1.6 ? 'mostly mornings' : s[5] > s[4] * 1.6 ? 'mostly afternoons and evenings' : 'morning and evening';
   return `<div class="sun"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><span><b>About ${hrs(s[0])} hours of direct sun</b> on midsummer’s day, ${when} (${hm(s[1])}–${hm(s[2] + 0.25)}). Spring and autumn: about ${hrs(s[3])} hours.<i>Estimated from the 3D model.</i></span></div>`;
 }
-const floorWord = (f) => IS_PH || IS_UBL ? FLOORS[f].short : f === 0 ? 'G' : String(f);
+const floorWord = (f) => IS_PH || HAS_LV ? FLOORS[f].short : f === 0 ? 'G' : String(f);
 
 let sheetMin = true;
 function renderBack() {
@@ -1255,7 +1297,7 @@ function renderBack() {
 }
 const NO_INSIDE = false;   // Step inside back on (31 Oct, Charlie); demo meeting had it off (interiors, panoramas and code all kept; set false to bring it back)
 const FLOOR_PHOTO = {};
-const FP_PRE = IS_UBL ? 'floors/ubl_floor' : IS_OSL ? 'floors/osl_floor' : IS_PH ? 'floors/ph_floor' : 'floors/floor';
+const FP_PRE = IS_SPG ? 'floors/spg_floor' : IS_UBL ? 'floors/ubl_floor' : IS_OSL ? 'floors/osl_floor' : IS_PH ? 'floors/ph_floor' : 'floors/floor';
 for (let f = 0; f < FLOORS.length; f++) fetch(BASE + FP_PRE + f + '.jpg', { method: 'HEAD', cache: 'no-store' }).then(r => { if (r.ok) { FLOOR_PHOTO[f] = BASE + FP_PRE + f + '.jpg?v=' + (r.headers.get('last-modified') || '').replace(/\W/g, ''); if (S.mode === 'floor' && S.floor === f) renderPanel(); } }).catch(() => {});
 function openPhoto(f) {
   let d = $('#photobox');
@@ -1568,7 +1610,7 @@ function buildWinPins(u) {
     el.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M12 3v18M5 12h14"/></svg><span>View</span>';
     tapOrTurn(el, () => seeView(u.plot, 0, w));
     $('#labels').appendChild(el);
-    const p = w.pos.clone().addScaledVector(w.normal, -0.25); p.y = PLANF ? Math.min(w.pos.y, SY() + (IS_UBL ? u.level : u.floor * FH) + 1.0 + (u.house ? CH.houseFloors[Math.floor((u.plot - 1) / 3)] : 0)) : SY() + u.floor * FH + 1.0;
+    const p = w.pos.clone().addScaledVector(w.normal, -0.25); p.y = PLANF ? Math.min(w.pos.y, SY() + (HAS_LV ? u.level : u.floor * FH) + 1.0 + (u.house ? CH.houseFloors[Math.floor((u.plot - 1) / 3)] : 0)) : SY() + u.floor * FH + 1.0;
     winPins.push({ el, p });
   });
 }
@@ -1598,9 +1640,9 @@ function buildUnitTags(f) {
   clearUnitTags();
   unitTagGroup = new THREE.Group();
   for (const u of floorUnits(f)) {
-    const [x0, z0, x1, z1] = PLANF ? [u.fp[0], -u.fp[3], u.fp[2], -u.fp[1]] : u.fp, y = (IS_UBL ? u.level : u.house ? CH.houseFloors[Math.floor((u.plot - 1) / 3)] : f * FH) + 0.07, i = 0.16;
+    const [x0, z0, x1, z1] = PLANF ? [u.fp[0], -u.fp[3], u.fp[2], -u.fp[1]] : u.fp, y = (HAS_LV ? u.level : u.house ? CH.houseFloors[Math.floor((u.plot - 1) / 3)] : f * FH) + 0.07, i = 0.16;
     const col = new THREE.Color(st(u).color);
-    const PG = (u.poly && PLANF) ? polyTagGeoms(u.poly, y, i, IS_UBL ? u.level : f * FH) : null;
+    const PG = (u.poly && PLANF) ? polyTagGeoms(u.poly, y, i, HAS_LV ? u.level : f * FH) : null;
     const g = PG ? PG.fill : new THREE.PlaneGeometry(x1 - x0 - 2 * i, z1 - z0 - 2 * i); if (!PG) { g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, y, (z0 + z1) / 2); }
     // multiplicative tint: works on the HDR floor before tone mapping, so it reads in bright sun too
     const m = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, toneMapped: false });
@@ -1608,7 +1650,7 @@ function buildUnitTags(f) {
     const edge = PG ? new THREE.Line(PG.edge, new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.7 })) : new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(x1 - x0 - 2 * i, 0.02, z1 - z0 - 2 * i)), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.7 }));
     if (!PG) edge.position.set((x0 + x1) / 2, y + 0.01, (z0 + z1) / 2);
     // glowing brass ring laid on top of the cut walls, shown when the apartment is hovered or chosen
-    const ry = (IS_UBL ? u.level : f * FH) + 1.36, t = 0.09, rw = [];
+    const ry = (HAS_LV ? u.level : f * FH) + 1.36, t = 0.09, rw = [];
     for (const [ax0, az0, ax1, az1] of [[x0 + i, z0 + i, x1 - i, z0 + i + t], [x0 + i, z1 - i - t, x1 - i, z1 - i], [x0 + i, z0 + i, x0 + i + t, z1 - i], [x1 - i - t, z0 + i, x1 - i, z1 - i]]) {
       const bg = new THREE.BoxGeometry(ax1 - ax0, 0.05, az1 - az0); bg.translate((ax0 + ax1) / 2, ry, (az0 + az1) / 2); rw.push(bg);
     }
@@ -1633,11 +1675,11 @@ function buildUnitTags(f) {
     el.onpointerenter = () => { S.hoverPlot = u.plot; }; el.onpointerleave = () => { S.hoverPlot = null; };
     $('#labels').appendChild(el);
     const tp = new THREE.Vector3((x0 + x1) / 2, y + 0.2, (z0 + z1) / 2); if (PLANF) tp.applyMatrix4(CH.group.matrixWorld);
-    const vg = PG ? PG.veil : new THREE.BoxGeometry(x1 - x0 - 2 * i + 0.1, 1.12, z1 - z0 - 2 * i + 0.1); if (!PG) vg.translate((x0 + x1) / 2, (IS_UBL ? u.level : f * FH) + 0.64, (z0 + z1) / 2);
+    const vg = PG ? PG.veil : new THREE.BoxGeometry(x1 - x0 - 2 * i + 0.1, 1.12, z1 - z0 - 2 * i + 0.1); if (!PG) vg.translate((x0 + x1) / 2, (HAS_LV ? u.level : f * FH) + 0.64, (z0 + z1) / 2);
     const veil = new THREE.Mesh(vg, new THREE.MeshBasicMaterial({ color: '#2b2723', transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })); veil.renderOrder = 8; veil.visible = false; unitTagGroup.add(veil);
     unitTags.push({ el, plot: u.plot, p: tp, mesh, edge, veil });
   }
-  if (PLANF) { unitTagGroup.position.copy(CH.group.position); unitTagGroup.quaternion.copy(CH.group.quaternion); try { unitTagGroup.add((IS_UBL ? buildUBLFitout : IS_OSL ? (a, b, c, d) => buildOSLFitout(a, b, c, d, CH.houseFloors) : buildPHFitout)(floorUnits(f), f, FH, phFurnMats ||= furnitureMaterials(BASE))); } catch (e) { console.warn('ph fit-out', e); } }
+  if (PLANF) { unitTagGroup.position.copy(CH.group.position); unitTagGroup.quaternion.copy(CH.group.quaternion); if (!IS_SPG) try { unitTagGroup.add((IS_UBL ? buildUBLFitout : IS_OSL ? (a, b, c, d) => buildOSLFitout(a, b, c, d, CH.houseFloors) : buildPHFitout)(floorUnits(f), f, FH, phFurnMats ||= furnitureMaterials(BASE))); } catch (e) { console.warn('ph fit-out', e); } }
   else {   // the stair and lift core every front door is reached from
     const el = document.createElement('div'); el.className = 'tag core'; el.innerHTML = `<div class="b"><strong>⇅</strong><em>${f === 0 ? 'Entrance · stairs and lift' : 'Stairs and lift · walkway'}</em></div><div class="stem"></div><div class="pin"></div>`;
     $('#labels').appendChild(el); unitTags.push({ el, plot: -1, p: new THREE.Vector3(8.8, f * FH + 0.3, 8.7), mesh: null, edge: null, veil: null });
@@ -1651,6 +1693,8 @@ function buildUnitTags(f) {
 const LANDMARKS = IS_OSL ? [
   ['Syddall Street', [-4, 0.8, -26]], ['Oldham Street', [62, 0.8, -11]], ['Henry Street', [-12, 0.8, 4]], ['Church Street', [26, 0.8, 22]],
   ['Market Street', [106, 0.8, -52]], ["Residents' garden", [48, 2.5, -14]], ['Hyde Town Hall', [129, 14, -76]], ['Hyde Central station · 9 min walk', [-8, 3, -330]],
+] : IS_SPG ? [
+  ['St Petersgate', [-178, 1, 124]], ['Underbank Lofts · Brik Studios', [-160, 16, 108]],
 ] : IS_UBL ? [
   ['St Petersgate', [-183, 1, 114]], ['High Street', [-160, 1, 93.5]], ['Residents\u2019 garden', [-154.8, 2.2, 98.6]], ['Egerton Arms', [-187, 7, 99]],
   ['Garden courtyard', [-160, 0.3, 101.4]],
@@ -1881,7 +1925,7 @@ const FILM = [
   { k: 'Robinsons Unicorn Brewery', t: 'Old Stockport, all around you', pos: [-22, 48, 30], tgt: [6, 10, 48], dur: 5.0, hold: 0.1 },
   { k: 'Round the back', t: 'Glass and steel galleries over a private courtyard', pos: [36, 9.5, 37], tgt: [14, 5.5, 13], dur: 5.0, hold: 1.4 },
   { k: '27 apartments · 4 floors', t: 'Choose your floor', pos: [-17, 33.5, -21], tgt: [10.5, 9, 9.5], dur: 5.0, hold: 0.2, act: () => toFloor(3, false) },
-  { k: 'Plot 24 · ' + fmtGBP(UNITS.find(u => u.plot === 24).price), t: 'The top-floor corner', pos: [-9, 22, -11], tgt: [5.5, 9, 3.1], dur: 4, hold: 1.2, act: () => toUnit(24, false) },
+  { k: 'Plot 24 · ' + fmtGBP((UNITS.find(u => u.plot === 24) || UNITS[0]).price), t: 'The top-floor corner', pos: [-9, 22, -11], tgt: [5.5, 9, 3.1], dur: 4, hold: 1.2, act: () => toUnit(24, false) },
 ];
 let filmOn = false, filmTimer = null;
 function filmCap(k, t) {
@@ -1948,7 +1992,7 @@ $('#btn-all').onclick = () => { S.showAll = !S.showAll; $('#btn-all').setAttribu
 $('#fm-skip').onclick = () => endFilm(false);
 
 // ------------------------------------------------------------------ gallery + list
-const GALLERY = IS_OSL ? [
+const GALLERY = IS_SPG ? [] : IS_OSL ? [
   ['osl_hero', 'The corner of Syddall Street and Oldham Street'], ['osl_oldham', 'Oldham Street, with the entrance'], ['osl_court', 'The residents’ garden and the covered walkway'],
   ['osl_living', 'Kitchen and living room'], ['osl_shower', 'Shower room'],
 ] : IS_UBL ? [
@@ -2476,7 +2520,7 @@ let PANO_INDEX = [];   // photoreal panoramas present in assets/pano (index.json
 const T = { spot: -1, prev: null, door: null };
 const INNER360 = ['courtyard', 'walkway', 'garden', 'garden2', 'walk1', 'walktop'];   // 360s inside the site keep the natural lens; street 360s open at 110 deg (Charlie, 16 Dec)
 function buildSpots() {
-  if (IS_OSL || IS_UBL) { SPOTS = []; }
+  if (IS_OSL || IS_UBL || IS_SPG) { SPOTS = []; }
   else if (IS_PH) {
     const L = (u, y, v) => CH.local(u, y, v), F = FLOOR_H;
     SPOTS = [
@@ -2870,7 +2914,7 @@ addEventListener('message', (e) => { if (e.origin === location.origin && e.data 
 // trained from Charlie's phone footage (assets/scans/index.json lists them, each with the editions it belongs to). Charter House
 // is the hub with every place; The Print House and Underbank Lofts editions show their own. Each opens scan.html full screen over
 // the 3D, which pauses underneath, like the Stockport tour.
-const EDITION = IS_PH ? 'ph' : IS_UBL ? 'ubl' : IS_OSL ? 'osl' : 'ch';
+const EDITION = IS_PH ? 'ph' : IS_SPG ? 'spg' : IS_UBL ? 'ubl' : IS_OSL ? 'osl' : 'ch';
 const EDITION_NAME = { ch: 'Charter House', ph: 'The Print House', ubl: 'Underbank Lofts', osl: 'Oldham Street Lofts' }[EDITION];
 let SCANS = [], SCAN_OPEN = false;
 const SCAN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>';
@@ -2975,7 +3019,7 @@ function loop() {
     await build();
     placeLandmarks();
     fixNormals(scene);
-    try { const j = await fetch(BASE + 'pano/index.json?v=1796680000').then(r => r.ok ? r.json() : []); PANO_INDEX = (j || []).filter(p => !!p.type === true && (IS_UBL ? p.site === 'ubl' : IS_OSL ? p.site === 'osl' : IS_PH ? p.site === 'ph' : p.site !== 'ph' && p.site !== 'osl' && p.site !== 'ubl')); } catch (e) { PANO_INDEX = []; }
+    try { const j = await fetch(BASE + 'pano/index.json?v=1796680000').then(r => r.ok ? r.json() : []); PANO_INDEX = (j || []).filter(p => !!p.type === true && (IS_SPG ? p.site === 'spg' : IS_UBL ? p.site === 'ubl' : IS_OSL ? p.site === 'osl' : IS_PH ? p.site === 'ph' : p.site !== 'ph' && p.site !== 'osl' && p.site !== 'ubl')); } catch (e) { PANO_INDEX = []; }
     buildSpots();
   } catch (e) { console.error(e); lmsg.textContent = 'Something went wrong loading the model. Please refresh.'; return; }
   applyTOD('day');
