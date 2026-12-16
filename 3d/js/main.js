@@ -9,7 +9,9 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { UNITS, FLOORS, STATUS, SITE, INTERIORS, SUN, fmtGBP, sqm, FLOOR_H, IS_PH, START_AREA, IS_OSL, IS_UBL, PLANF } from './site.js?v=1796680000';
+import { UNITS, FLOORS, STATUS, SITE, INTERIORS, SUN, fmtGBP, sqm, FLOOR_H, IS_PH, START_AREA, IS_OSL, IS_UBL, IS_TVD, PLANF } from './site.js?v=1796680000';
+import { buildTVD } from './tvdbuild.js?v=1796680000';
+import { TVD_LEVELS } from './tvd_data.js?v=1796680000';
 import { buildUBL } from './ublbuild.js?v=1796680000';
 import { buildUBLFitout } from './ublfit.js?v=1796680000';
 import { UBL_LEVELS } from './ubl_data.js?v=1796680000';
@@ -34,11 +36,11 @@ import { walkMaterials, buildApartment, Walker } from './walk.js?v=1796680000';
 import { landmarkMaterials, buildStMarys, buildMarketHallOSM, buildStJoseph } from './landmarks.js?v=1796680000';
 import { createTour } from './tour.js?v=1796680000';
 import { buildCrowd } from './crowd.js?v=1796680000';
-import { pitch as chPitch, phPitch, PICKS as CH_PICKS, PH_PICKS, PROOF, RESERVE, CHARLIE, AREA_CARDS as ALL_CARDS, REGEN, AREA_HEADLINE, rentFor, oslPitch, OSL_PICKS, OSL_PROOF, ublPitch, UBL_PICKS, UBL_PROOF } from './sales.js?v=1796680000';
-const pitch = IS_UBL ? ublPitch : IS_OSL ? oslPitch : IS_PH ? phPitch : chPitch, PICKS = IS_UBL ? UBL_PICKS : IS_OSL ? OSL_PICKS : IS_PH ? PH_PICKS : CH_PICKS;
-const RK = IS_UBL ? 'ubl' : IS_OSL ? 'osl' : IS_PH;   // which site's rents
-const PROOFS = IS_UBL ? UBL_PROOF : IS_OSL ? OSL_PROOF : PROOF;
-const AREA_CARDS = IS_OSL ? [] : IS_UBL ? ALL_CARDS.filter(c => c.id !== 'lofts') : ALL_CARDS.filter(c => IS_PH ? c.id !== 'print' : START_AREA || (c.id !== 'charter' && c.id !== 'print'));   // the area edition pins every Brik site (Charter House demo: no Print House tag)
+import { pitch as chPitch, phPitch, PICKS as CH_PICKS, PH_PICKS, PROOF, RESERVE, CHARLIE, AREA_CARDS as ALL_CARDS, REGEN, AREA_HEADLINE, rentFor, oslPitch, OSL_PICKS, OSL_PROOF, ublPitch, UBL_PICKS, UBL_PROOF, tvdPitch, TVD_PICKS, TVD_PROOF } from './sales.js?v=1796680000';
+const pitch = IS_TVD ? tvdPitch : IS_UBL ? ublPitch : IS_OSL ? oslPitch : IS_PH ? phPitch : chPitch, PICKS = IS_TVD ? TVD_PICKS : IS_UBL ? UBL_PICKS : IS_OSL ? OSL_PICKS : IS_PH ? PH_PICKS : CH_PICKS;
+const RK = IS_TVD ? 'tvd' : IS_UBL ? 'ubl' : IS_OSL ? 'osl' : IS_PH;   // which site's rents
+const PROOFS = IS_TVD ? TVD_PROOF : IS_UBL ? UBL_PROOF : IS_OSL ? OSL_PROOF : PROOF;
+const AREA_CARDS = IS_OSL || IS_TVD ? [] : IS_UBL ? ALL_CARDS.filter(c => c.id !== 'lofts') : ALL_CARDS.filter(c => IS_PH ? c.id !== 'print' : START_AREA || (c.id !== 'charter' && c.id !== 'print'));   // the area edition pins every Brik site (Charter House demo: no Print House tag)
 const SY = () => (CH && CH.y0) || 0;   // the selected building's ground-floor level in world space
 
 const BASE = 'assets/';
@@ -47,7 +49,9 @@ const NOPRE = /nopre=1/.test(location.search);
 const $ = (s) => document.querySelector(s);
 const FH = FLOOR_H;
 // floor levels above the building's base: uniform storeys, except Underbank Lofts (the 1872 building's storeys differ)
-const LV = (f) => IS_UBL ? (UBL_LEVELS[f] ?? f * FH) : f * FH;
+// Tiviot Dale: the residential ground floor is the datum, its storeys 3.72 m then 2.925 m
+const LVU = IS_UBL || IS_TVD;   // the units carry their own floor level (u.level)
+const LV = (f) => IS_TVD ? (TVD_LEVELS[f] ?? f * FH) : IS_UBL ? (UBL_LEVELS[f] ?? f * FH) : f * FH;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isTouch = matchMedia('(pointer: coarse)').matches;
 const small = innerWidth < 760;
@@ -116,6 +120,15 @@ if (IS_UBL) {
   $('#btn-clay').title = 'Turn every other building into a plain white architectural model so Underbank Lofts stands out';
   $('.credit').innerHTML = 'Availability from Brik Studios, updated <span id="upd"></span>. Model built from the Ollier Smurthwaite tender drawings; surroundings approximate.';
 }
+if (IS_TVD) {
+  document.querySelectorAll('.brand img, .lcard img').forEach(i => { i.src = BASE + 'brand_tvd.png'; i.alt = 'Tiviot Dale'; });
+  $('.brand .addr').textContent = 'Tiviot Dale · Percy Street · Stockport · SK1';
+  $('#btn-tour').hidden = true; $('#btn-build').hidden = true; $('#btn-360').hidden = true; $('#btn-area').hidden = true;
+  const vb = { front: 'The corner', rear: 'Percy Street', street: 'Tiviot Dale', above: 'From above' };
+  document.querySelectorAll('#views [data-view]').forEach(b => { if (vb[b.dataset.view]) b.textContent = vb[b.dataset.view]; });
+  $('#btn-clay').title = 'Turn every other building into a plain white architectural model so Tiviot Dale stands out';
+  $('.credit').innerHTML = 'Draft model. Prices from the Brik price map, updated <span id="upd"></span>. Built from the Ollier Smurthwaite planning drawings; surroundings approximate.';
+}
 if (START_AREA) {
   document.querySelectorAll('.brand img, .lcard img').forEach(i => { i.src = BASE + 'brand_brik.png'; i.alt = 'Brik Studios'; });
   $('.brand .addr').textContent = 'Stockport Underbanks · our sites and the regeneration';
@@ -124,7 +137,7 @@ document.querySelectorAll('#btn-list .lg').forEach(e => e.textContent = `All ${U
 document.querySelectorAll('#btn-list .sm').forEach(e => e.textContent = `All ${UNITS.length}`);
 $('#list h2').textContent = `All ${UNITS.length} ${IS_OSL ? 'homes' : 'apartments'}`;
 $('#gallery h2').textContent = SITE.name;
-const msgs = ['Laying the brickwork…', `Glazing ${UNITS.length} apartments…`, IS_OSL ? 'Laying the setts on Syddall Street…' : IS_PH || IS_UBL ? 'Planting the residents’ garden…' : 'Planting the trees on Churchgate…', 'Checking live availability…', 'Lighting the rooms…'];
+const msgs = ['Laying the brickwork…', `Glazing ${UNITS.length} apartments…`, IS_OSL ? 'Laying the setts on Syddall Street…' : IS_TVD ? 'Laying the flags on Percy Street…' : IS_PH || IS_UBL ? 'Planting the residents’ garden…' : 'Planting the trees on Churchgate…', 'Checking live availability…', 'Lighting the rooms…'];
 let mi = 0; const msgTimer = setInterval(() => { lmsg.textContent = msgs[++mi % msgs.length]; }, 1800);
 
 // parked cars: the page draws its own simple cars; with ?nocars in the address it leaves them out and only lists the bays
@@ -137,7 +150,7 @@ const SM = Q === 'low' ? 1024 : Q === 'high' ? 4096 : 2048;
 sun.shadow.mapSize.set(SM, SM);
 const sc = sun.shadow.camera; sc.left = -46; sc.right = 46; sc.top = 46; sc.bottom = -46; sc.near = 1; sc.far = 260;
 sun.shadow.bias = -0.00025; sun.shadow.normalBias = 0.035;
-sun.target.position.set(...(IS_OSL ? [37, 0, -14] : IS_PH ? [-52, 0, 204] : IS_UBL ? [-156, -6, 104] : [11, 0, 10]));   // the shadow map follows the building on sale
+sun.target.position.set(...(IS_TVD ? [-385, -17, -50] : IS_OSL ? [37, 0, -14] : IS_PH ? [-52, 0, 204] : IS_UBL ? [-156, -6, 104] : [11, 0, 10]));   // the shadow map follows the building on sale
 scene.add(sun, sun.target);
 const hemi = new THREE.HemisphereLight('#bcd2ec', '#5b4c40', 0.55); scene.add(hemi);
 // even, all-round daylight: a flat ambient on top of the sky/ground light, so no face of any building sits in a dark shadow
@@ -249,6 +262,7 @@ const forest = new Forest(leafTex, M.bark, groundY, leafAlpha);
 if (!IS_OSL) forest.noGo = (x, z) => { const f = wellingtonFar(x, z); return f.bank && f.d < 6.9 && f.reachD < WELL_FAR.reach + 3; };
 if (IS_PH) forest.focus = [-50, 205];
 if (IS_UBL) forest.focus = [-156, 104];
+if (IS_TVD) forest.focus = [-385, -50];
 if (IS_OSL) forest.focus = [37, -14];   // full-detail trees round The Print House instead of Charter House
 const lampHeads = [], festoon = [];
 // the festoon and wall-light bulbs are 9 cm across: from further off they are a pixel or less and twinkle as the view moves
@@ -308,7 +322,27 @@ async function build() {
       scene.add(ub.group); setGroundHole(ub.siteWorld);
     } catch (e) { console.warn('underbank context', e); }
   }
-  if (IS_UBL) {
+  if (IS_TVD) {
+    // Tiviot Dale is the building on sale: the Beds & Sofa Centre on its corner comes out of the town, Charter House stays as another Brik site
+    const i = W.bld.findIndex(b => b.id === 693072); if (i >= 0) W.bld.splice(i, 1);
+    const other = CH; other.group.getObjectByName('pick') && (other.group.getObjectByName('pick').visible = false);
+    CH = buildTVD(M, { groundAt, forest, base: BASE }); CH.other = other; scene.add(CH.group);
+    setGroundHole(CH.siteWorld);
+    // Tiviot Dale and Percy Street are not in the street data: drawn here from the block plan (P_005), kerbs, pavements and yellows
+    try {
+      const T = (x, z) => CH.toWorld(x, z), PD = [-0.2998, -0.954], N = [0.954, -0.2998], T2 = [18.685, -2.08];
+      const roadsTVD = [
+        // Tiviot Dale in two at the junction node, joined again with 'through', so Percy Street's mouth cuts the pavement on our side only
+        { n: 'Tiviot Dale', k: 'tertiary', w: 6.6, c: [-20, -6, 8, 20, 26.895].map(x => T(x, 5.7)) },
+        { n: 'Tiviot Dale', k: 'tertiary', w: 6.6, c: [26.895, 36, 50, 58].map(x => T(x, 5.7)) },
+        { n: 'Percy Street', k: 'residential', w: 5.6, c: [-9.884, -2, 6, 14, 22, 30].map(t => T(T2[0] + 5.5 * N[0] + t * PD[0], T2[1] + 5.5 * N[1] + t * PD[1])) },
+      ];
+      const c0 = CH.local(10, 0, 9);
+      scene.add(buildPHStreets(M, roadsTVD, groundAt, { centre: [c0.x, c0.z], radius: 80, keepOut: [CH.siteWorld], blds: W.bld, lampHeads, names: /^(Tiviot Dale|Percy Street)$/, pave: true, yellows: true, corners: 3, through: /Tiviot Dale/, cornerPave: true, paveCut: true }));
+    } catch (e) { console.warn('tvd streets', e); }
+    plates = { plates: [], walls: [] };
+    furniture = { groups: [], materials: furnitureMaterials(BASE) };
+  } else if (IS_UBL) {
     // Underbank Lofts is the building on sale; the OSM block it replaces comes out of the town, Charter House stays as another Brik site
     const i = W.bld.findIndex(b => b.id === 832816); if (i >= 0) W.bld.splice(i, 1);
     const other = CH; other.group.getObjectByName('pick') && (other.group.getObjectByName('pick').visible = false);
@@ -575,6 +609,15 @@ async function build() {
     VIEWS.above = { pos: CH.local(-5, 72, 24), tgt: CH.local(-9, 0, -3) };
     const c = CH.local(-9, 0, -2); CLAMP.x0 = c.x - 55; CLAMP.x1 = c.x + 55; CLAMP.z0 = c.z - 55; CLAMP.z1 = c.z + 55; CLAMP.y1 = SY() + 34;
     CLAMP.y0 = c.y - 1;   // the lower ground sits ~8 m below the world datum here: let the camera aim down at it
+  }
+  if (IS_TVD) {
+    // Tiviot Dale: the curved corner from the junction of Tiviot Dale and Percy Street (the CGI's view), Percy Street, Tiviot Dale, above
+    HERO.pos.copy(CH.local(42, 7, -17)); HERO.tgt.copy(CH.local(14, 9, 5));
+    VIEWS.rear = { pos: CH.local(28, 3, -1.2), tgt: CH.local(16, 9, 10) };     // from the junction up Percy Street
+    VIEWS.street = { pos: CH.local(-10, 3, -12), tgt: CH.local(12, 8, 0) };    // from the north end down Tiviot Dale
+    VIEWS.above = { pos: CH.local(34, 70, -30), tgt: CH.local(10, 0, 9) };
+    const c = CH.local(10, 0, 9); CLAMP.x0 = c.x - 60; CLAMP.x1 = c.x + 60; CLAMP.z0 = c.z - 60; CLAMP.z1 = c.z + 60; CLAMP.y1 = SY() + 40;
+    CLAMP.y0 = c.y - 3;
   }
   const cpl = new THREE.PointLight('#ffc98a', 0, 14, 1.5); cpl.position.set(16, 2.4, 16); scene.add(cpl); lampLights.push(cpl);
   const lob = new THREE.PointLight('#ffd7a0', 0, 7, 1.8); lob.position.set(8.9, 2.6, -0.8); scene.add(lob); lampLights.push(lob);
@@ -862,6 +905,7 @@ $('#btn-area').onclick = () => toggleArea();
 
 function floorView(f) {
   const y = LV(f);
+  if (IS_TVD) return { pos: CH.local(38, y + 26, -16), tgt: CH.local(11, y + 0.5, 9) };
   if (IS_UBL) return { pos: CH.local(-6, y + 27, 18), tgt: CH.local(-8.5, y + 0.5, -4.5) };
   if (IS_OSL) return f === 0 ? { pos: CH.local(37, y + 47, 38), tgt: CH.local(34, y + 0.5, -7.5) } : { pos: CH.local(60, y + 25, 15), tgt: CH.local(50, y + 0.5, -7.5) };
   if (IS_PH) return { pos: CH.local(-12, y + 27, -17), tgt: CH.local(12, y + 0.5, 9) };
@@ -874,6 +918,13 @@ function unitView(u, alt = viewAlt) {
     const tgt = CH.local(cu, y + 0.5, cv);
     const pos = u.house ? CH.local(cu + 5, y + 17, cv + 15) : (b < -10) ? CH.local(cu + 14, y + 16, cv + 4) : CH.local(cu + 4, y + 15, cv + 13);
     if (alt === 1) { const h = pos.clone().sub(tgt); pos.set(tgt.x - h.x, pos.y, tgt.z - h.z); }
+    return { pos, tgt };
+  }
+  if (IS_TVD) {   // zoom in on the flat from the side you are already looking from (as The Print House)
+    const [a, b, c, d] = u.fp, y = u.level, cu = (a + c) / 2, cv = (b + d) / 2, tgt = CH.local(cu, y + 0.5, cv);
+    const h = camera.position.clone().sub(controls.target); h.y = 0; if (h.lengthSq() < 1e-4) h.set(1, 0, -1); h.normalize(); if (alt === 1) h.negate();
+    const dist = Math.max(17, Math.max(Math.abs(c - a), Math.abs(d - b)) * 2.1);
+    const pos = tgt.clone().addScaledVector(h, dist * 0.6); pos.y = tgt.y + dist * 0.8;
     return { pos, tgt };
   }
   if (IS_UBL) {
@@ -1176,7 +1227,7 @@ function seeView(plot, idx = 0, wo = null) {
   S.plot = plot; setCut(999); CUT.constant = 999; showPlates(null); clearUnitTags();
   if (clayOn) { clayForView = true; setClay(false); }   // the view from a window always shows the real street
   S.mode = 'view'; controls.enabled = false;
-  const eye = w.pos.clone().addScaledVector(w.normal, w.roof ? 0.85 : 0.3); eye.y = IS_OSL ? w.pos.y + 0.15 : IS_UBL ? SY() + u.level + 1.5 : SY() + u.floor * FH + (w.roof ? 2.4 : 1.5);   // at the glass, so nothing blocks the view
+  const eye = w.pos.clone().addScaledVector(w.normal, w.roof ? 0.85 : 0.3); eye.y = IS_OSL ? w.pos.y + 0.15 : LVU ? SY() + u.level + 1.5 : SY() + u.floor * FH + (w.roof ? 2.4 : 1.5);   // at the glass, so nothing blocks the view
   // a roof window (the Print House's top floor): the eye sits just outside the slate slope at the rooflight, not inside the roof
   // (Charlie, 18 Nov: the view from Plot 37's window was black)
   look.base.copy(eye); look.dir.copy(w.normal); look.yaw = look.ty = 0; look.pitch = look.tp = -0.04;
@@ -1237,7 +1288,7 @@ function sunLine(u) {
   const when = s[4] > s[5] * 1.6 ? 'mostly mornings' : s[5] > s[4] * 1.6 ? 'mostly afternoons and evenings' : 'morning and evening';
   return `<div class="sun"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><span><b>About ${hrs(s[0])} hours of direct sun</b> on midsummer’s day, ${when} (${hm(s[1])}–${hm(s[2] + 0.25)}). Spring and autumn: about ${hrs(s[3])} hours.<i>Estimated from the 3D model.</i></span></div>`;
 }
-const floorWord = (f) => IS_PH || IS_UBL ? FLOORS[f].short : f === 0 ? 'G' : String(f);
+const floorWord = (f) => IS_PH || IS_UBL || IS_TVD ? FLOORS[f].short : f === 0 ? 'G' : String(f);
 
 let sheetMin = true;
 function renderBack() {
@@ -1568,7 +1619,7 @@ function buildWinPins(u) {
     el.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M12 3v18M5 12h14"/></svg><span>View</span>';
     tapOrTurn(el, () => seeView(u.plot, 0, w));
     $('#labels').appendChild(el);
-    const p = w.pos.clone().addScaledVector(w.normal, -0.25); p.y = PLANF ? Math.min(w.pos.y, SY() + (IS_UBL ? u.level : u.floor * FH) + 1.0 + (u.house ? CH.houseFloors[Math.floor((u.plot - 1) / 3)] : 0)) : SY() + u.floor * FH + 1.0;
+    const p = w.pos.clone().addScaledVector(w.normal, -0.25); p.y = PLANF ? Math.min(w.pos.y, SY() + (LVU ? u.level : u.floor * FH) + 1.0 + (u.house ? CH.houseFloors[Math.floor((u.plot - 1) / 3)] : 0)) : SY() + u.floor * FH + 1.0;
     winPins.push({ el, p });
   });
 }
@@ -1598,9 +1649,9 @@ function buildUnitTags(f) {
   clearUnitTags();
   unitTagGroup = new THREE.Group();
   for (const u of floorUnits(f)) {
-    const [x0, z0, x1, z1] = PLANF ? [u.fp[0], -u.fp[3], u.fp[2], -u.fp[1]] : u.fp, y = (IS_UBL ? u.level : u.house ? CH.houseFloors[Math.floor((u.plot - 1) / 3)] : f * FH) + 0.07, i = 0.16;
+    const [x0, z0, x1, z1] = PLANF ? [u.fp[0], -u.fp[3], u.fp[2], -u.fp[1]] : u.fp, y = (LVU ? u.level : u.house ? CH.houseFloors[Math.floor((u.plot - 1) / 3)] : f * FH) + 0.07, i = 0.16;
     const col = new THREE.Color(st(u).color);
-    const PG = (u.poly && PLANF) ? polyTagGeoms(u.poly, y, i, IS_UBL ? u.level : f * FH) : null;
+    const PG = (u.poly && PLANF) ? polyTagGeoms(u.poly, y, i, LVU ? u.level : f * FH) : null;
     const g = PG ? PG.fill : new THREE.PlaneGeometry(x1 - x0 - 2 * i, z1 - z0 - 2 * i); if (!PG) { g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, y, (z0 + z1) / 2); }
     // multiplicative tint: works on the HDR floor before tone mapping, so it reads in bright sun too
     const m = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, toneMapped: false });
@@ -1608,7 +1659,7 @@ function buildUnitTags(f) {
     const edge = PG ? new THREE.Line(PG.edge, new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.7 })) : new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(x1 - x0 - 2 * i, 0.02, z1 - z0 - 2 * i)), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.7 }));
     if (!PG) edge.position.set((x0 + x1) / 2, y + 0.01, (z0 + z1) / 2);
     // glowing brass ring laid on top of the cut walls, shown when the apartment is hovered or chosen
-    const ry = (IS_UBL ? u.level : f * FH) + 1.36, t = 0.09, rw = [];
+    const ry = (LVU ? u.level : f * FH) + 1.36, t = 0.09, rw = [];
     for (const [ax0, az0, ax1, az1] of [[x0 + i, z0 + i, x1 - i, z0 + i + t], [x0 + i, z1 - i - t, x1 - i, z1 - i], [x0 + i, z0 + i, x0 + i + t, z1 - i], [x1 - i - t, z0 + i, x1 - i, z1 - i]]) {
       const bg = new THREE.BoxGeometry(ax1 - ax0, 0.05, az1 - az0); bg.translate((ax0 + ax1) / 2, ry, (az0 + az1) / 2); rw.push(bg);
     }
@@ -1633,11 +1684,11 @@ function buildUnitTags(f) {
     el.onpointerenter = () => { S.hoverPlot = u.plot; }; el.onpointerleave = () => { S.hoverPlot = null; };
     $('#labels').appendChild(el);
     const tp = new THREE.Vector3((x0 + x1) / 2, y + 0.2, (z0 + z1) / 2); if (PLANF) tp.applyMatrix4(CH.group.matrixWorld);
-    const vg = PG ? PG.veil : new THREE.BoxGeometry(x1 - x0 - 2 * i + 0.1, 1.12, z1 - z0 - 2 * i + 0.1); if (!PG) vg.translate((x0 + x1) / 2, (IS_UBL ? u.level : f * FH) + 0.64, (z0 + z1) / 2);
+    const vg = PG ? PG.veil : new THREE.BoxGeometry(x1 - x0 - 2 * i + 0.1, 1.12, z1 - z0 - 2 * i + 0.1); if (!PG) vg.translate((x0 + x1) / 2, (LVU ? u.level : f * FH) + 0.64, (z0 + z1) / 2);
     const veil = new THREE.Mesh(vg, new THREE.MeshBasicMaterial({ color: '#2b2723', transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })); veil.renderOrder = 8; veil.visible = false; unitTagGroup.add(veil);
     unitTags.push({ el, plot: u.plot, p: tp, mesh, edge, veil });
   }
-  if (PLANF) { unitTagGroup.position.copy(CH.group.position); unitTagGroup.quaternion.copy(CH.group.quaternion); try { unitTagGroup.add((IS_UBL ? buildUBLFitout : IS_OSL ? (a, b, c, d) => buildOSLFitout(a, b, c, d, CH.houseFloors) : buildPHFitout)(floorUnits(f), f, FH, phFurnMats ||= furnitureMaterials(BASE))); } catch (e) { console.warn('ph fit-out', e); } }
+  if (PLANF) { unitTagGroup.position.copy(CH.group.position); unitTagGroup.quaternion.copy(CH.group.quaternion); if (!IS_TVD) try { unitTagGroup.add((IS_UBL ? buildUBLFitout : IS_OSL ? (a, b, c, d) => buildOSLFitout(a, b, c, d, CH.houseFloors) : buildPHFitout)(floorUnits(f), f, FH, phFurnMats ||= furnitureMaterials(BASE))); } catch (e) { console.warn('ph fit-out', e); } }
   else {   // the stair and lift core every front door is reached from
     const el = document.createElement('div'); el.className = 'tag core'; el.innerHTML = `<div class="b"><strong>⇅</strong><em>${f === 0 ? 'Entrance · stairs and lift' : 'Stairs and lift · walkway'}</em></div><div class="stem"></div><div class="pin"></div>`;
     $('#labels').appendChild(el); unitTags.push({ el, plot: -1, p: new THREE.Vector3(8.8, f * FH + 0.3, 8.7), mesh: null, edge: null, veil: null });
@@ -1648,7 +1699,9 @@ function buildUnitTags(f) {
 }
 
 // landmark labels: plain street names, plus clickable pins with a sales card (Brik sites, heritage, regeneration)
-const LANDMARKS = IS_OSL ? [
+const LANDMARKS = IS_TVD ? [
+  ['Tiviot Dale', [-390, -16, -40.5]], ['Percy Street', [-369.6, -16, -48.4]],
+] : IS_OSL ? [
   ['Syddall Street', [-4, 0.8, -26]], ['Oldham Street', [62, 0.8, -11]], ['Henry Street', [-12, 0.8, 4]], ['Church Street', [26, 0.8, 22]],
   ['Market Street', [106, 0.8, -52]], ["Residents' garden", [48, 2.5, -14]], ['Hyde Town Hall', [129, 14, -76]], ['Hyde Central station · 9 min walk', [-8, 3, -330]],
 ] : IS_UBL ? [
@@ -1948,7 +2001,9 @@ $('#btn-all').onclick = () => { S.showAll = !S.showAll; $('#btn-all').setAttribu
 $('#fm-skip').onclick = () => endFilm(false);
 
 // ------------------------------------------------------------------ gallery + list
-const GALLERY = IS_OSL ? [
+const GALLERY = IS_TVD ? [
+  ['tvd_cgi', 'Tiviot Dale: the corner of Tiviot Dale and Percy Street (developer’s CGI)'],
+] : IS_OSL ? [
   ['osl_hero', 'The corner of Syddall Street and Oldham Street'], ['osl_oldham', 'Oldham Street, with the entrance'], ['osl_court', 'The residents’ garden and the covered walkway'],
   ['osl_living', 'Kitchen and living room'], ['osl_shower', 'Shower room'],
 ] : IS_UBL ? [
@@ -1988,7 +2043,7 @@ function renderList() {
   $('#l-filters').innerHTML = F.map(([k, t]) => `<button class="chip" data-f="${k}" aria-pressed="${lf === k}">${t}</button>`).join('');
   const test = { all: () => true, available: u => u.status === 'Available', 1: u => u.beds === 1, 2: u => u.beds === 2, 3: u => u.beds === 3, u160: u => u.price < 160000 && u.status === 'Available', u190: u => u.price < 190000 && u.status === 'Available',
     old: u => !u.ext, ext: u => !!u.ext,
-    park: u => IS_PH ? !!u.side : /Park/.test(u.note), corner: u => IS_UBL ? u.slot === 'w' : IS_PH ? (u.type === '2A' || u.type === '1C') : /[Cc]orner/.test(u.note) || (IS_OSL && u.plot === 1), picks: u => !!PICKS[u.plot] };
+    park: u => IS_PH ? !!u.side : /Park/.test(u.note), corner: u => IS_TVD ? !!u.corner : IS_UBL ? u.slot === 'w' : IS_PH ? (u.type === '2A' || u.type === '1C') : /[Cc]orner/.test(u.note) || (IS_OSL && u.plot === 1), picks: u => !!PICKS[u.plot] };
   const rows = UNITS.filter(test[lf] || test.all).sort((a, b) => lf === 'u190' || lf === 'u160' ? a.price - b.price : a.plot - b.plot);
   $('#l-body').innerHTML = rows.map(u => `<tr class="r" data-plot="${u.plot}"><td><b style="font-family:var(--f-display);font-size:17px">${u.plot}</b> <span style="color:var(--ink-3)">${u.apt}</span>${PICKS[u.plot] ? ' <span class="pick">Pick</span>' : ''}</td><td>${FLOORS[u.floor].name}</td><td>${u.beds} bed · ${u.type}</td><td>${u.sqft} sq ft</td><td style="color:var(--ink-2)">${u.note}</td><td>${isSold(u) ? '' : fmtGBP(u.price)}</td><td>${isSold(u) || IS_UBL ? '' : fmtGBP(rentFor(u, RK).pcm) + ' pcm'}</td><td><span class="status ${st(u).key}">${st(u).label}</span></td></tr>`).join('');
 }
@@ -2476,7 +2531,7 @@ let PANO_INDEX = [];   // photoreal panoramas present in assets/pano (index.json
 const T = { spot: -1, prev: null, door: null };
 const INNER360 = ['courtyard', 'walkway', 'garden', 'garden2', 'walk1', 'walktop'];   // 360s inside the site keep the natural lens; street 360s open at 110 deg (Charlie, 16 Dec)
 function buildSpots() {
-  if (IS_OSL || IS_UBL) { SPOTS = []; }
+  if (IS_OSL || IS_UBL || IS_TVD) { SPOTS = []; }
   else if (IS_PH) {
     const L = (u, y, v) => CH.local(u, y, v), F = FLOOR_H;
     SPOTS = [
@@ -2788,7 +2843,7 @@ function panoWindows(sp) {
     }
     return sp._wins;
   }
-  if (!u || !CH.windows || IS_PH || IS_UBL || IS_OSL) return sp._wins;   // the other sites' 360s are rendered without the stretch (render_room.py)
+  if (!u || !CH.windows || IS_PH || IS_UBL || IS_OSL || IS_TVD) return sp._wins;   // the other sites' 360s are rendered without the stretch (render_room.py)
   let a = null; try { a = getApartment(u); } catch (e) { return sp._wins; }
   const g = a.grid, RS = /bed/i.test(sp.room || '') ? 1.25 : 1.2, c = sp.at;
   const freeAt = (x, z) => { const [i, j] = g.toCell(x, z); return i >= 0 && j >= 0 && i < g.nx && j < g.nz && !!g.free[g.idx(i, j)]; };
@@ -2870,8 +2925,8 @@ addEventListener('message', (e) => { if (e.origin === location.origin && e.data 
 // trained from Charlie's phone footage (assets/scans/index.json lists them, each with the editions it belongs to). Charter House
 // is the hub with every place; The Print House and Underbank Lofts editions show their own. Each opens scan.html full screen over
 // the 3D, which pauses underneath, like the Stockport tour.
-const EDITION = IS_PH ? 'ph' : IS_UBL ? 'ubl' : IS_OSL ? 'osl' : 'ch';
-const EDITION_NAME = { ch: 'Charter House', ph: 'The Print House', ubl: 'Underbank Lofts', osl: 'Oldham Street Lofts' }[EDITION];
+const EDITION = IS_TVD ? 'tvd' : IS_PH ? 'ph' : IS_UBL ? 'ubl' : IS_OSL ? 'osl' : 'ch';
+const EDITION_NAME = { ch: 'Charter House', ph: 'The Print House', ubl: 'Underbank Lofts', tvd: 'Tiviot Dale', osl: 'Oldham Street Lofts' }[EDITION];
 let SCANS = [], SCAN_OPEN = false;
 const SCAN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>';
 function scanMenu(show) {
@@ -2920,7 +2975,7 @@ if (!START_AREA) fetch('assets/scans/index.json').then((r) => (r.ok ? r.json() :
   if (SCANS.length === 1) { b.querySelector('.lg').textContent = '3D street scan'; b.querySelector('.sm').textContent = '3D scan'; }
   const h = location.hash.match(/^#scan-([a-z0-9_-]+)$/); if (h) openScan(h[1]);
 }).catch(() => {});
-const SK_ON = !IS_PH && !IS_OSL && !IS_UBL && !START_AREA;
+const SK_ON = !IS_PH && !IS_OSL && !IS_UBL && !IS_TVD && !START_AREA;
 if (SK_ON) { $('#btn-sk360').onclick = openSkTour; if (location.hash === '#stockport') openSkTour(); } else $('#btn-sk360').hidden = true;
 function loop() {
   requestAnimationFrame(loop);
@@ -2975,7 +3030,7 @@ function loop() {
     await build();
     placeLandmarks();
     fixNormals(scene);
-    try { const j = await fetch(BASE + 'pano/index.json?v=1796680000').then(r => r.ok ? r.json() : []); PANO_INDEX = (j || []).filter(p => !!p.type === true && (IS_UBL ? p.site === 'ubl' : IS_OSL ? p.site === 'osl' : IS_PH ? p.site === 'ph' : p.site !== 'ph' && p.site !== 'osl' && p.site !== 'ubl')); } catch (e) { PANO_INDEX = []; }
+    try { const j = await fetch(BASE + 'pano/index.json?v=1796680000').then(r => r.ok ? r.json() : []); PANO_INDEX = (j || []).filter(p => !!p.type === true && (IS_TVD ? p.site === 'tvd' : IS_UBL ? p.site === 'ubl' : IS_OSL ? p.site === 'osl' : IS_PH ? p.site === 'ph' : p.site !== 'ph' && p.site !== 'osl' && p.site !== 'ubl')); } catch (e) { PANO_INDEX = []; }
     buildSpots();
   } catch (e) { console.error(e); lmsg.textContent = 'Something went wrong loading the model. Please refresh.'; return; }
   applyTOD('day');
@@ -3051,7 +3106,7 @@ function waitForTextures() {
 window.__CH = { gtaoRef: () => gtao, aoFix: (v) => { AO_FIX = v; }, getApartment, UNITS, floorView, SY: () => SY(), FH, crowdRef: () => crowd, showPano, setBuild, openBuild, closeBuild, goSpot, walkToDoor, exitTour, tour, SPOTS: () => SPOTS, toggleArea, flyToCard, setClay, CARD_BY_ID, showCard, farRef: () => farGroup, composer, walker, aptRef: () => apt, goView, forest, CHref: () => CH, ctxRef: () => contextGroup, worldRef: () => worldGroup, PLACES, groundAt, playFilm, endFilm, THREE, M, updateReflections, getRefl: () => reflRT, furniture: () => furniture, unitTagsRef: () => unitTags, jump: (p, t) => { flight = null; camera.position.set(...p); controls.target.set(...t); controls.enabled = true; camera.lookAt(controls.target); controls.update(); }, frames: (n) => { stillFrames = n; }, perf: () => renderer.info.render, S, T, panoOn: () => panoOn, toFloor, toUnit, toExplore, stepInside, seeView, applyTOD, camera, controls, scene, renderer, closeInterior, closeView, CUT, flyTo };
 // Charter House and The Print House (18 Nov, Charlie): the right-hand panel no longer sits open on the building and floor views; it opens
 // only for a flat (its plan, price and the View from the window / Step inside buttons). The panel toggle tab goes with it.
-if (EDITION === 'ch' || EDITION === 'ph' || IS_OSL || IS_UBL) {   // Oldham Street Lofts too (Charlie, 19 Nov: the same as the Print House and Charter House), and Underbank Lofts (30 Nov: "any of the improvements... make them for this")
+if (EDITION === 'ch' || EDITION === 'ph' || IS_OSL || IS_UBL || IS_TVD) {   // Oldham Street Lofts too (Charlie, 19 Nov: the same as the Print House and Charter House), and Underbank Lofts (30 Nov: "any of the improvements... make them for this")
   const P = $('#panel');
   let was = '';
   const keep = () => {

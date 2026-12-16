@@ -9,7 +9,7 @@ import { makeFlora } from './flora.js?v=1796680000';
 
 const inPoly = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
 
-export function buildPHStreets(M, roads, groundAt, { centre, radius = 85, keepOut = [], blds = [], lampHeads = [], names = /Fletcher Street|Wellington Street/, pave = false, yellows = true, farPave = null, through = null, corners = 0, cornerPave = false, lampAvoid = [], kerbBack = null } = {}) {
+export function buildPHStreets(M, roads, groundAt, { centre, radius = 85, keepOut = [], blds = [], lampHeads = [], names = /Fletcher Street|Wellington Street/, pave = false, yellows = true, farPave = null, through = null, corners = 0, cornerPave = false, lampAvoid = [], kerbBack = null, paveCut = false } = {}) {
   const group = new THREE.Group(); group.name = 'phStreets';
   const kerbBacks = [];   // each straight kerb's back edge [x, z, top y, road dir x, z], for paving that has to meet it
   const G = {}; const add = (k, g) => (G[k] ||= []).push(g.index ? g.toNonIndexed() : g);
@@ -39,7 +39,7 @@ export function buildPHStreets(M, roads, groundAt, { centre, radius = 85, keepOu
   const ends = []; for (const r of roads) if (!['footway', 'path', 'steps', 'cycleway'].includes(r.k)) ends.push(r.c[0], r.c[r.c.length - 1]);
   const nodeCount = (p) => ends.filter(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.5).length;
   // a strip draped on the ground: samples [{x, z, tx, tz, s}], offset from the centre line, width, lift, uv scale
-  const strip = (S, off, w, lift, k, uvs = 3, test = true) => {
+  const strip = (S, off, w, lift, k, uvs = 3, test = true, me = null) => {   // me: with paveCut, the flags stop at another street's mouth
     let run = [];
     const flush = () => {
       if (run.length < 2) { run = []; return; }
@@ -66,7 +66,7 @@ export function buildPHStreets(M, roads, groundAt, { centre, radius = 85, keepOu
       }
       run = [];
     };
-    for (const p of S) { const x = p.x - p.tz * off, z = p.z + p.tx * off; if (test && (blocked(x, z) || inBld(x, z))) flush(); else run.push(p); }
+    for (const p of S) { const x = p.x - p.tz * off, z = p.z + p.tx * off, ow = off - Math.sign(off) * w / 2; if (test && (blocked(x, z) || inBld(x, z) || (me && (onOther(x, z, me, 0.2) || onOther(p.x - p.tz * ow, p.z + p.tx * ow, me, 0.2))))) flush(); else run.push(p); }
     flush();
   };
   const kerb = (S, off, side, me, pad = 0.1, force = false) => {   // a granite kerb: its face towards the road and a 0.15 m top
@@ -144,7 +144,7 @@ export function buildPHStreets(M, roads, groundAt, { centre, radius = 85, keepOu
       // double yellows: with rounded corners they run right up to each corner and on round it (360 drafts, round 1: "no gaps")
       const ys = corners ? runsOf(S, p => !onOther(...kp(p, sd * hw), me, cpad)) : [mk];
       if (yellows) for (const run of ys) for (const o of [hw - 0.3, hw - 0.45]) strip(run, sd * o, 0.08, 0.026, 'yellow', 1, false);   // never cut by a building's keep-out (one of the pair went missing along Seaton House; Charlie, 26 Nov round 9: "make sure the lines are double all this way")
-      if (pave) strip(S, sd * (hw + 1.15), 2.0, 0.11, 'pave', 2.4);   // freshly laid flags behind the kerb (Oldham Street Lofts, Charlie 19 Nov)
+      if (pave) strip(S, sd * (hw + 1.15), 2.0, 0.11, 'pave', 2.4, true, paveCut ? me : null);   // freshly laid flags behind the kerb (Oldham Street Lofts, Charlie 19 Nov)
       // one side only: the pavement across the street from a building, unbroken along a stretch (Charlie's video, 19 Nov, 8:22:
       // "a continuous pavement down this side of the street here, opposite"); runs of samples on the far side within reach
       for (const fp of [].concat(farPave || [])) if (fp.names.test(r.n || '')) {

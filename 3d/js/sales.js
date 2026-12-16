@@ -2,6 +2,7 @@
 // facts behind them (Brik investment case deck, Salesforce, Stockport Council, Historic England listings).
 // Everything here is shown to buyers, so every number has a source in the comment beside it.
 
+import { TVD_PITCH } from './tvd_data.js?v=1796680000';
 export const CHARLIE = {
   name: 'Charlie Baxter',
   role: 'Co-founder and Sales Director, Brik Studios',
@@ -221,6 +222,7 @@ export const AREA_HEADLINE = [
 const r25 = (x) => Math.round(x / 25) * 25;
 export function rentFor(u, ph) {
   let r, why = [];
+  if (ph === 'tvd') return { pcm: u.rent || (u.beds === 2 ? 1100 : 850), why: ['BRIK price map, Oct 2026'] };   // Tiviot Dale: the price map's own rents
   if (ph === 'ubl') {   // Underbank Lofts: Investment Report forecast (Oct 2026) 1 bed £1,250–1,300, 2 bed £1,500–1,550
     if (u.beds === 2) return { pcm: 1500, why: ['two-bed, Investment Report forecast'] };
     r = 1250;
@@ -311,4 +313,18 @@ export const UBL_PROOF = [
   { k: 'The building', v: 'The 1872 Institute for the Blind, the Deaf and the Dumb by T. H. Allen, in the St Peter’s Conservation Area, with a new-build extension on High Street.' },
   { k: 'Terms', v: '999-year lease, nil ground rent, service charge £1.99 per sq ft, 10-year build warranty. Completion Q1 2027.' },
   { k: 'The last one', v: '24 of the 25 apartments are sold. Plot 13 is the last.' },
+];
+
+// ---------------------------------------------------------------- Tiviot Dale (Stockport): draft, from the BRIK price map (7 Oct 2026)
+export const TVD_PICKS = {};
+export function tvdPitch(u) {
+  const p = { badge: TVD_PICKS[u.plot] || null, head: TVD_PITCH[u.type] || 'A new apartment at Tiviot Dale.', points: [], supply: null };
+  p.points = [`${u.sqft} sq ft, ${u.beds === 2 ? 'two bedrooms' : 'one bedroom'}, on the ${['ground', 'first', 'second', 'third', 'fourth', 'fifth'][u.floor]} floor.`,
+    'A new red-brick building with tall green-framed windows, on the corner of Tiviot Dale and Percy Street.',
+    'A few minutes’ walk from Stockport’s Merseyway, the Underbanks and the new Interchange.'];
+  return p;
+}
+export const TVD_PROOF = [
+  { k: 'The building', v: 'Six storeys of red brick on the corner of Tiviot Dale and Percy Street, with a rounded corner, tall arches to the shops and a sedum roof. 29 apartments over two shops.' },
+  { k: 'Terms', v: 'Lease, ground rent, service charge and completion to be confirmed.' },
 ];
