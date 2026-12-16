@@ -626,19 +626,23 @@ async function buildOSLScene() {
 // Venture House, Macclesfield: the town from OpenStreetMap on the Environment Agency's 1 m LiDAR, the mill as converted (draft)
 async function buildVHScene() {
   const W = await fetch(BASE + 'world_vh.json?v=1796680000').then(r => r.json());
+  for (const r of W.roads) if (r.n === 'Cross Street') r.w = 7.3;   // the A523 here is a 7.3 m carriageway: at OSM's 9.5 m the terraces opposite stood in the road with no pavement (16 Dec QA)
   setTerrain(W.terrain, true);
   CH = buildVH(M, { groundAt, forest, base: BASE }); scene.add(CH.group); festoon.push(...CH.bulbs);
+  // the ground never comes up inside the building: a hole is cut in the terrain just inside the walls (the yard side rises, and
+  // grass showed through the floors of the wing flats in the cut-away; 16 Dec QA)
+  { const P = CH.outlineWorld; setGroundHole(insetPoly(P, 0.2) || insetPoly(P.slice().reverse(), 0.2) || P); }
   plates = { plates: [], walls: [] }; furniture = { groups: [], materials: {} };
   buildFloorGlow();
   // the site in the sheet frame (s along Cross Street, t back from it), with the front strip and the yard
   const T = (s, t) => CH.toWorld(s, -t);
   const sitePoly = [T(-0.3, -2.4), T(42.6, -2.4), T(42.6, 33), T(-0.3, 33)];
   const site = (x, z) => { let inside = false; for (let i = 0, j = sitePoly.length - 1; i < sitePoly.length; j = i++) { const [xi, zi] = sitePoly[i], [xj, zj] = sitePoly[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside; } return inside; };
-  worldGroup = buildWorld(W, M, BASE, forest, { tex, splat: 'world_vh_splat.png?v=1796680000', keepOut: [site], far: false });
+  worldGroup = buildWorld(W, M, BASE, forest, { tex, splat: 'world_vh_splat.png?v=1796680000', keepOut: [site], far: false, ridgeRoofs: true, slateNear: [CH.local(21, 0, -8).x, CH.local(21, 0, -8).z, 900] });   // real roofs on every neighbour, no flat grey tops (Chaz, 16 Dec)
   scene.add(worldGroup);
   // new tarmac, granite kerbs and flush pavements on both sides of the streets round the site (as Charter House)
   { const c = CH.local(21, 0, -8);
-    try { scene.add(buildPHStreets(M, W.roads, groundAt, { centre: [c.x, c.z], radius: 110, keepOut: [sitePoly], blds: W.bld, lampHeads, names: /^(Cross Street|Half Street|Jackson Street|Mill Road|Lord Street|Old Mill Lane|Pitt Street|St George's Street|River Street)$/, pave: true, yellows: true })); } catch (e) { console.warn('vh streets', e); } }
+    try { scene.add(buildPHStreets(M, W.roads, groundAt, { centre: [c.x, c.z], radius: 110, keepOut: [sitePoly], blds: W.bld, lampHeads, names: /^(Cross Street|Half Street|Jackson Street|Mill Road|Lord Street|Old Mill Lane|Pitt Street|St George's Street|River Street)$/, pave: true, yellows: true, paveCut: true, corners: 3 })); } catch (e) { console.warn('vh streets', e); } }
   treesGroup = forest.build(Q !== 'low');
   scene.add(treesGroup);
   const bulbGeo = new THREE.SphereGeometry(0.045, 8, 6);
@@ -1690,7 +1694,11 @@ function buildUnitTags(f) {
     const veil = new THREE.Mesh(vg, new THREE.MeshBasicMaterial({ color: '#2b2723', transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })); veil.renderOrder = 8; veil.visible = false; unitTagGroup.add(veil);
     unitTags.push({ el, plot: u.plot, p: tp, mesh, edge, veil });
   }
-  if (PLANF && !IS_VH) { unitTagGroup.position.copy(CH.group.position); unitTagGroup.quaternion.copy(CH.group.quaternion); try { unitTagGroup.add((IS_UBL ? buildUBLFitout : IS_OSL ? (a, b, c, d) => buildOSLFitout(a, b, c, d, CH.houseFloors) : buildPHFitout)(floorUnits(f), f, FH, phFurnMats ||= furnitureMaterials(BASE))); } catch (e) { console.warn('ph fit-out', e); } }
+  if (IS_VH) {   // Venture House: the tags, tints and veils sit in the building's own frame (the veils stood over Cross Street; Chaz, 16 Dec)
+    unitTagGroup.position.copy(CH.group.position); unitTagGroup.quaternion.copy(CH.group.quaternion);
+    if (f === 0) { const el = document.createElement('div'); el.className = 'tag core'; el.innerHTML = '<div class="b"><strong>⇅</strong><em>Entrance · stairs</em></div><div class="stem"></div><div class="pin"></div>';
+      $('#labels').appendChild(el); unitTags.push({ el, plot: -1, p: CH.local(26.9, 0.3, -2.6), mesh: null, edge: null, veil: null }); }
+  } else if (PLANF) { unitTagGroup.position.copy(CH.group.position); unitTagGroup.quaternion.copy(CH.group.quaternion); try { unitTagGroup.add((IS_UBL ? buildUBLFitout : IS_OSL ? (a, b, c, d) => buildOSLFitout(a, b, c, d, CH.houseFloors) : buildPHFitout)(floorUnits(f), f, FH, phFurnMats ||= furnitureMaterials(BASE))); } catch (e) { console.warn('ph fit-out', e); } }
   else {   // the stair and lift core every front door is reached from
     const el = document.createElement('div'); el.className = 'tag core'; el.innerHTML = `<div class="b"><strong>⇅</strong><em>${f === 0 ? 'Entrance · stairs and lift' : 'Stairs and lift · walkway'}</em></div><div class="stem"></div><div class="pin"></div>`;
     $('#labels').appendChild(el); unitTags.push({ el, plot: -1, p: new THREE.Vector3(8.8, f * FH + 0.3, 8.7), mesh: null, edge: null, veil: null });

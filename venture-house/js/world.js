@@ -501,6 +501,14 @@ function trimAlong(a, b, down, th, out = null, gut = false) {   // a board from 
   const g = new THREE.BoxGeometry(L, down, th); g.translate(0, -down / 2, 0);
   g.applyMatrix4(new THREE.Matrix4().makeBasis(X, Y, Z).setPosition((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2)); (gut === 'cope' ? ROOF_COPE : gut === 'roll' ? ROOF_ROLL : gut ? ROOF_GUT : ROOF_TRIM).push(g);
 }
+// ROOF_RIDGE (Venture House, Chaz 16 Dec: "top of buildings should have roofs, not be flat grey"): the hipped roofs of irregular
+// footprints run up to a ridge (the inset is as deep as the footprint allows, the pitch capped), and what flat top is left is slate
+let ROOF_RIDGE = false;
+function hipRoofDeep(pos, ob) {
+  const pc = cleanPoly(pos);
+  for (const f of [0.96, 0.85, 0.72, 0.6, 0.45]) { const d = ob.h1 * f; if (d < 1.2) break; for (const P of [pos, pc]) { const q = insetPoly(P, d); if (q && Math.abs(polyArea(q)) > 0.01) return { pr: P.slice().reverse(), q: q.slice().reverse(), d }; } }
+  return null;
+}
 function addBuilding(Wl, roofsFlat, roofsSlate, chim, b, i, roofsLead = roofsFlat) {
   let hip = null;
   // walls face out: a positive-area plan (x, z) winds the wall quads inwards, so the walls run round the plan the other way;
@@ -582,10 +590,10 @@ function addBuilding(Wl, roofsFlat, roofsSlate, chim, b, i, roofsLead = roofsFla
       for (const sS of [-A, A]) for (const sg of [-1, 1]) trimAlong(P(sS, sg * Bh, ey + 0.03), P(sS, 0, yTop + rise + 0.03), 0.2, 0.04, [ux * Math.sign(sS), uz * Math.sign(sS)]); }
     // chimney stacks at the ridge ends
     // (no chimney stacks: from the street they read as random square blocks along the roofs; Charlie, 23 Nov: 'get rid of them')
-  } else if (b.r === 'gable' && (hip = hipRoof(pos, Math.min(3.2, Math.max(1.2, ob.h1 * 0.45))))) {
+  } else if (b.r === 'gable' && (hip = (ROOF_RIDGE && hipRoofDeep(pos, ob)) || hipRoof(pos, Math.min(3.2, Math.max(1.2, ob.h1 * 0.45))))) {
     // irregular footprint with a pitched roof: hipped slopes up to an inset ridge platform (reads as slate roofs). The plan is
     // tidied first (doubled and in-line points out) and the slope narrowed if it has to be, so awkward footprints still get one
-    const d = hip.d, rise = d * 0.75, p = hip.pr; hip = hip.q;
+    const d = hip.d, rise = ROOF_RIDGE ? Math.min(d * 0.62, 4.2) : d * 0.75, p = hip.pr; hip = hip.q;
     for (let k = 0; k < p.length; k++) {
       const a = p[k], c = p[(k + 1) % p.length], qa = hip[k], qc = hip[(k + 1) % p.length];
       let t1 = [[a[0], yTop, a[1]], [c[0], yTop, c[1]], [qc[0], yTop + rise, qc[1]]], t2 = [[a[0], yTop, a[1]], [qc[0], yTop + rise, qc[1]], [qa[0], yTop + rise, qa[1]]];
@@ -740,7 +748,9 @@ gWet = S.b;`)
   // round the Print House the grey flat roofs become slate (Charlie, 18 Nov: "nothing's built like that with a really grey flat
   // roof"); sheds, canopies and the big works roofs stay flat
   if (opts.slateNear) { const [cx, cz, rr] = opts.slateNear; for (const b of W.bld) { if (b.r !== 'flat' || ['shed', 'canopy'].includes(b.s)) continue; let x = 0, z = 0; for (const q of b.p) { x += q[0]; z += q[1]; } x /= b.p.length; z /= b.p.length; if (Math.hypot(x - cx, z - cz) < rr) b.r = 'gable'; } }   // every size now, works included (the big flat ones read as empty, Charlie's video 6:20)
+  ROOF_RIDGE = !!opts.ridgeRoofs;
   W.bld.forEach((b, i) => addBuilding(Wl, roofsFlat, roofsSlate, chim, b, i, roofsLead));
+  ROOF_RIDGE = false;
   if (W.special.brewery) buildBrewery(M, W.special.brewery, Wl, roofsFlat, chim, group, W.special.brewery_bulk);
   const tm = townMaterial(M);
   const wm = new THREE.Mesh(Wl.geometry(), tm); wm.castShadow = true; wm.receiveShadow = true; wm.name = 'town_walls'; group.add(wm);
@@ -756,7 +766,7 @@ gWet = S.b;`)
     for (const [list, col, nm] of [[roofsLead.filter(x => !x.userData.ub), '#8a8c8f', 'town_roofLead'], [roofsLead.filter(x => x.userData.ub), '#5f6266', 'town_roofLeadUB']]) {
       if (!list.length) continue;
       const g = worldUV(mergeGeometries(list.map(x => x.index ? x.toNonIndexed() : x), false), 8);
-      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: feltTexture(), color: col, roughness: 0.93 })); m.receiveShadow = true; m.name = nm; group.add(m);
+      const m = new THREE.Mesh(opts.ridgeRoofs ? worldUV(g, 2.6) : g, opts.ridgeRoofs ? M.cSlate : new THREE.MeshStandardMaterial({ map: feltTexture(), color: col, roughness: 0.93 })); m.receiveShadow = true; m.name = nm; group.add(m);
     }
   }
   if (roofsSlate.length) {

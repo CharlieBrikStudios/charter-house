@@ -72,6 +72,38 @@ for w in ways:
     if t.get('name'): b['n'] = t['name']
     bld.append(b)
 bld.append({'p': SILK, 'h': 13.0, 'lv': 4, 'r': 'gable', 's': 'flats', 'id': 9200001, 'n': 'Silk Mill'})
+# ---- real heights from the EA LiDAR: last-return DSM minus DTM inside each footprint (eaves and ridge), and roof type
+if len(sys.argv) > 4:
+    from PIL import Image as _I, ImageDraw as _D
+    dsm = tifffile.imread(sys.argv[4]).astype(np.float32); raw = tifffile.imread(DTM).astype(np.float32)
+    ndsm = dsm - raw
+    def stats(P):
+        Es = [E0 + x for x, z in P]; Ns = [N0 - z for x, z in P]
+        c0, c1, r0, r1 = int(min(Es) - DTM_E0) - 1, int(max(Es) - DTM_E0) + 2, int(DTM_N1 - max(Ns)) - 1, int(DTM_N1 - min(Ns)) + 2
+        if c0 < 0 or r0 < 0 or c1 > ndsm.shape[1] or r1 > ndsm.shape[0]: return None
+        m = _I.new('L', (c1 - c0, r1 - r0), 0); _D.Draw(m).polygon([(E - DTM_E0 - c0, DTM_N1 - N - r0) for E, N in zip(Es, Ns)], fill=1)
+        m = np.array(m, bool)
+        from scipy.ndimage import binary_erosion
+        mi = binary_erosion(m, iterations=1)
+        if mi.sum() >= 6: m = mi
+        v = ndsm[r0:r1, c0:c1][m]
+        return v if v.size >= 4 else None
+    nchg = ndrop = 0; keep = []
+    for b in bld:
+        v = stats(b['p'])
+        if v is None: keep.append(b); continue
+        p20, p50, p95 = np.percentile(v, [20, 50, 95])
+        if p50 < 1.3 and p95 < 2.2: ndrop += 1; continue          # gone (demolished) or never there
+        A = abs(area(b['p'])); P = np.array(b['p']); C = P - P.mean(0); w, V = np.linalg.eigh(C.T @ C); q = C @ V; L = np.ptp(q[:, 1]); Wd = np.ptp(q[:, 0])
+        hw = max(1.5, min(L, Wd) / 2)
+        if p95 - p20 > 1.3 and b['s'] not in ('canopy',):
+            rise = min(hw * 0.78, 3.6); b['r'] = 'gable' if b['r'] == 'gable' or A < 1500 else b['r']
+            h = max(2.4, p95 - rise)
+        else:
+            b['r'] = 'flat'; h = max(2.4, float(np.percentile(v, 80)))
+        b['h'] = round(float(h), 1); b['lv'] = max(1, int(round(h / 3.0))); b['lidar'] = 1; nchg += 1; keep.append(b)
+    bld[:] = keep
+    print('lidar heights', nchg, 'dropped', ndrop)
 
 WIDTH = {'motorway': 11, 'trunk': 9.5, 'trunk_link': 7, 'primary': 9, 'primary_link': 7, 'secondary': 8, 'secondary_link': 6.5, 'tertiary': 7.5,
          'tertiary_link': 6, 'residential': 6.5, 'unclassified': 6, 'living_street': 5, 'service': 4, 'pedestrian': 4, 'footway': 2,

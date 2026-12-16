@@ -151,7 +151,13 @@ export function buildVH(M, opts = {}) {
   facade([VH_XS, VH_XT], [VH_XS, VH_WT], [-1, 0], wn, EAV, 'brick', -2.5);
   // the passage under the end block: brick sides and a soffit
   add('brick', box(VH_XS, 19.75, VH_L, 19.95, -0.5, 4.1)); add('brick', box(VH_XS, 22.55, VH_L, 22.75, -0.5, 4.1)); add('soffit', box(VH_XS, 19.9, VH_L, 22.6, 4.0, 4.15));
-  add('asphalt', box(VH_XS - 3, 19.9, VH_L + 0.4, 22.6, tg - 0.06, tg - 0.03));
+  { // the passage floor: setts laid from the Half Street pavement down to the yard, inside the arch only (it ran 3 m out over the
+    // lower yard as a floating slab; 16 Dec QA)
+    const ty = gl(VH_XS - 0.3, 21.2), s0 = VH_XS - 0.05, s1 = VH_L + 0.3, g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([s0, ty + 0.02, 19.9, s1, tg + 0.02, 19.9, s1, tg + 0.02, 22.6, s0, ty + 0.02, 19.9, s1, tg + 0.02, 22.6, s0, ty + 0.02, 22.6], 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute([s0, 19.9, s1, 19.9, s1, 22.6, s0, 19.9, s1, 22.6, s0, 22.6].map(v => v / 2), 2)); g.computeVertexNormals();
+    if (g.attributes.normal.getY(0) < 0) g.setAttribute('position', new THREE.Float32BufferAttribute([s0, ty + 0.02, 19.9, s1, tg + 0.02, 22.6, s1, tg + 0.02, 19.9, s0, ty + 0.02, 19.9, s0, ty + 0.02, 22.6, s1, tg + 0.02, 22.6], 3)), g.computeVertexNormals();
+    add('asphalt', g); }
   // the wing's west face (brick) and its courtyard face (white render, French doors with glass Juliets above the ground floor)
   const ww = [], wc = [];
   for (let f = 0; f < NF; f++) for (const s of [26.3, 28.6, 30.9]) ww.push(win(f, s, VH_WT - 0.5, VH_XS - s));
@@ -185,11 +191,11 @@ export function buildVH(M, opts = {}) {
   ring(OUT, EAV - 0.3, EAV - 0.05, 0.08, 'band');
   ring(OUT, EAV - 0.05, EAV + 0.14, 0.3, 'gutter');
   ring(OUT, -2.5, 0.15, 0.03, 'plinth');
-  const yE = EAV + 0.1, rise = 2.5;
+  const yE = EAV + 0.1, rise = 3.0; let RI = 5.55;   // the slopes run up to a ridge, not a wide flat grey top (Chaz, 16 Dec: roofs, not flat grey)
   {
     const grown = insetPoly(OUT.map(([s, t]) => [s, -t]).reverse(), -0.32);
     const base = grown.map(([s, mt]) => [s, -mt]).reverse();
-    const ridge = insetPoly(base.map(([s, t]) => [s, -t]).reverse(), 4.5);
+    let ridge = null; for (RI = 5.55; !ridge && RI > 3; RI -= 0.1) ridge = insetPoly(base.map(([s, t]) => [s, -t]).reverse(), RI); RI += 0.1;
     const top = ridge.map(([s, mt]) => [s, -mt]).reverse();
     top[0][0] = base[0][0]; top[7][0] = base[7][0];   // a gable against the Silk Mill, not a hip
     const tri = [];
@@ -198,7 +204,7 @@ export function buildVH(M, opts = {}) {
       if (i === 7) continue;   // the party-wall end is closed in brick below
       tri.push([a[0], yE, a[1]], [qc[0], yE + rise, qc[1]], [c[0], yE, c[1]], [a[0], yE, a[1]], [qa[0], yE + rise, qa[1]], [qc[0], yE + rise, qc[1]]);
     }
-    const shp = new THREE.Shape(top.map(([s, t]) => new THREE.Vector2(s, -t))); const fg = new THREE.ShapeGeometry(shp); fg.rotateX(-Math.PI / 2); fg.translate(0, yE + rise, 0); add('roofLead', fg);
+    const shp = new THREE.Shape(top.map(([s, t]) => new THREE.Vector2(s, -t))); const fg = new THREE.ShapeGeometry(shp); fg.rotateX(-Math.PI / 2); fg.translate(0, yE + rise, 0); add('slate', fg);
     const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(tri.flat(), 3));
     { const p = rg.attributes.position.array; for (let i = 0; i < p.length; i += 9) { const ux = p[i + 3] - p[i], uz = p[i + 5] - p[i + 2], vx = p[i + 6] - p[i], vz = p[i + 8] - p[i + 2]; const uy = p[i + 4] - p[i + 1], vy = p[i + 7] - p[i + 1]; const ny = uz * vx - ux * vz; if (ny < 0) for (let k = 0; k < 3; k++) { const t = p[i + 3 + k]; p[i + 3 + k] = p[i + 6 + k]; p[i + 6 + k] = t; } } }
     rg.computeVertexNormals();
@@ -212,7 +218,7 @@ export function buildVH(M, opts = {}) {
   for (const [s, t] of [[12.8, 5.6], [38.6, 2.9]]) { add('brick', box(s - 0.6, t - 0.42, s + 0.6, t + 0.42, yE + 1.0, yE + rise + 1.4)); add('sill', box(s - 0.7, t - 0.5, s + 0.7, t + 0.5, yE + rise + 1.4, yE + rise + 1.55)); add('pot', box(s - 0.3, t - 0.15, s + 0.3, t + 0.15, yE + rise + 1.55, yE + rise + 1.9)); }
   add('roof', box(20.6, 5.0, 21.6, 6.2, yE + rise - 0.1, yE + rise + 0.45));
   // PV panels on the courtyard slope of the main range (P700 rear elevation)
-  { const slope = Math.atan2(rise, 4.5 + 0.32), tm = (7.02 + 11.52) / 2, ym = yE + rise * (11.52 - tm) / 4.82;
+  { const slope = Math.atan2(rise, RI), tm = (11.52 - RI + 0.4 + 11.52) / 2, ym = yE + rise * (11.52 - tm) / RI;
     for (let s = 5.0; s < 19.5; s += 1.06) { const g = new THREE.BoxGeometry(1.02, 0.05, 3.4); g.rotateX(-slope); g.translate(s, ym + 0.08, tm); add('pv', g); } }
   // rainwater pipes
   for (const [s, t] of [[0.25, -0.12], [WHITE_S, -0.12], [17.8, -0.12], [VH_L + 0.12, 11.5], [VH_L + 0.12, VH_XT - 0.25]]) add('gutter', box(s - 0.05, t - 0.05, s + 0.05, t + 0.05, -0.3, EAV));
