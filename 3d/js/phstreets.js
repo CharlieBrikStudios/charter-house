@@ -61,12 +61,13 @@ export function buildPHStreets(M, roads, groundAt, { centre, radius = 85, keepOu
           const ex = Q[0] - P[0], ez = Q[2] - P[2]; if (ez * ox - ex * oz >= 0) si.push(b, b + 1, b + 2, b, b + 2, b + 3); else si.push(b, b + 2, b + 1, b, b + 3, b + 2); };
         const L = run.length - 1;
         for (let i = 0; i < L; i++) for (const c of [0, nc]) { const P = V(i, c), Q = V(i + 1, c), O = V(i, nc - c); face(P, Q, P[0] - O[0], P[2] - O[2]); }
-        for (const [i, i2] of [[0, 1], [L, L - 1]]) for (let c = 0; c < nc; c++) { const P = V(i, c), Q = V(i, c + 1), O = V(i2, c); face(P, Q, P[0] - O[0], P[2] - O[2]); }
+        // a run cut at a street's mouth (me) meets the corner's flags: no end face there
+        if (!me) for (const [i, i2] of [[0, 1], [L, L - 1]]) for (let c = 0; c < nc; c++) { const P = V(i, c), Q = V(i, c + 1), O = V(i2, c); face(P, Q, P[0] - O[0], P[2] - O[2]); }
         const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(sp.length / 3 * 2), 2)); sg.setIndex(si); sg.computeVertexNormals(); add(k, sg);
       }
       run = [];
     };
-    for (const p of S) { const x = p.x - p.tz * off, z = p.z + p.tx * off, ow = off - Math.sign(off) * w / 2; if (test && (blocked(x, z) || inBld(x, z) || (me && (onOther(x, z, me, 0.2) || onOther(p.x - p.tz * ow, p.z + p.tx * ow, me, 0.2))))) flush(); else run.push(p); }
+    for (const p of S) { const x = p.x - p.tz * off, z = p.z + p.tx * off, ow = off - Math.sign(off) * w / 2; if (test && (blocked(x, z) || inBld(x, z) || (me && (onOther(x, z, me, 1.0) || onOther(p.x - p.tz * ow, p.z + p.tx * ow, me, 1.0))))) flush(); else run.push(p); }
     flush();
   };
   const kerb = (S, off, side, me, pad = 0.1, force = false) => {   // a granite kerb: its face towards the road and a 0.15 m top
