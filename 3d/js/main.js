@@ -12,6 +12,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { UNITS, FLOORS, STATUS, SITE, INTERIORS, SUN, fmtGBP, sqm, FLOOR_H, IS_PH, START_AREA, IS_OSL, IS_UBL, IS_SPG, PLANF } from './site.js?v=1796680000';
 import { buildUBL } from './ublbuild.js?v=1796680000';
 import { buildUBLFitout } from './ublfit.js?v=1796680000';
+import { buildSPGFitout } from './spgfit.js?v=1796680000';
 import { UBL_LEVELS } from './ubl_data.js?v=1796680000';
 import { buildSPG } from './spgbuild.js?v=1796680000';
 import { SPG_LEVELS } from './spg_data.js?v=1796680000';
@@ -22,7 +23,7 @@ import { buildOSLFitout } from './oslfit.js?v=1796680000';
 import { makeMaterials, CUT, setAniso, tex } from './materials.js?v=1796680000';
 import { buildCharterHouse, buildFloorPlates } from './building.js?v=1796680000';
 import { buildContext, buildCourtyard, groundY, buildBreweryFront, buildCars, buildBrickWalls, buildParkingLots } from './context.js?v=1796680000';
-import { setTerrain, setMid, buildWorld, obb, groundAt, groundAtRaw, townUniforms, setGroundHole, insetPoly, wellingtonFar, WELL_FAR } from './world.js?v=1796680000';
+import { setTerrain, setMid, buildWorld, obb, groundAt, groundAtRaw, townUniforms, setGroundHole, addGroundHole, insetPoly, wellingtonFar, WELL_FAR } from './world.js?v=1796680000';
 import { buildFar, hazeUniforms } from './far.js?v=1796680000';
 import { buildRailway } from './railway.js?v=1796680000';
 import { buildExchange, EXCHANGE_IDS } from './exchange.js?v=1796680000';
@@ -241,7 +242,7 @@ function updateReflections() {
   const hide = [CH.group, ...(plates ? [...plates.plates, ...plates.walls] : [])];
   const was = hide.map(o => o.visible); hide.forEach(o => o.visible = false);
   const tagWas = unitTagGroup ? unitTagGroup.visible : null; if (unitTagGroup) unitTagGroup.visible = false;
-  if (IS_OSL) cubeCam.position.copy(CH.local(50, 7.5, 6)); else if (IS_PH) cubeCam.position.copy(CH.local(14, 7.5, -9)); else cubeCam.position.set(5.5, 7.5, 4.5);   // the reflections are of the building's own street
+  if (IS_OSL) cubeCam.position.copy(CH.local(50, 7.5, 6)); else if (IS_PH) cubeCam.position.copy(CH.local(14, 7.5, -9)); else if (IS_SPG) cubeCam.position.copy(CH.local(-8, 6, -6));   /* in St Petersgate, in front of the building (at the world origin the probe sat inside a roof and the glass showed gold swirls) */ else cubeCam.position.set(5.5, 7.5, 4.5);   // the reflections are of the building's own street
   cubeCam.update(renderer, scene);
   hide.forEach((o, i) => o.visible = was[i]); if (unitTagGroup) unitTagGroup.visible = tagWas;
   if (reflRT) reflRT.dispose();
@@ -326,10 +327,12 @@ async function build() {
     // as another Brik site. The neighbour to the south-west is a low building behind a two-storey St Petersgate frontage: the A931
     // elevations show its roof about 4.8 m above the pavement along 7 St Petersgate's long side, with the first-floor windows above it
     const i = W.bld.findIndex(b => b.id === 568384); if (i >= 0) W.bld.splice(i, 1);
-    { const nb = W.bld.find(b => b.id === 384625); if (nb) nb.h = 4.8; }
-    W.bld.push({ id: 9100701, p: [[-168.5, 141.5], [-167.5, 127.7], [-159.0, 128.75], [-160.0, 142.4]], h: 8.2, lv: 2, r: 'flat', s: 'shop', n: '' });
+    { const nb = W.bld.find(b => b.id === 384625); if (nb) { nb.h = 4.8; nb.keepFlat = true; } }
+    W.bld.push({ id: 9100701, p: [[-168.5, 141.5], [-167.5, 127.7], [-159.0, 128.75], [-160.0, 142.4]], h: 8.2, lv: 2, r: 'flat', s: 'shop', n: '', keepFlat: true });   // flat behind a parapet, as the context elevation A931_P_011
     const other = CH; other.group.getObjectByName('pick') && (other.group.getObjectByName('pick').visible = false);
     CH = buildSPG(M, { groundAt, forest, base: BASE }); CH.other = other; scene.add(CH.group);
+    // the ground comes out from under the building: on the LiDAR it rises towards the east end and came up through the ground floor
+    addGroundHole(CH.siteWorld);
     // St Petersgate in front: fresh tarmac, granite kerbs, flags, double yellows and lamp columns (the Print House street kit)
     try { const c0 = CH.local(-4, 0, -6); scene.add(buildPHStreets(M, RJT.roads, groundAt, { centre: [c0.x, c0.z], radius: 55, keepOut: [CH.siteWorld], blds: W.bld, lampHeads, names: /^St\. Petersgate$/, pave: true, yellows: true, through: /St\. Petersgate/ })); } catch (e) { console.warn('spg streets', e); }
     plates = { plates: [], walls: [] };
@@ -516,7 +519,7 @@ async function build() {
   scene.add(contextGroup);
   if (contextGroup.userData.cars && contextGroup.userData.cars.length) addCars(contextGroup.userData.cars);   // parked in the Churchgate car park
   worldGroup = buildWorld(W, M, BASE, forest, {
-    tex, ...(TOUR_WORLD ? { splat: 'tour/world_tour_splat.png' } : {}), white: [],   /* no painted fronts: the two by Market Place are brick (Charlie, 19 Nov video: "this building isn't white"), and the office by the Print House read as a white bit sticking out */ churchgate: CHURCHGATE, ...(IS_PH ? { slateNear: [-45, 215, 170] } : {}),
+    tex, ...(TOUR_WORLD ? { splat: 'tour/world_tour_splat.png' } : {}), white: [],   /* no painted fronts: the two by Market Place are brick (Charlie, 19 Nov video: "this building isn't white"), and the office by the Print House read as a white bit sticking out */ churchgate: CHURCHGATE, ...(IS_SPG ? { slateNear: [-160, 115, 190], fullHip: true, shopSkip: [6] } : {}),   // shopSkip: the painted OSM shop front on 7 St Petersgate's own front stood 1 m proud of its new one ...(IS_PH ? { slateNear: [-45, 215, 170] } : {}),
     exclude: [[-50, -44, 0.5, -11], [-1, -38, 32, -11], [-4, -2, 46, 36], [-66, -2, -8, 40], [-110, -3, -74, 13]],
     keepOut: [PLACES.churchKeep, (x, z) => Math.hypot(x + 156, z - 105) < 24,   // Underbank Lofts' garden is planted by the building itself
       (x, z) => {   // no stray trees inside The Print House plot or Seaton House
@@ -1679,7 +1682,7 @@ function buildUnitTags(f) {
     const veil = new THREE.Mesh(vg, new THREE.MeshBasicMaterial({ color: '#2b2723', transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })); veil.renderOrder = 8; veil.visible = false; unitTagGroup.add(veil);
     unitTags.push({ el, plot: u.plot, p: tp, mesh, edge, veil });
   }
-  if (PLANF) { unitTagGroup.position.copy(CH.group.position); unitTagGroup.quaternion.copy(CH.group.quaternion); if (!IS_SPG) try { unitTagGroup.add((IS_UBL ? buildUBLFitout : IS_OSL ? (a, b, c, d) => buildOSLFitout(a, b, c, d, CH.houseFloors) : buildPHFitout)(floorUnits(f), f, FH, phFurnMats ||= furnitureMaterials(BASE))); } catch (e) { console.warn('ph fit-out', e); } }
+  if (PLANF) { unitTagGroup.position.copy(CH.group.position); unitTagGroup.quaternion.copy(CH.group.quaternion); try { unitTagGroup.add((IS_SPG ? buildSPGFitout : IS_UBL ? buildUBLFitout : IS_OSL ? (a, b, c, d) => buildOSLFitout(a, b, c, d, CH.houseFloors) : buildPHFitout)(floorUnits(f), f, FH, phFurnMats ||= furnitureMaterials(BASE))); } catch (e) { console.warn('ph fit-out', e); } }
   else {   // the stair and lift core every front door is reached from
     const el = document.createElement('div'); el.className = 'tag core'; el.innerHTML = `<div class="b"><strong>⇅</strong><em>${f === 0 ? 'Entrance · stairs and lift' : 'Stairs and lift · walkway'}</em></div><div class="stem"></div><div class="pin"></div>`;
     $('#labels').appendChild(el); unitTags.push({ el, plot: -1, p: new THREE.Vector3(8.8, f * FH + 0.3, 8.7), mesh: null, edge: null, veil: null });
@@ -1694,7 +1697,7 @@ const LANDMARKS = IS_OSL ? [
   ['Syddall Street', [-4, 0.8, -26]], ['Oldham Street', [62, 0.8, -11]], ['Henry Street', [-12, 0.8, 4]], ['Church Street', [26, 0.8, 22]],
   ['Market Street', [106, 0.8, -52]], ["Residents' garden", [48, 2.5, -14]], ['Hyde Town Hall', [129, 14, -76]], ['Hyde Central station · 9 min walk', [-8, 3, -330]],
 ] : IS_SPG ? [
-  ['St Petersgate', [-178, 1, 124]], ['Underbank Lofts · Brik Studios', [-160, 16, 108]],
+  ['St Petersgate', [-178, 1, 124]],
 ] : IS_UBL ? [
   ['St Petersgate', [-183, 1, 114]], ['High Street', [-160, 1, 93.5]], ['Residents\u2019 garden', [-154.8, 2.2, 98.6]], ['Egerton Arms', [-187, 7, 99]],
   ['Garden courtyard', [-160, 0.3, 101.4]],
@@ -2274,7 +2277,17 @@ function updateLabels() {
     const op = vis ? Math.max(0, Math.min(1, 1.6 - camera.position.distanceTo(l.p) / range)) * (l.hidden ? (l.card && !S.area ? 0 : 0.55) : 1) : 0;
     l.el.style.opacity = op; l.el.style.pointerEvents = op > 0.2 ? '' : 'none';
     if (vis) l.el.style.transform = `translate(${lx}px, ${ly}px) translate(-50%, -50%)`;
+    l.sx = lx; l.sy = ly; l.op = op;
     if (l === cardL) { if (op > 0.05) positionCard(); else if (!cardPinned) hideCard(); }
+  }
+  // de-clutter the place names: where two would overlap on screen, the nearer one stays and the other fades out
+  // (Charlie, 16 Dec, on Venture House: labels stacked on top of each other; at 7 St Petersgate three sat in one pile)
+  { const shown = [];
+    for (const l of lmEls.filter(l => l.op > 0.05).sort((a, b) => camera.position.distanceToSquared(a.p) - camera.position.distanceToSquared(b.p))) {
+      const bw = l.el.offsetWidth || 120, bh = l.el.offsetHeight || 30;
+      if (shown.some(q => Math.abs(q.sx - l.sx) < (q.bw + bw) / 2 + 6 && Math.abs(q.sy - l.sy) < (q.bh + bh) / 2 + 4) && l !== cardL) { l.el.style.opacity = 0; l.el.style.pointerEvents = 'none'; continue; }
+      l.bw = bw; l.bh = bh; shown.push(l);
+    }
   }
   const panelOpen = !$('#panel').classList.contains('hide') && w > 760;
   for (const p of winPins) {
@@ -2302,7 +2315,7 @@ function updateLabels() {
       if (!hit) break; lift = t.sy - 30 - (hit.y - 32);
     }
     placed.push({ x: t.sx, y: t.sy - 30 - lift, w: bw });
-    if (t.sy - 44 - lift < (w <= 760 ? 210 : 70)) { t.el.style.display = 'none'; continue; }
+    if (t.sy - 44 - lift < (w <= 760 ? 210 : 70) || lift > 96) { t.el.style.display = 'none'; continue; }   // a tag lifted more than three rows up only stacked into a tower over the roofs (seen from far off)
     t.el.style.left = t.sx + 'px';
     t.el.firstChild.style.transform = `translateX(${Math.max(0, bw / 2 + 8 - t.sx) - Math.max(0, t.sx + bw / 2 + 8 - (panelOpen ? w - 410 : w))}px)`; t.el.style.top = t.sy + 'px';
     t.el.querySelector('.stem').style.height = (18 + lift) + 'px';
@@ -2520,7 +2533,20 @@ let PANO_INDEX = [];   // photoreal panoramas present in assets/pano (index.json
 const T = { spot: -1, prev: null, door: null };
 const INNER360 = ['courtyard', 'walkway', 'garden', 'garden2', 'walk1', 'walktop'];   // 360s inside the site keep the natural lens; street 360s open at 110 deg (Charlie, 16 Dec)
 function buildSpots() {
-  if (IS_OSL || IS_UBL || IS_SPG) { SPOTS = []; }
+  if (IS_SPG) {
+    // DRAFT street 360 points (16 Dec, planned for the photoreal renders): eye height on St Petersgate and the bridge, then raised
+    // points well back from the walls on every side, as the Print House and Charter House (Charlie, 16 Dec)
+    const L = (u, y, v) => CH.local(u, y, v), eye = (p) => { p.y = groundAt(p.x, p.z) + 1.65; return p; };
+    SPOTS = [
+      { id: 'front', name: 'St Petersgate', at: eye(L(-9.5, 0, -5.9)), look: L(3, 7, -5.9), note: 'Across St Petersgate from the front door: the Victorian front, with Underbank Lofts next door.' },
+      { id: 'bridge', name: 'St Petersgate Bridge', at: V3(-188.5, -4.95, 88), look: L(0, 7, -6), note: 'On the 1868 cast-iron bridge over Little Underbank, a minute from the front door.', glide: false },
+      { id: 'frontup', name: 'Above St Petersgate', at: L(-9, 12, 3), look: L(8, 6, -6), note: 'About 12 m up over St Petersgate: the front, Underbank Lofts and the street.', glide: false },
+      { id: 'yardup', name: 'The courtyard side, from above', at: L(30, 23, 19), look: L(18, 7, -3), note: 'About 23 m up over the yard behind Underbank Lofts: the courtyard side and the stair tower.', glide: false },
+      { id: 'swup', name: 'The long side, from above', at: L(19, 14, -26), look: L(19, 8, -11), note: 'About 14 m up over the low roofs to the south-west: the two rows of arched windows.', glide: false },
+      { id: 'eastup', name: 'The east end, from the air', at: L(54, 16, -8), look: L(36, 8, -7), note: 'About 16 m up beyond the gabled east end.', glide: false },
+      { id: 'spghigh', name: 'High above 7 St Petersgate', at: L(-32, 30, -38), look: L(18, 4, -6), note: 'About 30 m up: 7 St Petersgate, Underbank Lofts, the Underbanks and St Petersgate Bridge.', glide: false },
+    ];
+  } else if (IS_OSL || IS_UBL) { SPOTS = []; }
   else if (IS_PH) {
     const L = (u, y, v) => CH.local(u, y, v), F = FLOOR_H;
     SPOTS = [
@@ -2570,7 +2596,7 @@ function buildSpots() {
     if (p.spot) { const sp = SPOTS.find((q) => q.id === p.spot); if (sp) { sp.pano = `pano/${p.file}.jpg?v=${p.v || 1794803000}`; sp.hd = !!p.hd; sp.glide = false; sp.note = sp.note + ' Photoreal 360°: drag to look round.'; } continue; }   // a street spot with its own photoreal 360
     SPOTS.push({ id: 'pano-' + p.file, name: p.name, at: V3(...p.pos), look: V3(...p.look), pano: `pano/${p.file}.jpg?v=${p.v || 1794803000}`, hd: !!p.hd, glide: false, type: p.type, plot: p.plot, room: p.room || p.name, note: p.note || 'Photoreal 360°. Drag to look round.' });
   }
-  const LINKS = {"carpark": ["stjoseph", "drone", "phhigh", "fletchup"], "drone": ["carpark", "fletchup", "phhigh"], "phhigh": ["carpark", "drone", "fletchup", "wellup"], "fletchup": ["fletcher", "drone", "junction", "phhigh"], "wellup": ["wellington", "junction", "phhigh"], "cornerup": ["corner", "parkup", "chhigh", "harveyup"], "parkup": ["park", "cornerup", "chhigh", "reardrone"], "reardrone": ["parkup", "chhigh", "harveyup"], "harveyup": ["harvey", "cornerup", "reardrone", "chhigh"], "chhigh": ["cornerup", "parkup", "reardrone", "harveyup"], "junction": ["wellington", "fletcher", "wellup", "fletchup"], "wellington": ["junction", "wellup"], "garden": ["garden2", "walk1", "walktop"], "garden2": ["garden", "walk1"], "walk1": ["garden", "walktop"], "walktop": ["garden", "walk1"], "stjoseph": ["fletcher", "carpark"], "fletcher": ["stjoseph", "junction", "fletchup"], "roof": [], "corner": ["park", "arch", "harvey", "smg", "cornerup"], "park": ["corner", "arch", "parkup"], "arch": ["corner", "park", "parkup"], "harvey": ["smg", "corner", "brewery", "harveyup"], "brewery": ["harvey"], "smg": ["harvey", "corner"], "courtyard": ["walkway"], "walkway": ["courtyard"], "church": [], "market": []};   // the spots you can actually see from each spot (pins never show through walls)
+  const LINKS = IS_SPG ? {"front": ["frontup", "bridge", "spghigh"], "bridge": ["front", "frontup"], "frontup": ["front", "spghigh", "swup", "yardup"], "yardup": ["frontup", "eastup", "spghigh"], "swup": ["frontup", "eastup", "spghigh"], "eastup": ["yardup", "swup", "spghigh"], "spghigh": ["frontup", "yardup", "swup", "eastup"]} : {"carpark": ["stjoseph", "drone", "phhigh", "fletchup"], "drone": ["carpark", "fletchup", "phhigh"], "phhigh": ["carpark", "drone", "fletchup", "wellup"], "fletchup": ["fletcher", "drone", "junction", "phhigh"], "wellup": ["wellington", "junction", "phhigh"], "cornerup": ["corner", "parkup", "chhigh", "harveyup"], "parkup": ["park", "cornerup", "chhigh", "reardrone"], "reardrone": ["parkup", "chhigh", "harveyup"], "harveyup": ["harvey", "cornerup", "reardrone", "chhigh"], "chhigh": ["cornerup", "parkup", "reardrone", "harveyup"], "junction": ["wellington", "fletcher", "wellup", "fletchup"], "wellington": ["junction", "wellup"], "garden": ["garden2", "walk1", "walktop"], "garden2": ["garden", "walk1"], "walk1": ["garden", "walktop"], "walktop": ["garden", "walk1"], "stjoseph": ["fletcher", "carpark"], "fletcher": ["stjoseph", "junction", "fletchup"], "roof": [], "corner": ["park", "arch", "harvey", "smg", "cornerup"], "park": ["corner", "arch", "parkup"], "arch": ["corner", "park", "parkup"], "harvey": ["smg", "corner", "brewery", "harveyup"], "brewery": ["harvey"], "smg": ["harvey", "corner"], "courtyard": ["walkway"], "walkway": ["courtyard"], "church": [], "market": []};   // the spots you can actually see from each spot (pins never show through walls)
   for (const sp of SPOTS) sp.links = LINKS[sp.id] || [];
   mark360();
   spotPins = SPOTS.map((sp, i) => { const el = document.createElement('button'); el.className = 'spin'; el.style.opacity = 0; el.style.pointerEvents = 'none'; el.innerHTML = `<span>${sp.name}</span><i></i>`; el.onclick = () => goSpot(i, null, true); $('#labels').appendChild(el); return el; });

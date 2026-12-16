@@ -3,8 +3,8 @@
 // Terrain heights are estimates relative to Charter House's ground floor (61.77 m AOD).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CG_PAVE, HV_PAVE } from './data.js?v=1796680000';
-import { buildShopfronts } from './shopfronts.js?v=1796680000';
+import { CG_PAVE, HV_PAVE } from './data.js?v=1796690000';
+import { buildShopfronts, SHOPFRONTS } from './shopfronts.js?v=1796690000';
 
 // ------------------------------------------------------------------ terrain
 let TER = null, TH = null, TH_RAW = null;
@@ -366,6 +366,10 @@ export const townUniforms = { uLit: { value: 0 }, uTime: { value: 0 } };
 // a hole cut in the ground for a building whose garden and lower ground floor sit below the street (Underbank Lofts):
 // the polygon (world x, z), up to 32 points; uHoleN = 0 leaves the terrain whole
 export const holeUniforms = { uHoleN: { value: 0 }, uHoleP: { value: Array.from({ length: 32 }, () => new THREE.Vector2()) } };
+// a second hole beside the first (7 St Petersgate next to Underbank Lofts): the rings are joined through their first points, and the
+// joining edge, crossed twice, cancels out in the shader's even-odd test
+export function addGroundHole(poly) { const n0 = holeUniforms.uHoleN.value; if (!n0) return setGroundHole(poly); const cur = holeUniforms.uHoleP.value.slice(0, n0).map(v => [v.x, v.y]);
+  setGroundHole([...cur, cur[0], ...poly, poly[0]]); }
 export function setGroundHole(poly) { const n = Math.min(32, poly.length); holeUniforms.uHoleN.value = n; for (let i = 0; i < n; i++) holeUniforms.uHoleP.value[i].set(poly[i][0], poly[i][1]); }
 function townMaterial(M) {
   const m = new THREE.MeshStandardMaterial({ map: M.cBrickOld.map, normalMap: M.cBrickOld.normalMap, roughness: 0.9, metalness: 0, envMapIntensity: 0.8 });
@@ -465,6 +469,9 @@ float gWin = 0.0, gLit = 0.0, gFrame = 0.0;`)
 }
 
 // ------------------------------------------------------------------ buildings
+// 7 St Petersgate (Charlie, 16 Dec: "top of buildings should have rooves not be flat grey"): the hipped roofs run up to a ridge,
+// not to a wide flat felt platform, and what is left of the top is slate
+let FULL_HIP = false;
 const STYLE = { house: 0, flats: 1, shop: 2, office: 3, works: 4, shed: 5, canopy: 6, plain: 7 };
 const BRICKS = [[1.0, 1.0, 1.0], [0.86, 0.8, 0.78], [1.08, 0.98, 0.94], [0.78, 0.72, 0.7], [1.2, 1.06, 0.9], [0.95, 0.9, 0.9]];
 
@@ -582,10 +589,10 @@ function addBuilding(Wl, roofsFlat, roofsSlate, chim, b, i, roofsLead = roofsFla
       for (const sS of [-A, A]) for (const sg of [-1, 1]) trimAlong(P(sS, sg * Bh, ey + 0.03), P(sS, 0, yTop + rise + 0.03), 0.2, 0.04, [ux * Math.sign(sS), uz * Math.sign(sS)]); }
     // chimney stacks at the ridge ends
     // (no chimney stacks: from the street they read as random square blocks along the roofs; Charlie, 23 Nov: 'get rid of them')
-  } else if (b.r === 'gable' && (hip = hipRoof(pos, Math.min(3.2, Math.max(1.2, ob.h1 * 0.45))))) {
+  } else if (b.r === 'gable' && (hip = hipRoof(pos, FULL_HIP ? Math.max(1.2, ob.h1 * 0.93) : Math.min(3.2, Math.max(1.2, ob.h1 * 0.45))))) {
     // irregular footprint with a pitched roof: hipped slopes up to an inset ridge platform (reads as slate roofs). The plan is
     // tidied first (doubled and in-line points out) and the slope narrowed if it has to be, so awkward footprints still get one
-    const d = hip.d, rise = d * 0.75, p = hip.pr; hip = hip.q;
+    const d = hip.d, rise = FULL_HIP ? Math.min(3.6, d * 0.62) : d * 0.75, p = hip.pr; hip = hip.q;
     for (let k = 0; k < p.length; k++) {
       const a = p[k], c = p[(k + 1) % p.length], qa = hip[k], qc = hip[(k + 1) % p.length];
       let t1 = [[a[0], yTop, a[1]], [c[0], yTop, c[1]], [qc[0], yTop + rise, qc[1]]], t2 = [[a[0], yTop, a[1]], [qc[0], yTop + rise, qc[1]], [qa[0], yTop + rise, qa[1]]];
@@ -596,8 +603,10 @@ function addBuilding(Wl, roofsFlat, roofsSlate, chim, b, i, roofsLead = roofsFla
       }
     }
     const shape = new THREE.Shape(hip.map(q => new THREE.Vector2(q[0], -q[1])));
-    const g = new THREE.ShapeGeometry(shape); g.rotateX(-Math.PI / 2); g.translate(0, yTop + rise, 0); if (inUB) g.userData.ub = true; roofsLead.push(g);
-    if (inUB) for (let k = 0; k < hip.length; k++) { const a = hip[k], q = hip[(k + 1) % hip.length]; trimAlong([a[0], yTop + rise + 0.05, a[1]], [q[0], yTop + rise + 0.05, q[1]], 0.09, 0.12, null, 'roll'); }   // a lead roll round the flat top
+    const g = new THREE.ShapeGeometry(shape); g.rotateX(-Math.PI / 2); g.translate(0, yTop + rise, 0); if (inUB) g.userData.ub = true;
+    if (FULL_HIP) { const gn = g.index ? g.toNonIndexed() : g, P = gn.attributes.position; for (let k = 0; k < P.count; k += 3) { const t = [0, 1, 2].map(j => [P.getX(k + j), P.getY(k + j), P.getZ(k + j)]); const ny = (t[1][2] - t[0][2]) * (t[2][0] - t[0][0]) - (t[1][0] - t[0][0]) * (t[2][2] - t[0][2]); if (ny < 0) roofsSlate.push(t[0], t[2], t[1]); else roofsSlate.push(t[0], t[1], t[2]); } }
+    else roofsLead.push(g);
+    if (inUB && !FULL_HIP) for (let k = 0; k < hip.length; k++) { const a = hip[k], q = hip[(k + 1) % hip.length]; trimAlong([a[0], yTop + rise + 0.05, a[1]], [q[0], yTop + rise + 0.05, q[1]], 0.09, 0.12, null, 'roll'); }   // a lead roll round the flat top
     { let cx2 = 0, cz2 = 0; for (const q of p) { cx2 += q[0]; cz2 += q[1]; } cx2 /= p.length; cz2 /= p.length;   // fascia and gutter round the eaves
       for (let k = 0; k < p.length; k++) { const a = p[k], c = p[(k + 1) % p.length], dx = c[0] - a[0], dz = c[1] - a[1], L = Math.hypot(dx, dz) || 1; let nx = dz / L, nz = -dx / L;
         if ((a[0] + c[0]) / 2 * nx + (a[1] + c[1]) / 2 * nz - (cx2 * nx + cz2 * nz) < 0) { nx = -nx; nz = -nz; }
@@ -704,7 +713,7 @@ export function buildWorld(W, M, base, forest, opts = {}) {
         const tri = Y(b) + Y(d) <= Y(a) + Y(c) ? [a, b, d, b, c, d] : [a, b, c, a, c, d]; for (const q of tri) ix.setX(k++, q); }
       ix.needsUpdate = true; }
     g.computeVertexNormals();
-    const splat = tex(base + (opts.splat || 'world_splat.png?v=1796680000'), { srgb: false, wrap: false });
+    const splat = tex(base + (opts.splat || 'world_splat.png?v=1796690000'), { srgb: false, wrap: false });
     splat.flipY = true;
     const mat = new THREE.MeshStandardMaterial({ map: M.paving.map, normalMap: M.paving.normalMap, roughness: 0.92, color: '#e6e0d8' });
     mat.onBeforeCompile = (sh) => {
@@ -735,16 +744,17 @@ gWet = S.b;`)
     const mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = true; mesh.name = 'terrain'; group.add(mesh);
   }
   // ---- buildings
+  FULL_HIP = !!opts.fullHip;
   const Wl = new Wall(), roofsFlat = [], roofsSlate = [], roofsLead = [], chim = []; ROOF_TRIM = []; ROOF_GUT = []; ROOF_COPE = []; ROOF_ROLL = [];
   for (const id of (opts.white || [])) { const b = W.bld.find(q => q.id === id); if (b) b.white = true; }
   // round the Print House the grey flat roofs become slate (Charlie, 18 Nov: "nothing's built like that with a really grey flat
   // roof"); sheds, canopies and the big works roofs stay flat
-  if (opts.slateNear) { const [cx, cz, rr] = opts.slateNear; for (const b of W.bld) { if (b.r !== 'flat' || ['shed', 'canopy'].includes(b.s)) continue; let x = 0, z = 0; for (const q of b.p) { x += q[0]; z += q[1]; } x /= b.p.length; z /= b.p.length; if (Math.hypot(x - cx, z - cz) < rr) b.r = 'gable'; } }   // every size now, works included (the big flat ones read as empty, Charlie's video 6:20)
+  if (opts.slateNear) { const [cx, cz, rr] = opts.slateNear; for (const b of W.bld) { if (b.r !== 'flat' || b.keepFlat || ['shed', 'canopy'].includes(b.s)) continue; let x = 0, z = 0; for (const q of b.p) { x += q[0]; z += q[1]; } x /= b.p.length; z /= b.p.length; if (Math.hypot(x - cx, z - cz) < rr) b.r = 'gable'; } }   // every size now, works included (the big flat ones read as empty, Charlie's video 6:20)
   W.bld.forEach((b, i) => addBuilding(Wl, roofsFlat, roofsSlate, chim, b, i, roofsLead));
   if (W.special.brewery) buildBrewery(M, W.special.brewery, Wl, roofsFlat, chim, group, W.special.brewery_bulk);
   const tm = townMaterial(M);
   const wm = new THREE.Mesh(Wl.geometry(), tm); wm.castShadow = true; wm.receiveShadow = true; wm.name = 'town_walls'; group.add(wm);
-  try { group.add(buildShopfronts(groundAt)); } catch (e) { console.warn('shop fronts', e); }   // painted shop fronts on the old town's streets (18 Nov)
+  try { group.add(buildShopfronts(groundAt, opts.shopSkip ? SHOPFRONTS.filter((g, i) => !opts.shopSkip.includes(i)) : undefined)); } catch (e) { console.warn('shop fronts', e); }   // painted shop fronts on the old town's streets (18 Nov)
   const worldUV = (g, sc) => { const p = g.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i) / sc; uv[i * 2 + 1] = p.getZ(i) / sc; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g; };
   if (roofsFlat.length) {
     const g = worldUV(mergeGeometries(roofsFlat.map(x => { x = x.index ? x.toNonIndexed() : x; if (!x.attributes.color) x.setAttribute('color', new THREE.BufferAttribute(new Float32Array(x.attributes.position.count * 3).fill(0.75), 3)); return x; }), false), 8);
@@ -808,6 +818,15 @@ gWet = S.b;`)
       total = 0; for (let k = 0; k < pts.length - 1; k++) total += Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]);
       // the street it spans (Little Underbank) runs through the lowest ground under the deck
       let acc0 = 0, best = 1e9; for (let k = 0; k < pts.length - 1; k++) { const a = pts[k], b = pts[k + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let t = 0; t <= 1; t += 0.05) { const g = groundAt(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t); if (g < best) { best = g; lowAt = acc0 + L * t; } } acc0 += L; }
+      // ... but the gorge under the deck is low all along it, so the lowest point fell short of the street and the brick under the
+      // approaches filled the Underbank under the bridge (Charlie, 16 Dec: "there's no gap under the bridge... it's an arch bridge"):
+      // the open span is centred where Little Underbank's centre line (OSM) crosses the deck
+      { const LUB = [[-135, 50], [-160, 55], [-194, 60], [-194, 61], [-204, 64], [-215, 68], [-232, 75]];
+        const X = (p, q, r2, s2) => { const d = (q[0] - p[0]) * (s2[1] - r2[1]) - (q[1] - p[1]) * (s2[0] - r2[0]); if (Math.abs(d) < 1e-9) return null;
+          const t = ((r2[0] - p[0]) * (s2[1] - r2[1]) - (r2[1] - p[1]) * (s2[0] - r2[0])) / d, u = ((r2[0] - p[0]) * (q[1] - p[1]) - (r2[1] - p[1]) * (q[0] - p[0])) / d;
+          return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? t : null; };
+        let a0 = 0; outer: for (let k = 0; k < pts.length - 1; k++) { const L = Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]);
+          for (let m = 0; m < LUB.length - 1; m++) { const t = X(pts[k], pts[k + 1], LUB[m], LUB[m + 1]); if (t != null) { lowAt = a0 + L * t; break outer; } } a0 += L; } }
     }
     const segs = [], iron = [], gold = [], stone = [], foot = [];
     let acc = 0;

@@ -334,7 +334,7 @@ export function buildSPG(M, opts = {}) {
     stone: M.stone, sill: M.stone,
     frame: std({ color: '#ede9e1', roughness: 0.5 }), door: std({ color: '#1f2224', roughness: 0.4 }), fascia: std({ color: '#2b2e31', roughness: 0.5 }),
     glass: M.glass || new THREE.MeshPhysicalMaterial({ color: '#242c33', roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.5, clearcoat: 1, clippingPlanes: clip }),
-    slate: M.slate || M.cSlate, ridge: std({ color: '#3d4044', roughness: 0.7 }), roofLead: std({ color: '#7a8085', roughness: 0.55, metalness: 0.12 }),
+    slate: (() => { const m = (M.slate || M.cSlate).clone(); m.color.set('#8d939b'); m.envMapIntensity = 0.6; m.clippingPlanes = clip; return m; })(),   // darker than the shared slate: the shallow south slopes caught the full sun and read white ridge: std({ color: '#3d4044', roughness: 0.7 }), roofLead: std({ color: '#7a8085', roughness: 0.55, metalness: 0.12 }),
   };
   const meshes = {};
   for (const [k, list] of Object.entries(G)) {
