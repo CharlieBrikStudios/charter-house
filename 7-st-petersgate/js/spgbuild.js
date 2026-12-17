@@ -10,10 +10,10 @@
 // Heights in metres above the St Petersgate pavement at the front door.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { SPG_SITE, SPG_UNITS, SPG_LEVELS } from './spg_data.js?v=1796690000';
-import { roomBox } from './building.js?v=1796690000';
-import { roomMaterial } from './materials.js?v=1796690000';
-import { insetPoly } from './world.js?v=1796690000';
+import { SPG_SITE, SPG_UNITS, SPG_LEVELS } from './spg_data.js?v=1796700000';
+import { roomBox } from './building.js?v=1796700000';
+import { roomMaterial } from './materials.js?v=1796700000';
+import { insetPoly } from './world.js?v=1796700000';
 
 const NF = 3;
 const EAVES = 12.4, RIDGE = 14.4, RIDGE_R = 14.1, PARAPET = 13.5;

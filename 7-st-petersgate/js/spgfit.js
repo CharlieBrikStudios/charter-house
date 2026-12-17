@@ -6,11 +6,11 @@
 // Built in the model's plan frame (x = u, z = z south, y above the St Petersgate pavement), inside the model's transform.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CUT } from './materials.js?v=1796690000';
-import { plankTexture, tileTexture, finishUV, rugCreamTexture, rugLuxTexture } from './finishes.js?v=1796690000';
-import { Kit, sofa, armchair, bed, bedside, kitchen, diningTable, coffeeTable, rug, tubChair } from './furniture.js?v=1796690000';
-import { SPG_LEVELS } from './spg_data.js?v=1796690000';
-import { SPG_PLAN } from './spg_plan.js?v=1796690000';
+import { CUT } from './materials.js?v=1796700000';
+import { plankTexture, tileTexture, finishUV, rugCreamTexture, rugLuxTexture } from './finishes.js?v=1796700000';
+import { Kit, sofa, armchair, bed, bedside, kitchen, diningTable, coffeeTable, rug, tubChair } from './furniture.js?v=1796700000';
+import { SPG_LEVELS } from './spg_data.js?v=1796700000';
+import { SPG_PLAN } from './spg_plan.js?v=1796700000';
 
 let MATS = null;
 function herringbone(rgb) {   // dark walnut herringbone, as the Charter House bedrooms: 85 x 510 mm blocks

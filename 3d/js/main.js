@@ -328,6 +328,10 @@ async function build() {
     // elevations show its roof about 4.8 m above the pavement along 7 St Petersgate's long side, with the first-floor windows above it
     const i = W.bld.findIndex(b => b.id === 568384); if (i >= 0) W.bld.splice(i, 1);
     { const nb = W.bld.find(b => b.id === 384625); if (nb) { nb.h = 4.8; nb.keepFlat = true; } }
+    // EA LiDAR (1 m DSM first return minus DTM, fetched 17 Dec 2026 through Chrome; registered as the 13-15 Great Underbank thread found:
+    // E = 389833 + 0.814x - 0.581z, N = 390415.5 - 0.581x - 0.814z, which puts 7 St Petersgate's own roof at 13.5 m, as drawn).
+    // Walls to the 95th-percentile roof level less the roof's rise (median for flat roofs), not below 4.5 m. 384625 keeps the A931 height.
+    for (const [id, h] of [[384656, 10.5], [568381, 7.5], [832809, 5.4], [832810, 4.5], [832815, 4.9], [832821, 6.5], [202772, 5.8], [202773, 5.9], [202774, 7.0], [202775, 8.5], [202776, 7.6], [202777, 8.1]]) { const nb = W.bld.find(b => b.id === id); if (nb) nb.h = h; }
     W.bld.push({ id: 9100701, p: [[-168.5, 141.5], [-167.5, 127.7], [-159.0, 128.75], [-160.0, 142.4]], h: 8.2, lv: 2, r: 'flat', s: 'shop', n: '', keepFlat: true });   // flat behind a parapet, as the context elevation A931_P_011
     const other = CH; other.group.getObjectByName('pick') && (other.group.getObjectByName('pick').visible = false);
     CH = buildSPG(M, { groundAt, forest, base: BASE }); CH.other = other; scene.add(CH.group);
