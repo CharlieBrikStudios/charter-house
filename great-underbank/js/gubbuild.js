@@ -163,7 +163,7 @@ export function buildGUB(M, opts = {}) {
     W2.forEach(([a, b], k) => { const u = unitAt(2); sash(F, a, b, 6.47, 8.03, { head: 'gauged', plot: u.plot, floor: 2, id: 'F2' + k, n, fy: GUB_LEVELS[2] }); });
     // the modillion eaves cornice: a painted bed mould, white modillion blocks, a black-painted gutter on top
     F.piece(-0.03, W + 0.03, EAVES - 0.42, EAVES - 0.3, -0.01, 0.1, 'cornice');
-    for (let s = 0.12; s < W - 0.1; s += 0.28) F.piece(s, s + 0.11, EAVES - 0.3, EAVES - 0.17, -0.01, 0.2, 'frame');
+    for (let s = 0.12; s < W - 0.1; s += 0.28) F.piece(s, s + 0.11, EAVES - 0.3, EAVES - 0.17, -0.01, 0.2, 'modillion');
     F.piece(-0.05, W + 0.05, EAVES - 0.17, EAVES - 0.02, -0.01, 0.3, 'cornice');
     F.piece(-0.05, W + 0.05, EAVES - 0.02, EAVES + 0.1, 0.18, 0.34, 'gutter');
     // the rainwater pipe at the south end (black cast iron)
@@ -240,7 +240,7 @@ export function buildGUB(M, opts = {}) {
     brick: (() => { const m = (M.brick || M.cBrick).clone(); m.color = m.color.clone().multiply(new THREE.Color(0.72, 0.53, 0.5)); m.clippingPlanes = clip; return m; })(),   // a deeper red-brown than Charter House's, as the photos (lean red, never orange)
     gauged: (() => { const m = (M.brick2 || M.brick).clone(); m.color = new THREE.Color(1.22, 0.9, 0.78); m.clippingPlanes = clip; return m; })(),
     stone: M.stone, sill: std({ color: '#efece6', roughness: 0.6 }), step: std({ color: '#86847f', roughness: 0.85 }), reveal: std({ color: '#ece8e1', roughness: 0.9 }),
-    frame: std({ color: '#f1eee8', roughness: 0.5 }), door: std({ color: '#2d3b33', roughness: 0.45 }), gate: std({ color: '#26302b', roughness: 0.6 }),
+    frame: std({ color: '#6b7148', roughness: 0.5 }), modillion: std({ color: '#f1eee8', roughness: 0.5 }), door: std({ color: '#2d3b33', roughness: 0.45 }), gate: std({ color: '#26302b', roughness: 0.6 }),
     shop: std({ color: '#2f4a3d', roughness: 0.42 }), shopPanel: std({ color: '#294236', roughness: 0.45 }), brass: std({ color: '#b08d57', roughness: 0.3, metalness: 0.9 }),
     cornice: std({ color: '#2a2b2d', roughness: 0.55 }), gutter: std({ color: '#1c1d1f', roughness: 0.4, metalness: 0.3 }),
     glass: M.glass || new THREE.MeshPhysicalMaterial({ color: '#242c33', roughness: 0.05, metalness: 0.1, envMapIntensity: 1.3, transparent: true, opacity: 0.5, clearcoat: 1, clippingPlanes: clip }),
