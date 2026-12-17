@@ -12,6 +12,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { UNITS, FLOORS, STATUS, SITE, INTERIORS, SUN, fmtGBP, sqm, FLOOR_H, IS_PH, START_AREA, IS_OSL, IS_UBL, IS_TVD, PLANF } from './site.js?v=1796680000';
 import { buildTVD } from './tvdbuild.js?v=1796680000';
 import { TVD_LEVELS } from './tvd_data.js?v=1796680000';
+import { TVD_HEIGHTS } from './tvd_heights.js?v=1796680000';
 import { buildUBL } from './ublbuild.js?v=1796680000';
 import { buildUBLFitout } from './ublfit.js?v=1796680000';
 import { UBL_LEVELS } from './ubl_data.js?v=1796680000';
@@ -325,6 +326,8 @@ async function build() {
   if (IS_TVD) {
     // Tiviot Dale is the building on sale: the Beds & Sofa Centre on its corner comes out of the town, Charter House stays as another Brik site
     const i = W.bld.findIndex(b => b.id === 693072); if (i >= 0) W.bld.splice(i, 1);
+    // neighbour heights from the EA LiDAR (OSM only had defaults of 9.4 / 6.3 m; Charlie, 17 Dec: "try the lidar again")
+    for (const b of W.bld) if (TVD_HEIGHTS[b.id] != null) { b.h = TVD_HEIGHTS[b.id]; b.brick = true; }   // brick, not random white render (the CGI shows brick all round)
     const other = CH; other.group.getObjectByName('pick') && (other.group.getObjectByName('pick').visible = false);
     CH = buildTVD(M, { groundAt, forest, base: BASE }); CH.other = other; scene.add(CH.group);
     setGroundHole(CH.siteWorld);
@@ -2265,7 +2268,9 @@ function updateLabels() {
   const showLM = (S.mode === 'explore' && !flight) || S.mode === 'view' || (S.mode === 'tour' && !panoOn);
   // sales cards only from the overview distance: up close (street, garden) they would float through the buildings
   const cardsOK = S.area || S.mode === 'view' || (camera.position.distanceTo(controls.target) > 30 && camera.position.y - SY() > 12);
-  if (!occluders) { occluders = []; CH.group.traverse(o => { if (o.isMesh && /brick|slate/.test(o.name) && !/brickLow/.test(o.name)) occluders.push(o); }); if (contextGroup) contextGroup.traverse(o => { if (o.isMesh && /ctx_(cBrick|cSlate|shed)/.test(o.name)) occluders.push(o); }); }
+  if (!occluders) { occluders = []; CH.group.traverse(o => { if (o.isMesh && /brick|slate/.test(o.name) && !/brickLow/.test(o.name)) occluders.push(o); }); if (contextGroup) contextGroup.traverse(o => { if (o.isMesh && /ctx_(cBrick|cSlate|shed)/.test(o.name)) occluders.push(o); });
+    // Tiviot Dale: the street names hide behind the town too (from the air they sat on the roofs in front; 17 Dec QA)
+    if (IS_TVD && worldGroup) worldGroup.traverse(o => { if (o.isMesh && /^town_(walls|roofs|roofSlate|roofLead)$/.test(o.name)) occluders.push(o); }); }
   if (performance.now() - occT > 350) {
     occT = performance.now();
     for (const l of lmEls) {
@@ -2529,6 +2534,9 @@ const eyeAt = (x, z, h = 1.65) => V3(x, groundAt(x, z) + h, z);
 let SPOTS = [], spotPins = [], clayForTour = false;
 let PANO_INDEX = [];   // photoreal panoramas present in assets/pano (index.json, written when they are rendered)
 const T = { spot: -1, prev: null, door: null };
+// 17 Dec: checked against the LiDAR heights and the town footprints: the old corner spots stood inside the buildings across the
+// junction, and the Percy Street drone spot inside Barclays' roof. Moved to open ground or above the roofs; each one checked by
+// two-sided rays to both fronts and the corner
 const INNER360 = ['courtyard', 'walkway', 'garden', 'garden2', 'walk1', 'walktop', 'tentrance'];   // 360s inside the site keep the natural lens; street 360s open at 110 deg (Charlie, 16 Dec)
 function buildSpots() {
   if (IS_TVD) {
@@ -2536,13 +2544,13 @@ function buildSpots() {
     // House and Charter House, 16 Dec), for the 3D tour and the 8K street 360s. CH.local(u, y, v): u along Tiviot Dale (south), v into the site
     const L = (u, y, v) => CH.local(u, y, v), E = (u, v) => { const p = CH.local(u, 0, v); p.y = groundAt(p.x, p.z) + 1.65; return p; };
     SPOTS = [
-      { id: 'tcorner', name: 'The corner', at: E(42, -19), look: L(17, 8, 4), note: 'Across the junction from the rounded brick corner of Tiviot Dale and Percy Street: the view in the CGI.' },
+      { id: 'tcorner', name: 'The corner', at: E(20, -16), look: L(18, 7, 1), note: 'Up the street from the junction, looking back at the rounded brick corner of Tiviot Dale and Percy Street.' },
       { id: 'tiviot', name: 'Tiviot Dale', at: E(-12, -5.7), look: L(12, 7, 0), note: 'Up Tiviot Dale to the corner: the residents’ entrance and the five tall arches.' },
       { id: 'tentrance', name: 'The entrance', at: E(1.5, -8.5), look: L(1.5, 2, 0), note: 'The residents’ entrance at the north end of Tiviot Dale.' },
       { id: 'percy', name: 'Percy Street', at: E(16.5, 27.6), look: L(18, 8, 2), note: 'Down Percy Street to the corner, past the shop arches.' },
-      { id: 'tcornerup', name: 'The corner, from above', at: L(40, 10, -20), look: L(16, 6, 4), note: 'About 10 m up across the junction: both street fronts and the rounded corner.', glide: false },
-      { id: 'tiviotup', name: 'Above Tiviot Dale', at: L(6, 12, -17), look: L(8, 7, 3), note: 'About 12 m up across Tiviot Dale: the whole Tiviot Dale front.', glide: false },
-      { id: 'percyup', name: 'Above Percy Street', at: L(36, 14, 15), look: L(15, 7, 10), note: 'About 12 m up across Percy Street: the whole Percy Street front.', glide: false },
+      { id: 'tcornerup', name: 'The corner, from above', at: L(24, 10.6, -12), look: L(16, 6, 4), note: 'About 12 m up over the junction: both street fronts and the rounded corner.', glide: false },
+      { id: 'tiviotup', name: 'Above Tiviot Dale', at: L(6, 15.1, -17), look: L(8, 7, 3), note: 'About 16 m up across Tiviot Dale, over the roofs opposite: the whole Tiviot Dale front.', glide: false },
+      { id: 'percyup', name: 'Above Percy Street', at: L(32, 12.5, 2), look: L(15, 7, 10), note: 'About 14 m up off the end of Percy Street: the whole Percy Street front.', glide: false },
       { id: 'northup', name: 'The back, from the air', at: L(-12, 14, 18), look: L(7, 7, 11), note: 'About 14 m up behind the building: the north and east walls and the sedum roof.', glide: false },
       { id: 'tvdhigh', name: 'High above Tiviot Dale', at: L(46, 30, -30), look: L(10, 4, 10), note: 'About 30 m up: Tiviot Dale, the Mersey, Merseyway and the town round them.', glide: false },
     ];

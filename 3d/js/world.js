@@ -514,7 +514,7 @@ function addBuilding(Wl, roofsFlat, roofsSlate, chim, b, i, roofsLead = roofsFla
   const st = STYLE[b.s] ?? 3;
   const sd = hash(b.id + 0.37);
   const oldTown = (c[0] < -60 && c[0] > -280 && c[1] > -80 && c[1] < 160) || Math.hypot(c[0] + 52, c[1] - 204) < 170;   // and round the Print House (Victorian brick, 18 Nov)   // brick, not random white render, round Market Place and the Underbanks (Charlie, 18 Nov)
-  const tint = b.white || (!oldTown && (st === 2 || st === 3) && hash(b.id * 3.3) < 0.18) ? [2, 2, 2] : st === 5 ? [0.55, 0.6, 0.6] : BRICKS[Math.floor(hash(b.id * 1.7) * BRICKS.length)];
+  const tint = b.white || (!oldTown && !b.brick && (st === 2 || st === 3) && hash(b.id * 3.3) < 0.18) ? [2, 2, 2] : st === 5 ? [0.55, 0.6, 0.6] : BRICKS[Math.floor(hash(b.id * 1.7) * BRICKS.length)];
   // per-building corrections from Charlie and the drone footage (OSM heights are rough)
   //  12: the building between St Mary's Gate and the brewery is one storey with its roof as the second (Charlie, 18 Nov)
   //      its windows are set from the highest ground round it, so the yard by its gable end no longer runs over their bottoms
@@ -555,7 +555,9 @@ function addBuilding(Wl, roofsFlat, roofsSlate, chim, b, i, roofsLead = roofsFla
       up(e1, r1, r2); up(e1, r2, e2); up(e3, r2, r1); up(e3, r1, e4);
       for (const s0 of [-oh0, oh0]) out(P(s0, tc - hw, yTop), P(s0, tc, yTop + rise), P(s0, tc + hw, yTop));   // the gable ends
     }
-  } else if (b.r === 'gable' && rect > 0.85 && ob.h1 < 9 && !(p.length >= 6 && rect < 0.975 && c[0] > -260 && c[0] < -100 && c[1] > 40 && c[1] < 180)) {
+  } else if (b.r === 'gable' && rect > 0.85 && ob.h1 < 9 && !(p.length >= 6 && rect < 0.975 && c[0] > -260 && c[0] < -100 && c[1] > 40 && c[1] < 180) && !(b.brick && p.length >= 5 && rect < 0.975)) {
+    // (b.brick: the LiDAR-checked neighbours round Tiviot Dale; a chamfered or L-shaped one is hipped round its own outline too,
+    // as the plain gable over its bounding box left the roof's black underside open over the cut corner; 17 Dec draft 360s)
     // (round the Underbanks a footprint with a curved or angled side is hipped round its own outline below: the plain gable over
     // its bounding box hung out over the street past the curve, e.g. Borough Chambers on the St Petersgate corner; Charlie, 30 Nov)
     const [ux, uz] = ob.u, vx = -uz, vz = ux, o = 0.28;
