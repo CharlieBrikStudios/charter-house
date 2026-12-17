@@ -8,9 +8,9 @@
 // Heights in metres above the ground floor (+45.83 m AOD).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GUB_SITE, GUB_UNITS, GUB_LEVELS } from './gub_data.js?v=1796730000';
-import { roomBox } from './building.js?v=1796730000';
-import { roomMaterial } from './materials.js?v=1796730000';
+import { GUB_SITE, GUB_UNITS, GUB_LEVELS } from './gub_data.js?v=1796680000';
+import { roomBox } from './building.js?v=1796680000';
+import { roomMaterial } from './materials.js?v=1796680000';
 
 const NF = 3;
 const W = 8.0;                 // street front, party wall to party wall
@@ -90,11 +90,12 @@ export function buildGUB(M, opts = {}) {
     F.piece(a, b, y1 - 0.002, y1 + 0.002, -0.4, 0, 'reveal');
     F.piece(a, a + fr, y0, y1, dIn - 0.07, dIn + 0.02, 'frame'); F.piece(b - fr, b, y0, y1, dIn - 0.07, dIn + 0.02, 'frame');
     F.piece(a, b, y0, y0 + fr + 0.03, dIn - 0.07, dIn + 0.02, 'frame'); F.piece(a, b, y1 - fr, y1, dIn - 0.07, dIn + 0.02, 'frame');
-    const mid = (y0 + y1) / 2;
+    const mid = opt.casement ? y1 - (y1 - y0) * 0.3 : (y0 + y1) / 2;   // casement: a transom over two side-hung leaves
     F.piece(a, b, mid - 0.03, mid + 0.03, dIn - 0.09, dIn + 0.02, 'frame');
+    if (opt.casement) F.piece((a + b) / 2 - 0.035, (a + b) / 2 + 0.035, y0, mid, dIn - 0.09, dIn + 0.02, 'frame');
     const cols = opt.cols || 3, rows = opt.rows || 2;
     for (let k = 1; k < cols; k++) { const s = a + w * k / cols; F.piece(s - 0.014, s + 0.014, y0, y1, dIn - 0.055, dIn + 0.0, 'frame'); }
-    for (const [ya, yb] of [[y0, mid], [mid, y1]]) for (let k = 1; k < rows; k++) { const y = ya + (yb - ya) * k / rows; F.piece(a, b, y - 0.014, y + 0.014, dIn - 0.055, dIn + 0.0, 'frame'); }
+    for (const [ya, yb] of (opt.casement ? [[y0, mid]] : [[y0, mid], [mid, y1]])) for (let k = 1; k < rows; k++) { const y = ya + (yb - ya) * k / rows; F.piece(a, b, y - 0.014, y + 0.014, dIn - 0.055, dIn + 0.0, 'frame'); }
     F.piece(a + 0.02, b - 0.02, y0 + 0.02, y1 - 0.02, dIn - 0.045, dIn - 0.035, 'glass');
     F.piece(a - 0.06, b + 0.06, y0 - 0.11, y0, -0.03, 0.07, 'sill');
     if (opt.head === 'gauged') F.piece(a - 0.1, b + 0.1, y1, y1 + 0.3, -0.01, 0.015, 'gauged');
@@ -175,14 +176,14 @@ export function buildGUB(M, opts = {}) {
     const R1 = [[5.0, 5.9], [6.6, 7.5]], R2 = [[6.1, 7.0]];
     const holes = [...R1.map(([a, b]) => ({ a, b, y0: 4.0, y1: 5.6 })), ...R2.map(([a, b]) => ({ a, b, y0: 6.6, y1: 8.0 })), ...[1, 2].map(f => ({ a: 2.45, b: 3.3, y0: GUB_LEVELS[f] + 0.02, y1: GUB_LEVELS[f] + 2.07 }))];   // doors from the lobbies into the second bedrooms in the outrigger (plans L(-2)002)
     const F = wall([0, D], [W, D], n, holes, EAVES);
-    R1.forEach(([a, b], k) => sash(F, a, b, 4.0, 5.6, { plot: unitAt(1).plot, floor: 1, id: 'R1' + k, n, fy: GUB_LEVELS[1], cols: 2, rows: 2 }));
-    R2.forEach(([a, b], k) => sash(F, a, b, 6.6, 8.0, { plot: unitAt(2).plot, floor: 2, id: 'R2' + k, n, fy: GUB_LEVELS[2], cols: 2, rows: 2 }));
+    R1.forEach(([a, b], k) => sash(F, a, b, 4.0, 5.6, { plot: unitAt(1).plot, floor: 1, id: 'R1' + k, n, fy: GUB_LEVELS[1], cols: 2, rows: 2, casement: true }));
+    R2.forEach(([a, b], k) => sash(F, a, b, 6.6, 8.0, { plot: unitAt(2).plot, floor: 2, id: 'R2' + k, n, fy: GUB_LEVELS[2], cols: 2, rows: 2, casement: true }));
     F.piece(-0.05, W + 0.05, EAVES - 0.02, EAVES + 0.1, 0.0, 0.18, 'gutter');
     // outrigger: north side over the flat roof (windows to 15A's and 15B's second bedrooms), rear to the rock face, its gable
     const og = [[0, OUT.eaves], [(OUT.v1 - OUT.v0) / 2, OUT.ridge], [OUT.v1 - OUT.v0, OUT.eaves]];
     const Fs = wall([OUT.u1, OUT.v0], [OUT.u1, OUT.v1], [1, 0], [{ a: 2.0, b: 2.9, y0: 4.0, y1: 5.5 }, { a: 2.0, b: 2.9, y0: 6.5, y1: 7.7 }], og);
-    sash(Fs, 2.0, 2.9, 4.0, 5.5, { plot: unitAt(1).plot, floor: 1, id: 'O1', n: [1, 0], fy: GUB_LEVELS[1], cols: 2, rows: 2 });
-    sash(Fs, 2.0, 2.9, 6.5, 7.7, { plot: unitAt(2).plot, floor: 2, id: 'O2', n: [1, 0], fy: GUB_LEVELS[2], cols: 2, rows: 2 });
+    sash(Fs, 2.0, 2.9, 4.0, 5.5, { plot: unitAt(1).plot, floor: 1, id: 'O1', n: [1, 0], fy: GUB_LEVELS[1], cols: 2, rows: 2, casement: true });
+    sash(Fs, 2.0, 2.9, 6.5, 7.7, { plot: unitAt(2).plot, floor: 2, id: 'O2', n: [1, 0], fy: GUB_LEVELS[2], cols: 2, rows: 2, casement: true });
     wall([OUT.u1, OUT.v1], [OUT.u0, OUT.v1], [0, 1], [], OUT.eaves);
     // the party walls: full height, up the gable to the ridge (no gaps at the top of the walls)
     const gab = [[0, EAVES], [D / 2, RIDGE], [D, EAVES]];

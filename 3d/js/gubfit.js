@@ -20,7 +20,7 @@ function mats() {
     charcoal: m('#2b2d31', 0.48), quartz: m('#ece9e4', 0.18), splash: tx(stoneTexture({ base: '#86827c', w: 0.6, h: 0.3, veins: true }), 0.3), led: new THREE.MeshBasicMaterial({ color: '#ffe6c2', clippingPlanes: [CUT], toneMapped: false }),
     black: m('#141518', 0.38, 0.5), brass: m('#c39a55', 0.28, 1), travertine: tx(stoneTexture({ base: '#dccfbb' }), 0.6), leather: m('#5a3f2c', 0.55), glassT: new THREE.MeshPhysicalMaterial({ color: '#d4e4e2', roughness: 0.04, transparent: true, opacity: 0.3, clippingPlanes: [CUT] }),
     boucle: m('#ece6db', 1), velvetG: new THREE.MeshPhysicalMaterial({ color: '#4f5c3c', roughness: 0.8, sheen: 1, sheenColor: new THREE.Color('#b7c49a'), sheenRoughness: 0.45, clippingPlanes: [CUT], side: THREE.DoubleSide }),
-    walnut: m('#5d3d26', 0.42), oakW: m('#b88a5c', 0.5), grey: m('#a7a39c', 0.9), linen: m('#ece7df', 0.95), ceramic: m('#ffffff', 0.08), chrome: m('#cfd2d5', 0.22, 1), mirror: m('#e6eaec', 0.04, 1),
+    walnut: m('#5d3d26', 0.42), sage: m('#9a9f68', 0.55), joist: m('#8a6848', 0.7), boards: m('#9a7b5e', 0.8), oakW: m('#b88a5c', 0.5), grey: m('#a7a39c', 0.9), linen: m('#ece7df', 0.95), ceramic: m('#ffffff', 0.08), chrome: m('#cfd2d5', 0.22, 1), mirror: m('#e6eaec', 0.04, 1),
     bw0: tx(new THREE.TextureLoader().load('assets/tex/bw_photo_0.jpg', (t) => { t.colorSpace = THREE.SRGBColorSpace; }), 0.6), bw1: tx(new THREE.TextureLoader().load('assets/tex/bw_photo_1.jpg', (t) => { t.colorSpace = THREE.SRGBColorSpace; }), 0.6), bw2: tx(new THREE.TextureLoader().load('assets/tex/bw_photo_2.jpg', (t) => { t.colorSpace = THREE.SRGBColorSpace; }), 0.6),
     trim: m('#2b2d31', 0.45), plaster: m('#f3f0eb', 0.95), sky: new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#dfeaf5', emissiveIntensity: 1, roughness: 1, metalness: 0, envMapIntensity: 0, clippingPlanes: [CUT], side: THREE.DoubleSide }),   // the sky in each Velux, lit by itself; a standard (not basic) material so the 360 export keeps it rugP: tx(rugTexture({ base: '#cdc3b4', band: '#cdc3b4', line: '#cdc3b4' }), 1), rugW: tx(rugTexture({ base: '#c4b8a6', band: '#a59886', line: '#6b5f52' }), 1), rugD: tx(rugTexture({ base: '#5f574e', band: '#7b7064', line: '#d8ccb6' }), 1),
   };
@@ -66,15 +66,15 @@ export function buildGUBFitout(units, F, FH, FM) {
     }
   };
   // kitchen run: charcoal handleless base and wall units, quartz worktop, stone splashback, LED strip; faces (fx, fz)
-  const kitchenRun = (u, y, v, len, fx, fz, wallTop = 2.25) => {
+  const kitchenRun = (u, y, v, len, fx, fz, wallTop = 2.25, cab = 'charcoal') => {
     const ang = Math.atan2(fx, fz), K2 = (k, g, x, yy, z) => { g.translate(x, yy, z); g.rotateY(ang); g.translate(u, y, v); add(k, g); };
     K2('skirt', rb(len, 0.1, 0.5, 0.005), 0, 0.05, -0.05);
-    K2('charcoal', rb(len, 0.76, 0.58, 0.006), 0, 0.48, 0);
+    K2(cab, rb(len, 0.76, 0.58, 0.006), 0, 0.48, 0);
     const n = Math.max(1, Math.round(len / 0.6)), dw = len / n;
     for (let i = 1; i < n; i++) K2('black', new THREE.BoxGeometry(0.004, 0.7, 0.004), -len / 2 + dw * i, 0.48, 0.292);
     K2('quartz', rb(len + 0.02, 0.03, 0.62, 0.005), 0, 0.875, 0.01);
     K2('splash', new THREE.BoxGeometry(len, 0.56, 0.015), 0, 1.17, -0.3);
-    K2('charcoal', rb(len, 0.72, 0.35, 0.005), 0, wallTop - 0.36, -0.13);
+    K2(cab, rb(len, 0.72, 0.35, 0.005), 0, wallTop - 0.36, -0.13);
     for (let i = 1; i < n; i++) K2('black', new THREE.BoxGeometry(0.004, 0.68, 0.004), -len / 2 + dw * i, wallTop - 0.36, 0.047);
     K2('led', new THREE.BoxGeometry(len - 0.06, 0.012, 0.025), 0, wallTop - 0.73, 0.02);
     // sink with a black swan-neck mixer, hob, built-in oven under it
@@ -207,7 +207,10 @@ export function buildGUBFitout(units, F, FH, FM) {
       lin(0.41, false, 8.01, 11.99, [], oTop, 1); lin(3.49, false, 8.01, 11.99, [top ? [10.0, 10.9, 6.5, 7.7] : [10.0, 10.9, 4.0, 5.5]], oTop, -1);
     }
     // ---- ceilings: 15A plastered flat; 15B open to the roof with the old trusses shown (section A-A), bedroom 2 flat
-    if (!top) { box(0.35, 0.35, 7.65, 7.65, y0 + H, y0 + H + 0.02, 'plaster'); box(0.35, 8.0, 3.5, 12.0, y0 + H, y0 + H + 0.02, 'plaster'); }
+    if (!top) {                                               // 15A: the original timber ceiling on show, joists over boards (brochure, 16 Dec)
+      box(0.35, 0.35, 7.65, 7.65, y0 + H, y0 + H + 0.02, 'boards'); box(0.35, 8.0, 3.5, 12.0, y0 + H, y0 + H + 0.02, 'plaster');
+      for (let ju = 0.75; ju < 7.4; ju += 0.45) box(ju - 0.04, 0.4, ju + 0.04, 7.6, y0 + H - 0.16, y0 + H, 'joist');
+    }
     else {
       for (const [va, vb] of [[0.3, 4.15], [4.35, 7.7]]) {   // sloped plaster lining, each side of the spine
         const ya = yR(va), yb = yR(vb), g = new THREE.BufferGeometry();
@@ -239,7 +242,7 @@ export function buildGUBFitout(units, F, FH, FM) {
       piece('plant', 1.05, y0, 3.65, 0, 1, { big: true });
     }
     // ---- kitchen and dining: a charcoal run along the north party wall, a round oak table for four in the window
-    kitchenRun(7.35, y0, 2.25, 3.3, -1, 0);
+    kitchenRun(7.35, y0, 2.25, 3.3, -1, 0, 2.25, top ? 'oakW' : 'sage');   // 15A sage green, 15B oak (brochure CGIs)
     { const du = top ? 5.95 : 6.05, dv = 1.35;
       K.at(du, y0, dv, [1, 0]); { const t = new THREE.CylinderGeometry(0.55, 0.55, 0.035, 40); t.translate(0, 0.75, 0); t.applyMatrix4(K.m); add('oakW', t); const st = new THREE.CylinderGeometry(0.06, 0.07, 0.72, 14); st.translate(0, 0.37, 0); st.applyMatrix4(K.m); add('oakW', st); }
       for (const [cu, cv, fx, fz] of [[du - 0.72, dv, 1, 0], [du + 0.72, dv, -1, 0], [du, dv + 0.72, 0, -1]]) { K.at(cu, y0, cv, [fx, fz]); K.m.scale(new THREE.Vector3(1.1, 1.1, 1.1)); chair(K, { fab: 'linenGrey' }); }
