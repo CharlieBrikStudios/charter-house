@@ -29,5 +29,5 @@ export const STATUS = {
 export const INTERIORS = CHD.INTERIORS;
 export const SUN = PLANF ? {} : CHD.SUN;
 // Venture House has no price list yet (Charlie, 16 Dec): a flat with no price reads 'Price TBC'
-export const fmtGBP = IS_VH ? (n => n ? CHD.fmtGBP(n) : 'Price TBC') : CHD.fmtGBP, sqm = CHD.sqm;
+export const fmtGBP = IS_VH ? (n => n ? CHD.fmtGBP(n) : 'TBC') : CHD.fmtGBP, sqm = CHD.sqm;
 export const NAME = SITE.name;

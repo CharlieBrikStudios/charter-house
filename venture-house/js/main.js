@@ -1387,7 +1387,7 @@ function renderPanel() {
       }).join('')}</div>
       <div class="legend"><span><i class="dot"></i>Available</span><span><i class="dot reserved"></i>Reserved</span>${UNITS.some(u => st(u).key === 'legals') ? '<span><i class="dot legals"></i>Sale agreed</span>' : ''}</div>
     </div>
-    <div class="pfoot"><span class="note">${IS_UBL ? (allAv.length === 1 ? 'One one-bedroom home left' : `${allAv.length} one-bedroom homes left`) : IS_OSL ? 'One bedroom apartments and townhouses' : 'One and two bedroom apartments'}${IS_VH ? ' · prices to follow' : ` from <b class="num" style="color:var(--ink)">${fmtGBP(from)}</b>`}</span><a class="btn wa" href="${waLink()}" target="_blank" rel="noopener">${waIcon}WhatsApp Charlie</a></div>`;
+    <div class="pfoot"><span class="note">${IS_UBL ? (allAv.length === 1 ? 'One one-bedroom home left' : `${allAv.length} one-bedroom homes left`) : IS_OSL ? 'One bedroom apartments and townhouses' : 'One and two bedroom apartments'}${` from <b class="num" style="color:var(--ink)">${fmtGBP(from)}</b>`}</span><a class="btn wa" href="${waLink()}" target="_blank" rel="noopener">${waIcon}WhatsApp Charlie</a></div>`;
   } else if (S.mode === 'floor') {
     const f = S.floor, fu = floorUnits(f), fa = avail(fu);
     html = `<div class="pscroll">
@@ -1436,7 +1436,7 @@ function renderPanel() {
       <div class="proof">${PROOFS.map(r => `<div><span>${r.k}</span><span>${r.v}</span></div>`).join('')}${canBuy ? `<div><span>Reserve</span><span>${RESERVE(SITE.reservation)}</span></div>` : ''}</div>
       <div class="kv">
         ${IS_UBL ? '' : `<div><span>Forecast rent (Brik estimate)</span><span class="num">${fmtGBP(rent)} pcm</span></div>
-        <div><span>Gross yield at that rent</span><span class="num">${yld}%</span></div>`}
+        <div><span>Gross yield at that rent</span><span class="num">${rent ? yld + "%" : "TBC"}</span></div>`}
         <div><span>${scw} (estimate)</span><span class="num">about ${fmtGBP(scm)} a month</span></div>
         ${IS_PH ? `<div><span>Ceiling height</span><span class="num">${u.floor === 4 ? '2.7 m (the top floor only)' : '2.4 m'}</span></div>` : ''}
         <div><span>Notes</span><span>${u.note}</span></div>
@@ -1455,7 +1455,7 @@ function renderPanel() {
         <div class="k1"><b class="num${sold ? ' soldtxt' : ''}">${priceTxt(u)}</b><span>Price</span></div>
         <div><b class="num">${u.beds}</b><span>Bedroom${u.beds > 1 ? 's' : ''}</span></div>
         <div><b class="num">${u.sqft}</b><span>sq ft · ${sqm(u.sqft)} m²</span></div>
-        <div><b class="num">${fmtGBP(R.pcm)}</b><span>rent pcm${sold ? '' : ' · ' + (R.pcm * 12 / u.price * 100).toFixed(1) + '% yield'}</span></div>
+        <div><b class="num">${fmtGBP(R.pcm)}</b><span>rent pcm${sold || !R.pcm ? '' : ' · ' + (R.pcm * 12 / u.price * 100).toFixed(1) + '% yield'}</span></div>
         <div><b class="num${u.floor === 4 ? ' hi' : ''}">${u.floor === 4 ? '2.7' : '2.4'} m</b><span>ceiling height</span></div>
       </div>
       ${u.floor === 4 ? '<div class="kfeat"><b class="num">2.7 m</b><span><strong>ceilings</strong> · the top floor only, 2.4 m on the floors below</span></div>' : ''}
