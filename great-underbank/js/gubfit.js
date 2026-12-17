@@ -5,10 +5,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { CUT } from './materials.js?v=1796720000';
-import { Kit, bed, bedside, chair } from './furniture.js?v=1796720000';
-import { GUB_LEVELS } from './gub_data.js?v=1796720000';
-import { plankTexture, weaveTexture, tileTexture, stoneTexture, rugTexture, finishUV } from './finishes.js?v=1796720000';
+import { CUT } from './materials.js?v=1796680000';
+import { Kit, bed, bedside, chair } from './furniture.js?v=1796680000';
+import { GUB_LEVELS } from './gub_data.js?v=1796680000';
+import { plankTexture, weaveTexture, tileTexture, stoneTexture, rugTexture, finishUV } from './finishes.js?v=1796680000';
 
 let MATS = null;
 function mats() {
@@ -186,6 +186,26 @@ export function buildGUBFitout(units, F, FH, FM) {
     leaf(2.45, 8.0, 1, 0, 0.85, y0, 1);                                                     // lobby -> bedroom 2, in the old rear wall
     // the chimney breast on the south party wall (kept)
     box(0.35, 1.35, 0.8, 3.0, y0, top ? yR(1.35) : y0 + H, 'wall');
+    // ---- plaster lining on the inside of the old brick shell (front, rear, party and outrigger walls), cut round the sashes and
+    // the doors into the outrigger, so the rooms read plastered, not bare street brick (17 Dec draft 360s)
+    { const Y0 = y0 - 0.01, tA = (v) => (top ? yR(v) : y0 + H) + 0.01;
+      const lin = (fix, alongU, a0, a1, holes, yTop, side) => {   // a lining on the plane u = fix (alongU false) or v = fix (alongU true)
+        const cuts = [a0]; for (const h of holes) cuts.push(Math.max(a0, h[0]), Math.min(a1, h[1])); cuts.push(a1); cuts.sort((p, q) => p - q);
+        const put1 = (a, b, ya, yb) => { if (b - a < 0.02 || yb - ya < 0.02) return; if (alongU) box(a, fix, b, fix + side * 0.015, ya, yb, 'plaster'); else box(fix, a, fix + side * 0.015, b, ya, yb, 'plaster'); };
+        for (let i = 0; i < cuts.length - 1; i++) { const a = cuts[i], b = cuts[i + 1], m = (a + b) / 2, h = holes.find(q => m > q[0] && m < q[1]);
+          const steps = alongU ? 1 : Math.max(1, Math.ceil((b - a) / 0.5));
+          for (let k = 0; k < steps; k++) { const sa = a + (b - a) * k / steps, sb = a + (b - a) * (k + 1) / steps, yt = yTop((sa + sb) / 2);
+            if (h) { put1(sa, sb, Y0, h[2]); put1(sa, sb, h[3], yt); } else put1(sa, sb, Y0, yt); } } };
+      const fr = top ? [[6.11, 7.31, 6.47, 8.03], [1.89, 3.09, 6.47, 8.03]] : [[0.69, 1.89, 3.82, 5.65], [3.41, 4.61, 3.82, 5.65], [6.11, 7.31, 3.82, 5.65]];
+      const re = top ? [[6.1, 7.0, 6.6, 8.0]] : [[5.0, 5.9, 4.0, 5.6], [6.6, 7.5, 4.0, 5.6]];
+      const door = [2.4, 3.35, Y0, y0 + 2.1];
+      lin(0.41, true, 0.31, 7.69, fr, () => tA(0.41), 1);                                  // front
+      lin(7.59, true, 0.31, 7.69, [...re, door], () => tA(7.59), -1);                     // rear, main side
+      lin(0.31, false, 0.41, 7.59, [], tA, 1); lin(7.69, false, 0.41, 7.59, [], tA, -1);    // party walls
+      const oTop = () => top ? 8.76 : y0 + H + 0.01;                                         // bedroom 2, in the outrigger
+      lin(8.01, true, 0.31, 3.49, [door], oTop, 1); lin(11.99, true, 0.31, 3.49, [], oTop, -1);
+      lin(0.41, false, 8.01, 11.99, [], oTop, 1); lin(3.49, false, 8.01, 11.99, [top ? [10.0, 10.9, 6.5, 7.7] : [10.0, 10.9, 4.0, 5.5]], oTop, -1);
+    }
     // ---- ceilings: 15A plastered flat; 15B open to the roof with the old trusses shown (section A-A), bedroom 2 flat
     if (!top) { box(0.35, 0.35, 7.65, 7.65, y0 + H, y0 + H + 0.02, 'plaster'); box(0.35, 8.0, 3.5, 12.0, y0 + H, y0 + H + 0.02, 'plaster'); }
     else {
