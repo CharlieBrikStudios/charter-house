@@ -1,6 +1,8 @@
-// The Grove flats fitted out on the cut-away floors, in the Charter House (Apt 24) finishes: pale oak boards in the living rooms
-// and halls, dark walnut herringbone in the bedrooms, marble-tiled bathrooms, white panelled doors and skirtings, an exposed brick
-// wall behind each main bed and sage behind the second, greige shaker kitchens with dark marble tops, the Print House sofas and rugs.
+// The Grove flats fitted out on the cut-away floors. 17 Dec: the look follows the two interior CGIs in James's short let brochure
+// (Drive, "The Grove Short Let Investment Brochure", page 10): warm mid-oak boards throughout, warm white walls, greige shaker
+// kitchens with oak worktops, cream sofas with mustard, sage and rust cushions, jute rugs, walnut coffee tables, a round stone
+// table on a brass pedestal with taupe velvet chairs. Still from Charter House: marble-tiled bathrooms, white panelled doors and skirtings,
+// an exposed brick wall behind each main bed and sage behind the second.
 // The rooms, partitions, doorways and furniture spots come from grv_rooms.js, worked out by tools/grv_fit.py from the rooms traced
 // off the Still House Design GA plans (P101G, P201G, P301G). No CGIs or spec exist for The Grove yet (16 Dec), so this is the
 // Charter House look, as Charlie asked.
@@ -9,8 +11,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { CUT } from './materials.js?v=1796680000';
-import { finishUV } from './finishes.js?v=1796680000';
-import { Kit, sofa, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable2, rug, pot } from './furniture.js?v=1796680000';
+import { finishUV, plankTexture } from './finishes.js?v=1796680000';
+import { Kit, sofa, bed, bedside, wardrobe, kitchen, chair, diningTable, coffeeTable2, rug, pot, pedestalTable } from './furniture.js?v=1796680000';
 import { phFitMats, PH_LOOKS } from './phfit.js?v=1796680000';
 import { GRV_FIT } from './grv_rooms.js?v=1796680000';
 import { GRV_OPENINGS } from './grvbuild.js?v=1796680000';
@@ -20,10 +22,16 @@ const H2 = 2.22;       // the top floor: under the main roof's eaves (7.7, 2.3 a
 const DOOR_H = 2.04;
 const rb = (w, h, d, r = 0.02) => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2 - 1e-3, h / 2 - 1e-3, d / 2 - 1e-3));
 let EXTRA = null;
+// the brochure CGIs' living rooms: cream sofas with mixed cushions, jute rugs, walnut coffee tables (17 Dec)
+const GRV_LOOKS = [
+  { style: 'real', legs: 'timber', fab: 'sand', cushions: ['mustard', 'oliveV'], rug: 'rugJute', table: 'oval' },
+  { style: 'real', legs: 'timber', fab: 'boucle', cushions: ['rustW', 'oliveV'], rug: 'rugJute', table: 'oval' },
+  { style: 'real', legs: 'timber', fab: 'sand', cushions: ['oliveV', 'blush'], rug: 'rugJute', table: 'oval' },
+];
 function extra() {
   if (EXTRA) return EXTRA;
   const m = (c, r = 0.6, mt = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: mt, clippingPlanes: [CUT] });
-  EXTRA = { leaf: m('#4f6b3c', 0.8), white: m('#fbfbfa', 0.12), chromeG: m('#d3d6d8', 0.2, 1), ceilW: m('#f6f4f0', 0.95) };
+  EXTRA = { plankGrv: new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.55, map: plankTexture({ base: '#8a6b52', w: 0.19, len: 4.4, seed: 11 }), clippingPlanes: [CUT] }), leaf: m('#4f6b3c', 0.8), white: m('#fbfbfa', 0.12), chromeG: m('#d3d6d8', 0.2, 1), ceilW: m('#f6f4f0', 0.95) };
   return EXTRA;
 }
 
@@ -66,8 +74,8 @@ export function buildGRVFitout(units, F, FH, FM) {
   };
 
   // ---- floors and ceilings
-  const FLOOR = { lkd: 'plankCH', kd: 'plankCH', lounge: 'plankCH', lobby: 'plankCH', store: 'plankCH', bed: 'herr', bath: 'marbleT' };
-  for (const r of GRV_FIT.floors) if (mine(r)) { flat(FLOOR[r.type] || 'plankCH', r.poly, 0.016 + (r.type === 'bath' ? 0.004 : r.type === 'bed' ? 0.002 : 0)); flat('ceilW', r.ceil, H, true); }
+  const FLOOR = { lkd: 'plankGrv', kd: 'plankGrv', lounge: 'plankGrv', lobby: 'plankGrv', store: 'plankGrv', bed: 'plankGrv', bath: 'marbleT' };   // one warm oak board throughout, as the brochure CGIs
+  for (const r of GRV_FIT.floors) if (mine(r)) { flat(FLOOR[r.type] || 'plankGrv', r.poly, 0.016 + (r.type === 'bath' ? 0.004 : r.type === 'bed' ? 0.002 : 0)); flat('ceilW', r.ceil, H, true); }
 
   // ---- partitions: plastered, a white skirting both sides
   // (one clean outline per run of wall, made in grv_fit.py: the scanned pieces showed as broken stubs in the floor view, 16 Dec)
@@ -135,7 +143,7 @@ export function buildGRVFitout(units, F, FH, FM) {
   const at = (u, v, f) => K.at(u, y0 + 0.02, v, f);
   const lx = (f) => [f[1], -f[0]];   // the piece's local +x in plan
   for (const it of GRV_FIT.items) if (mine(it)) {
-    const f = [it.fx, it.fz], X = lx(f), look = PH_LOOKS[it.plot % PH_LOOKS.length];
+    const f = [it.fx, it.fz], X = lx(f), look = GRV_LOOKS[it.plot % GRV_LOOKS.length];
     const P = (dx, dz) => [it.u + X[0] * dx + f[0] * dz, it.v + X[1] * dx + f[1] * dz];
     if (it.t === 'bed') {
       at(it.u, it.v, f); bed(K, it.main ? { w: it.w, fab: 'navy', throwM: 'mustard', soft: true } : { w: it.w, fab: 'sage', throwM: 'rust', soft: true });
@@ -144,14 +152,14 @@ export function buildGRVFitout(units, F, FH, FM) {
     else if (it.t === 'kitchen') {
       at(it.u, it.v, f);
       const L = it.len, sink = L >= 2.4 ? L / 2 - 0.7 : 0.45, hob = L >= 2.4 ? -L / 2 + 0.75 : -0.45;
-      kitchen(K, { len: L, col: 'greigeK', sink, hob, wall: !!it.wall, pull: 'bronzeP', tapM: 'matBlack', top: 'marbleDark', chimney: false, swan: true, tiles: false, gaps: [] });
+      kitchen(K, { len: L, col: 'greigeK', sink, hob, wall: !!it.wall, pull: 'bronzeP', tapM: 'matBlack', top: 'oak', chimney: false, swan: true, tiles: false, gaps: [] });
     } else if (it.t === 'sofa') { at(it.u, it.v, f); sofa(K, { len: it.len, fab: look.fab, style: look.style, cushions: look.cushions, legs: look.legs }); }
     else if (it.t === 'coffee') { at(it.u, it.v, f); coffeeTable2(K, { style: look.table }); }
     else if (it.t === 'rug') { at(it.u, it.v, f); K.m.elements[13] -= 0.006; rug(K, { w: it.w, d: it.d, m: look.rug, h: 0.016 }); }
     else if (it.t === 'dining') {
       at(it.u, it.v, f);
-      if (it.seats === 4) { diningTable(K, { w: 0.9, d: 1.4, top: 'walnut' }); for (const sx of [-1, 1]) for (const z of [-0.35, 0.35]) { const p = P(sx * 0.66, z); at(p[0], p[1], [X[0] * sx, X[1] * sx]); chair(K, { fab: 'cognac' }); } }
-      else { diningTable(K, { w: 0.8, d: 0.8, top: 'walnut', round: true }); for (const sx of [-1, 1]) { const p = P(sx * 0.62, 0); at(p[0], p[1], [X[0] * sx, X[1] * sx]); chair(K, { fab: 'cognac' }); } }
+      if (it.seats === 4) { diningTable(K, { w: 0.9, d: 1.4, top: 'oak' }); for (const sx of [-1, 1]) for (const z of [-0.35, 0.35]) { const p = P(sx * 0.66, z); at(p[0], p[1], [X[0] * sx, X[1] * sx]); chair(K, { fab: 'taupe' }); } }
+      else { pedestalTable(K, { r: 0.43, top: 'travert', base: 'brass' }); for (const sx of [-1, 1]) { const p = P(sx * 0.62, 0); at(p[0], p[1], [X[0] * sx, X[1] * sx]); chair(K, { fab: 'taupe' }); } }
     } else if (it.t === 'plant') {
       at(it.u, it.v, f); const h = pot(K, { big: true });
       for (let k = 0; k < 7; k++) { const a = k * 2.4, g = new THREE.IcosahedronGeometry(0.17 + (k % 3) * 0.03, 1); g.translate(Math.cos(a) * 0.12, h + 0.25 + (k % 4) * 0.16, Math.sin(a) * 0.12); g.applyMatrix4(K.m); add('leaf', g); }
