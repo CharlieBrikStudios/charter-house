@@ -640,6 +640,8 @@ async function buildGRVScene() {
   buildFloorGlow();
   worldGroup = buildWorld(W, M, BASE, forest, { tex, splat: 'world_grv_splat.png', keepOut: [onSite], far: false, stone: true });
   scene.add(worldGroup);
+  // the town's car parks (Overture / OpenStreetMap parking areas), about two bays in five taken, as the master guide (17 Dec)
+  if (W.special && W.special.parking && W.special.parking.length) { const lots = buildParkingLots(M, W.special.parking); scene.add(lots); if (lots.userData.cars.length) addCars(lots.userData.cars); }
   { const c = CH.local(8, 0, -6);
     try { scene.add(buildPHStreets(M, W.roads, groundAt, { centre: [c.x, c.z], radius: 95, keepOut: [CH.outlineWorld], blds: W.bld, lampHeads, names: /^(Terrace Road|Spring Gardens|The Quadrant|Grove Parade|Station Approach|Hardwick Street|The Crescent)$/, pave: true, yellows: true, lampAvoid: (() => { const out = [], P = CH.canopyWorld; for (let i = 0; i < P.length - 1; i++) { const L = Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]); for (let t = 0; t < L; t += 1.5) out.push([P[i][0] + (P[i + 1][0] - P[i][0]) * t / L, P[i][1] + (P[i + 1][1] - P[i][1]) * t / L]); } return out; })(), lampAvoidAll: true /* no lamp column under or against the canopy (Charter House, 25 Nov: 'street lamps in the street') */ })); } catch (e) { console.warn('grv streets', e); } }
   treesGroup = forest.build(Q !== 'low');
