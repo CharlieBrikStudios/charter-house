@@ -644,6 +644,10 @@ async function buildVHScene() {
   const site = (x, z) => { let inside = false; for (let i = 0, j = sitePoly.length - 1; i < sitePoly.length; j = i++) { const [xi, zi] = sitePoly[i], [xj, zj] = sitePoly[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside; } return inside; };
   worldGroup = buildWorld(W, M, BASE, forest, { tex, splat: 'world_vh_splat.png?v=1796680000', keepOut: [site], far: false, ridgeRoofs: true, slateNear: [CH.local(21, 0, -8).x, CH.local(21, 0, -8).z, 900] });   // real roofs on every neighbour, no flat grey tops (Chaz, 16 Dec)
   scene.add(worldGroup);
+  // the flats' car park (SH103-15, Oct 2025): the open lot across Half Street, between Jackson Street and Cross Street, with its
+  // splayed south-east corner. Bays and cars; with ?nocars only the bays are listed, so the renders park the pack's cars there
+  { const lots = buildParkingLots(M, [[[-15.5, 53.0], [12.0, 53.0], [12.0, 61.0], [9.5, 70.0], [-15.5, 70.0]]], { fill: 0.55 }); lots.name = 'vh_carpark'; scene.add(lots);
+    if (lots.userData.cars.length) addCars(lots.userData.cars); }
   // new tarmac, granite kerbs and flush pavements on both sides of the streets round the site (as Charter House)
   { const c = CH.local(21, 0, -8);
     try { scene.add(buildPHStreets(M, W.roads, groundAt, { centre: [c.x, c.z], radius: 110, keepOut: [sitePoly], blds: W.bld, lampHeads, names: /^(Cross Street|Half Street|Jackson Street|Mill Road|Lord Street|Old Mill Lane|Pitt Street|St George's Street|River Street)$/, pave: true, yellows: true, paveCut: true, corners: 3 })); } catch (e) { console.warn('vh streets', e); } }

@@ -152,6 +152,11 @@ W = {'bld': bld, 'roads': roads, 'areas': areas, 'trees': trees, 'special': {}, 
 json.dump(W, open(OUT + '.json', 'w'), separators=(',', ':'))
 print(len(bld), 'buildings', len(roads), 'roads', len(areas), 'areas', len(trees), 'trees', len(water), 'water')
 
+# the flats' yard behind Venture House, out to the rear buildings: paved all over (it rendered as soft blobs of grass on the
+# paving where OSM has no ground cover; 17 Dec preview renders). Corners in the VH sheet frame (s, t), turned to world x, z.
+_th = math.atan2(-0.9990, 0.0454); _c, _sn = math.cos(_th), math.sin(_th)
+_tw = lambda s, t: (4.15 + s * _c + t * _sn, -21.98 - s * _sn + t * _c)
+paved.append([_tw(s, t) for s, t in [(-8.0, 11.0), (42.5, 11.0), (42.5, 44.0), (-8.0, 44.0)]])
 # ---- splat: R grass, G asphalt, B water, A contact occlusion (255 = none)
 S = 2048; span = (NX - 1) * CELL; k = S / span
 def px(P): return [((x - X0) * k, (z - X0) * k) for x, z in P]
